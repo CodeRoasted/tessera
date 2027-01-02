@@ -20069,8 +20069,6 @@ about both files, `E-CITE-IDENTITY`: `old.md` from the first commit, `new.md` fr
 
 ## AC-draft-bcc7b7-4 — A title is counted over every heading of its page, one with no Address included
 
-Decided, not built (ADR-6.2, *A section is followed by its title*).
-
 `dec` declares one label rule, `"{n}. "`, and leaves other headings with no Address. `DEC-1` holds `## 1. Scope` and `## 2.
 Rollback`, and `plan.md` cites `DEC-1.2`.
 
@@ -20086,8 +20084,6 @@ Rollback`, and `plan.md` cites `DEC-1.2`.
 
 ## AC-draft-bcc7b7-5 — The Horizon does not move past a refused citation of a section
 
-Decided, not built (ADR-6.2).
-
 `plan.md` cites `DEC-1.2`, written for `We delete backups`. The section then reads `We keep backups for ever`, and `plan.md`
 is in `citations.debt`. All has landed at the commit C.
 
@@ -20101,8 +20097,6 @@ is in `citations.debt`. All has landed at the commit C.
 - **More than five** are counted: the message names the first five places and how many are left.
 
 ## AC-draft-bcc7b7-7 — A citation whose section is gone or whose recorded move names another section is asked about
-
-Decided, not built.
 
 `DEC-1` holds `## 1. Alpha` and `## 2. Beta`, `DEC-2` holds `## 1. Gamma`, and `plan.md` holds the line `We follow
 DEC-1.2 here.`, which means `Beta` (ADR-6.2). All is committed and green.
@@ -20137,8 +20131,6 @@ DEC-1.2 here.`, which means `Beta` (ADR-6.2). All is committed and green.
   above taken out of the rule ends with a line that is green and wrong.
 
 ## AC-draft-bcc7b7-8 — A change of Row form that gives a number to another row is refused at the row
-
-Decided, not built.
 
 The File registry `coins` is the table `| Id | Name |` of `docs/coins.md`, keyed by the text of `Name`. Its Ledger
 gave `COIN-1` to `Alpha` and `COIN-2` to `Beta`. The column `Id` holds other ids: `COIN-2` for `Alpha`, `COIN-1` for

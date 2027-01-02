@@ -1476,7 +1476,7 @@ class History:
 
 @dataclass(frozen=True)
 class NodeFacts:
-    """A node's address, slot, title and body hash as written (the `<body>` of an answer), for a title holding a link destination
+    """A node's address, `""` for a heading that its form gives none, slot, title and body hash as written (the `<body>` of an answer), for a title holding a link destination
     its masked title (ADR-6.2), the title the same node has in the document's masked form (`markdown.masked_form`), and where its
     first line starts in the document, which says that two Document forms read one node."""
 
@@ -1620,22 +1620,23 @@ def body_identity(git: Git, body: bytes) -> str:
 
 def held_once(nodes: Iterable[Any]) -> list:
     """The nodes whose Address no other one has (ADR-8.2, RUL-167.3): a Citation names one of these."""
-    nodes = list(nodes)
+    nodes = [node for node in nodes if node.address]
     held = Counter(node.address for node in nodes)
     return [node for node in nodes if held[node.address] == 1]
 
 
 def node_facts(git: Git, data: bytes, entry_id: str, registry: Registry) -> list[NodeFacts] | None:
     """Every node of a document under the registry's form as the desired state declares it. A document whose form is
-    refused keeps the nodes its form still reads (ADR-8.2, RUL-167.3), two that share an Address included: a title is counted
-    over all of them."""
+    refused keeps the nodes its form still reads (ADR-8.2, RUL-167.3): a title is counted over all of them, two that share an
+    Address and a heading with none included."""
     table = None if registry.is_file else heading_table(data, entry_id, registry.form)
     if table is None:
         table = node_table(data, entry_id, registry.form, registry.slugs, row=registry.is_file)
-    masked = _masked_titles(data, entry_id, registry, table.nodes)
+    nodes = table.titled()
+    masked = _masked_titles(data, entry_id, registry, nodes)
     return [NodeFacts(node.address, node.slot, node.title, body_identity(git, data[min(node.body_start, node.end):node.end]),
                       masked[place], node.start)
-            for place, node in enumerate(table.nodes)]
+            for place, node in enumerate(nodes)]
 
 
 def _masked_titles(data: bytes, entry_id: str, registry: Registry, nodes: list) -> list[str | None]:
@@ -1649,12 +1650,12 @@ def _masked_titles(data: bytes, entry_id: str, registry: Registry, nodes: list) 
     form = masked_form(data)
     if form is None:
         return none
-    other = node_table(form, entry_id, registry.form, registry.slugs, row=registry.is_file)
-    if [node.address for node in other.nodes] != [node.address for node in nodes]:
+    other = node_table(form, entry_id, registry.form, registry.slugs, row=registry.is_file).titled()
+    if [node.address for node in other] != [node.address for node in nodes]:
         raise fail("E-ENGINE-INTERNAL", entry_id, "masking a document's link destinations changed its nodes",
-                   "the same addresses in the masked form", ", ".join(node.address for node in other.nodes),
+                   "the same addresses in the masked form", ", ".join(node.address for node in other),
                    "report this document to the Tessera maintainers")
-    return [masked.title if "](" in node.title else None for node, masked in zip(nodes, other.nodes)]
+    return [masked.title if "](" in node.title else None for node, masked in zip(nodes, other)]
 
 
 # -- verdicts ---------------------------------------------------------------------------------------------
@@ -1678,7 +1679,8 @@ class Verdict:
     answered: tuple[tuple[str, str], ...] = ()
     """The Address and the title of each section that a line of the moves file answered for on the way."""
     namesakes: tuple[str, ...] = ()
-    """The other sections of the judged tree that have the title of the one now at `broken_at`: an answer counts for none."""
+    """The Addresses of the other sections of the judged tree that have the title of the one now at `broken_at`, `""` for a heading
+    that has none: an answer counts for none."""
     copies: Callable[[SectionMove | Confirmation], int] | None = field(default=None, compare=False)
     """For a refusal that a line answers: how many times that line is added to the moves file."""
     question: tuple[str, ...] = ()
@@ -1767,9 +1769,14 @@ def introducing(attribution: str) -> str:
     return attribution
 
 
+BARE = "the heading with no address"
+
+
 def another_title(addresses: Sequence[str]) -> str:
-    """What gives the section asked about a title of its own: the sections at `addresses` have it too."""
-    return f"give {listed_in_next(addresses, 'section')} another title"
+    """What gives the section asked about a title of its own: the sections at `addresses`, `""` for none, have it too."""
+    addressed = [address for address in addresses if address]
+    listed = [listed_in_next(addressed, "section")] if addressed else []
+    return f"give {' and '.join([*listed, *([BARE] if len(addressed) < len(addresses) else [])])} another title"
 
 
 def _record(found: meaning.Stands | meaning.Asks | meaning.Absent) -> list[Any]:
@@ -1778,7 +1785,7 @@ def _record(found: meaning.Stands | meaning.Asks | meaning.Absent) -> list[Any]:
         case meaning.Stands():
             return ["stands", found.place, found.moved]
         case meaning.Asks():
-            return ["asks", found.version, found.place]
+            return ["asks", found.version, found.place, found.address]
     return ["absent", found.proof]
 
 
@@ -3074,8 +3081,8 @@ class CitationJudge:
         if isinstance(found, meaning.Asks):
             return self._told_nothing(citation, entry, route, steps, sections) if found.place is None \
                 else self._asked(citation, entry, route, steps, found, origin, sections)
-        answered = tuple((node.address, node.title) for asked in (one.asked for one in found.answered)
-                         if asked.place is not None for node in [self._nodes_of(entry, steps[asked.version])[asked.place]])
+        answered = tuple((asked.address, self._nodes_of(entry, steps[asked.version])[asked.place].title)
+                         for asked in (one.asked for one in found.answered) if asked.place is not None)
         if isinstance(found, meaning.Stands):
             stood = self._nodes_of(entry, steps[-1])[found.place]
             target, title, moved = stood.address, stood.title, found.moved
@@ -3089,52 +3096,58 @@ class CitationJudge:
         at = moved if asked is None else asked.version + 1
         label = steps[at].label
         step, under_way = self._step_name(label, origin), label == CHANGE and not (origin.made and origin.enters_by(label))
-        if target == DROPPED_TARGET:
-            dropped = "drops" if under_way else "dropped"
+        moves = f"{'moves' if under_way else 'moved'} to {target}"
+        another = sections.replaced(found, TREE) if isinstance(found, meaning.Left) else None
+        if target == DROPPED_TARGET or another is not None:
             node = self._nodes_of(entry, steps[asked.version])[asked.place]
+            lost = ("drops" if under_way else "dropped") if another is None else f"{moves}, which holds {_quote(another)} now"
             diagnostic = Diagnostic("E-CITE-DROPPED", citation.location,
-                                    f"{address} cites {_quote(node.title)}, which {step} {dropped}",
-                                    f"a section that holds {_quote(node.title)}", "none",
+                                    f"{address} cites {_quote(node.title)}, which {step} {lost}",
+                                    f"a section that holds {_quote(node.title)}", "none" if another is None else _quote(another),
                                     "cite the address that now holds what you meant, or remove the citation",
                                     path=citation.path)
-            return Verdict(citation, DROPPED, cited, node.title, None, diagnostic, node.address, node.title,
+            return Verdict(citation, DROPPED, cited, node.title, None, diagnostic, asked.address, node.title,
                            broken_body=node.body, answered=answered)
         why = ", as the moves file records" if asked is not None else ""
         diagnostic = Diagnostic("E-CITE-STALE", citation.location,
-                                f"{address} cites {_quote(cited)}, which {step} {'moves' if under_way else 'moved'} to "
-                                f"{target}{why}", target, address, STALE_NEXT,
+                                f"{address} cites {_quote(cited)}, which {step} {moves}{why}", target, address, STALE_NEXT,
                                 rewrites=(citation.rewritten(target, _follows(entry, steps, at, bool(found.answered))),), path=citation.path)
         stale = Verdict(citation, STALE, cited, title, target, diagnostic, answered=answered)
         return stale if whole() else _unsure(stale, entry)
 
     def _asked(self, citation: Citation, entry: _Entry, route: _Route, steps: Sequence[_Step], asked: meaning.Asks,
                origin: _Origin | None, sections: _Sections) -> Verdict:
-        """`E-CITE-IDENTITY`: the step after `asked` does not tell where the section is, and no line of the moves file does; or
-        another section of the judged tree has its Address."""
-        address, node = citation.address, self._nodes_of(entry, steps[asked.version])[asked.place]
+        """`E-CITE-IDENTITY`: the step after `asked` does not tell where the section is, and no line of the moves file does; or no
+        Address of the judged tree leads to it alone."""
+        address, at, node = citation.address, asked.address, self._nodes_of(entry, steps[asked.version])[asked.place]
         first = self._node_at(steps[0], entry, address)
         cited = first.title if first is not None else node.title
+        if asked.version + 1 == len(steps) and not node.address:
+            return Verdict(citation, IDENTITY, cited, node.title, diagnostic=Diagnostic(
+                "E-CITE-IDENTITY", citation.location, f"{address} cites {_quote(node.title)}, a heading with no label now, so no "
+                "address leads to it", f"the label of {_quote(node.title)}", "none", "put back the label of "
+                f"{title_in_next(node.title, 'the heading named above')}, or take this citation out", path=citation.path))
         if asked.version + 1 == len(steps):
             return Verdict(citation, IDENTITY, cited, node.title, diagnostic=Diagnostic(
-                "E-CITE-IDENTITY", citation.location, f"{address} cites {_quote(node.title)}; two sections hold {node.address} "
-                "now, so Tessera cannot tell them apart", f"one section at {node.address}", "two",
+                "E-CITE-IDENTITY", citation.location, f"{address} cites {_quote(node.title)}; two sections hold {at} "
+                "now, so Tessera cannot tell them apart", f"one section at {at}", "two",
                 f"repair the form at {place_in_next(sections.refused_form(entry))}, then check again: tessr check", path=citation.path))
         broke = steps[asked.version + 1]
-        step, there = self._step_name(broke.label, origin), self._node_at(broke, entry, node.address)
+        step, there = self._step_name(broke.label, origin), self._node_at(broke, entry, at)
         if there is not None:
             changed = [f"the title {_quote(there.title)}"] if there.title != node.title else []
             if there.body != node.body:
                 changed.append("a different body")
-            what = (f"{step} gives {node.address} {' and '.join(changed) or 'a section another section copies'}, so Tessera "
+            what = (f"{step} gives {at} {' and '.join(changed) or 'a section another section copies'}, so Tessera "
                     "cannot prove it is the same section")
             held = _quote(there.title)
         else:
             what = f"{step} removes it and no section is proven to be it"
-            held = f"no section at {node.address}"
-        now, namesakes = self._now(entry, node.address)
-        choice = f"if the section moved: tessr fix renumber --plan {operand(node.address)}=<its new address>"
+            held = f"no section at {at}"
+        now, namesakes = self._now(entry, at)
+        choice = f"if the section moved: tessr fix renumber --plan {operand(at)}=<its new address>"
         if now is not None:
-            choice += f"; if it is the same section renamed: tessr fix confirm --plan {operand(node.address)}"
+            choice += f"; if it is the same section renamed: tessr fix confirm --plan {operand(at)}"
         choice += "; if it was taken out: take this citation out"
         if namesakes:
             choice = f"{another_title(namesakes)} first; then, {choice}"
@@ -3143,7 +3156,7 @@ class CitationJudge:
         written, entered, *_ = (*route.apart, *route.chain)
         off_chain = route.apart or route.introduced not in self.history.positions(entry.timeline.tip)
         apart = not asked.version and off_chain and written.page != entered.page
-        return Verdict(citation, IDENTITY, cited, node.title, None, diagnostic, node.address, node.title,
+        return Verdict(citation, IDENTITY, cited, node.title, None, diagnostic, at, node.title,
                        now.title if now is not None else None, node.body, namesakes=namesakes,
                        copies=partial(self._copies, entry, route, address, sections),
                        question=(broke.label, broke.document, route.introduced if apart else ""))
@@ -3279,12 +3292,9 @@ class CitationJudge:
             return steps, found
         held = self._answers_in(entry, route.chain[-1] if entry.timeline.extra else _Step(entry.timeline.tip, None, entry.registry),
                                 True, sections)
-        if found.place is None:
-            answerable = any(line.address == line.to == address and line.title == line.now for line in held)
-        else:
-            asked = self._page(entry, steps[found.version])[found.place]
-            answerable = any((line.address, line.title) == (asked.address, asked.title) for line in held)
-        if not answerable:
+        asked = None if found.place is None else self._page(entry, steps[found.version])[found.place].title
+        if not any(line.address == found.address and (line.title == asked if asked is not None
+                                                      else (line.to, line.now) == (address, line.title)) for line in held):
             return steps, found
         steps, versions = self._answered(entry, route, address, sections)
         return steps, meaning.follow(versions, address)
@@ -3295,7 +3305,7 @@ class CitationJudge:
         Provisional id that a title writes is granted."""
         steps = route.pages
         if steps[0].document is None:
-            return steps, meaning.Asks(0, None)
+            return steps, meaning.Asks(0, None, address)
         key = {"entry": entry.entry_id, "address": address, "versions": route.digest}
         cached = self.index.get("lineage", key)
         if cached is not None and Granted(self._finals, self.state.as_declared).holds(cached["seen"]):
@@ -3379,12 +3389,13 @@ class CitationJudge:
 
     # -- the answers
 
-    def _answer(self, line: SectionMove | Confirmation) -> meaning.Answer:
-        """A line of the moves file as the rule reads it, its titles compared as a section's are."""
-        granted = Granted(self._finals, self.state.as_declared)
+    def _compared(self, title: str) -> str:
+        """A title as the rule compares it, as a section's is."""
+        return _unlabelled(Granted(self._finals, self.state.as_declared)(_masked(title)))
 
-        def compared(title: str) -> str:
-            return _unlabelled(granted(_masked(title)))
+    def _answer(self, line: SectionMove | Confirmation) -> meaning.Answer:
+        """A line of the moves file as the rule reads it."""
+        compared = self._compared
         if isinstance(line, Confirmation):
             return meaning.Answer(line.address, compared(line.source_title), line.address, compared(line.target_title),
                                   line.source_body)
@@ -3549,10 +3560,12 @@ class CitationJudge:
 
 @dataclass(frozen=True)
 class _Gone:
-    """A section that no proof leads to any more: the step that lost it, and its Address before that step."""
+    """A section that no proof leads to any more: the step that lost it, its Address before that step, and the one that a line of
+    the moves file gives it, where another section stands."""
 
     step: str
     address: str
+    astray: str | None = None
 
 
 @dataclass(frozen=True)
@@ -3769,13 +3782,22 @@ class _Sections:
                 return None
             case meaning.Stands():
                 return self.judge._nodes_of(entry, steps[-1])[found.place].address
-            case meaning.Left():
-                return found.to if found.to != DROPPED_TARGET else self._gone(entry, steps, found.answered[-1].asked, address)
-        return self._gone(entry, steps, found, address)
+            case meaning.Left(to) if to != DROPPED_TARGET and self.replaced(found, at) is None:
+                return to
+        asked, astray = (found.answered[-1].asked, found.to) if isinstance(found, meaning.Left) else (found, None)
+        return _Gone(steps[min(asked.version + 1, len(steps) - 1)].label, asked.address, astray)
 
-    def _gone(self, entry: _Entry, steps: Sequence[_Step], asked: meaning.Asks, address: str) -> _Gone:
-        step = steps[min(asked.version + 1, len(steps) - 1)].label
-        return _Gone(step, address if asked.place is None else self.judge._nodes_of(entry, steps[asked.version])[asked.place].address)
+    def replaced(self, left: meaning.Left, at: str) -> str | None:
+        """The title of the section that stands, in the version `at`, where a line of the moves file says that another one went."""
+        title = self.title(left.to, at) if "." in left.to else None
+        return None if title is None or self.judge._compared(title) == left.title else title
+
+    def lost(self, address: str, credit: str, now: str) -> bool:
+        """Whether the section that `address` named at `credit` stood in `HEAD` and is gone, and `now` is of its Entry, or is where
+        a line of the moves file says that it went."""
+        led = self.led(address, credit, self.uncommitted)
+        return isinstance(led, _Gone) and (led.astray == now or pending.entry_of(address) == pending.entry_of(now)
+                                           and isinstance(self.led(address, credit, self.tree.commit), str))
 
     # -- neighbours
 
