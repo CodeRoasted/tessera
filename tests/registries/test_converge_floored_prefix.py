@@ -66,8 +66,7 @@ def test_ac132_a_ledger_whose_counter_a_reset_raised_is_refused_a_floored_prefix
     floored(world, repo, 9)
     refused = switched(world, repo, HEAD + registry("dec", "OLD", 1))
     assert (refused.code, refused.error()["code"], refused.error()["next"]) == (
-        1, "E-CONVERGE-PREFIX", 'write prefix = "DEC" under registries.dec; for ids under OLD: declare a new registry, and '
-                                "move the documents to it"), refused.out
+        1, "E-CONVERGE-PREFIX", 'write prefix = "DEC" under registries.dec'), refused.out
     assert recorded(world, repo, "dec") == before
 
 

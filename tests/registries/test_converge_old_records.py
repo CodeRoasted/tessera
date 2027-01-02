@@ -262,8 +262,7 @@ def test_a_registry_that_gave_a_number_never_takes_the_prefix_of_a_record_and_on
         before = old.held()
         for argv in (("setup", "converge"), ("mint", "adr", "Two")):
             told = old.refused("E-CONVERGE-PREFIX", "registries.adr.prefix", *argv)
-            assert told["next"] == ('write prefix = "ADR" under registries.adr; for ids under PLN: declare a new registry, '
-                                    "and move the documents to it"), told
+            assert told["next"] == 'write prefix = "ADR" under registries.adr', told
         assert old.held() == before, taking
     old.land(ADR + declared("ideas", "IDL"))
     old.ok("setup", "converge")

@@ -3,7 +3,6 @@ alone. `plan` gave PLN-1 and PLN-2, both cited by `docs/c.md`, which also cites 
 
 from __future__ import annotations
 
-
 import pytest
 
 from support.unfetched import declared
@@ -191,10 +190,27 @@ def test_a_draft_under_the_prefix_that_an_empty_registry_left_is_refused_at_each
     assert UNKNOWN not in [code for code, _ in scene.places()], "the premise"
     scene.commit()
     scene.declare(ADR, PLAN, RUN.replace('"RUN"', '"GO"'))
-    assert sorted(scene.places()) == sorted([(UNKNOWN, "docs/c.md:1:12"), (UNKNOWN, f"{page}:1:3")])
+    said, way = f"{draft} is an id of registry run, whose prefix is GO", f"write {draft.replace('RUN-', 'GO-')}, or write it as code"
+    assert sorted(scene.found()) == sorted([(UNKNOWN, "docs/c.md:1:12", said, way), (UNKNOWN, f"{page}:1:3", said, way)])
     for path in ("docs/c.md", page):
         scene.write(path, (scene.a / path).read_text("utf-8").replace("RUN-", "GO-"))
     assert scene.found() == []
+
+
+def test_an_id_left_behind_is_refused_by_its_name_where_a_person_asks_for_it(scene):
+    # refs: AC-draft-bcc7b7-3, AC-draft-bcc7b7-6
+    """PLN-2 of `plan`, which left, and RUN-9 of the empty `run`, now under GO."""
+    scene.declare(ADR, PLAN, RUN)
+    scene.land()
+    scene.ended(ADR, RUN.replace('"RUN"', '"GO"'))
+    left_by = "which this configuration no longer declares"
+    for entry, said, way in (("PLN-2", f"PLN-2 is an id of registry plan, {left_by}", "declare [registries.plan] again"),
+                             ("RUN-9", "RUN-9 is an id of registry run, whose prefix is GO", "tessr {} GO-9")):
+        for verb in ("resolve", "brief"):
+            told = scene.world.tessr(scene.a, verb, entry, "--json").error()
+            assert (told["code"], told["message"], told["next"]) == ("E-RESOLVE-ADDRESS", said, way.format(verb)), told
+        hint = scene.world.tessr(scene.a, "system", "hint", "-", "--json", stdin=f"What of {entry}?\n".encode()).json()
+        assert [(item["address"], item["class"], item["why"]) for item in hint["items"]] == [(entry, "unresolved", said)], hint
 
 
 @pytest.mark.parametrize("plan", ["declared", "gone"])

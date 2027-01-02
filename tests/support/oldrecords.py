@@ -13,6 +13,8 @@ from pathlib import Path
 from support.world import remove_tree, run_bounded
 
 ALLOC, RESET, FLOOR, CLEARED = "refs/tessera/alloc/", "refs/tessera/reset/", "refs/tessera/floor/", "refs/tessera/cleared"
+TAKEN = "refs/tessera/prefix/"
+"""The ref of a first number, which no build that deleted a Ledger wrote: a store of theirs holds none for its prefixes."""
 MARKS = ".git/tessera/high-water.json"
 CONFIG = ".tessera/registries.toml"
 
@@ -33,10 +35,15 @@ def commit(world, store: Path, files: dict[str, str], message: str, parent: str 
 def took_prefix(world, store: Path, name: str, prefix: str) -> str:
     """The Ledger `name` of `store` takes `prefix` after the numbers that it gave, as a build that let a prefix change wrote
     it: a line in `prefixes`, and `op`. Its new head."""
+    recorded = world.ledger_file(store, name, "prefixes")
+    return follow(world, store, name, {"prefixes": f"{recorded}{prefix}\n", "op": f"prefix {prefix}\n"}, f"Record prefix {prefix}")
+
+
+def follow(world, store: Path, name: str, changed: dict[str, str], message: str) -> str:
+    """The Ledger `name` of `store` with one commit more, the files of `changed` written over its own. Its new head."""
     head = world.git(store, "rev-parse", name)
     files = {path: world.ledger_file(store, head, path) for path in world.git(store, "ls-tree", "--name-only", head).split()}
-    made = commit(world, store, {**files, "prefixes": f"{files['prefixes']}{prefix}\n", "op": f"prefix {prefix}\n"},
-                  f"Record prefix {prefix}", head)
+    made = commit(world, store, {**files, **changed}, message, head)
     ref(world, store, name, made)
     return made
 
@@ -90,12 +97,13 @@ def purge(world, store: Path, key: str, counter: int | None = None) -> Ended:
     head = refs[ALLOC + key]
     counted = max(int(world.ledger_file(store, head, "counter")), counter or 0)
     ended = Ended(head, counted, world.git(store, "rev-parse", "main"))
-    for prefix in world.ledger_file(store, head, "prefixes").split():
+    prefixes = world.ledger_file(store, head, "prefixes").split()
+    for prefix in prefixes:
         stood = refs.get(FLOOR + prefix)
         floor(world, store, prefix, max(counted, int(world.ledger_file(store, stood, "counter")) if stood else 0),
               (key, head, counted, ended.read))
     for name in refs:
-        if name == ALLOC + key or name.startswith(f"{RESET}{key}/"):
+        if name in (ALLOC + key, *(TAKEN + prefix for prefix in prefixes)) or name.startswith(f"{RESET}{key}/"):
             ref(world, store, name, None)
     return ended
 
@@ -112,8 +120,9 @@ def clear(world, store: Path, start: str | None = None, seen: dict[str, int] | N
             counters[prefix] = max(counters.get(prefix, 0), int(world.ledger_file(store, oid, "counter")),
                                    (seen or {}).get(name.removeprefix(ALLOC), 0))
     witness(world, store, refs, {prefix: counter for prefix, counter in counters.items() if counter}, world.git(store, "rev-parse", "main"), start)
-    for name in refs:
-        ref(world, store, name, None)
+    for name in world.remote_refs(store):
+        if name in refs or name.startswith(TAKEN):
+            ref(world, store, name, None)
     return refs
 
 

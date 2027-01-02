@@ -5,8 +5,7 @@ A refusal's `next:` names the declaration to restore by its table: `[registries.
 ledger that gave numbers keeps its prefix for ever (ADR-1.2). The global registry's cases use
 the prefix `LEX`, which this repository does not declare.
 
-One prefix, one Ledger (ADR-1.2, ADR-1.3): an undeclared Ledger guards its prefix when it gave a number, and a Registry declared again
-whose Ledger records a prefix another declared Registry declares is refused. Those cases run on a clone of a scratch
+One prefix, one Ledger (ADR-1.2, ADR-1.3): an undeclared Ledger guards its prefix when it gave a number. Those cases run on a clone of a scratch
 bare remote, as a person's clone stands, with the prefixes `IDL` and `IDX`, which this repository does not declare. The
 state in which two Ledgers record one prefix is one the guard now forbids, so it is built by hand: `adr`'s Ledger is
 given the commit an earlier convergence wrote when `adr` took the prefix of the removed empty `idle` (op `prefix IDL`),
@@ -19,10 +18,8 @@ from pathlib import Path
 
 import pytest
 
-from support.fixing import offered
-from support.racing import raced
 from support.scratch import VIEW, scratch_ledgers, transplanted
-from support.world import local_repo_with, run_bounded, write_lf
+from support.world import local_repo_with, run_bounded
 
 SHAPE = re.compile(r"^tessr: error\[(E-[A-Z-]+)\]: (\S+?): .+; expected .+, found .+\.$")
 
@@ -346,38 +343,12 @@ def test_ac129_an_undeclared_ledger_that_gave_no_number_guards_no_prefix(world, 
     assert world.remote_refs(remote)["refs/tessera/alloc/idle"] == idle, "the empty Ledger stands as it was"
 
 
-@pytest.mark.parametrize("arrives", ["fetch", "push"])
-def test_a_clone_that_still_declares_an_empty_ledger_gives_no_number_under_the_prefix_another_took(world, arrives):
-    # refs: AC-129, AC-130
-    """`adr` takes `IDL` and gives IDL-1 just before the clone that still declares `idle` fetches, or just before it
-    pushes."""
-    remote, clone = idle_removed(world)
-    tip, head = (world.git(remote, "rev-parse", ref) for ref in ("main", "refs/tessera/alloc/adr"))
-    world.git(remote, "update-ref", "refs/heads/main", world.git(remote, "rev-parse", "main^"))
-    stale = world.clone(remote, "stale")
-    assert "registries.idle" in (stale / ".tessera/registries.toml").read_text("utf-8"), "the premise: it declares idle"
-    assert world.tessr(stale, "system", "fetch").code == 0
-    world.git(remote, "update-ref", "refs/heads/main", tip)
-    pushed(world, clone, registries(adr_on("IDL")), "adr takes IDL")
-    assert world.tessr(clone, "setup", "converge").code == 0
-    given = world.tessr(clone, "mint", "adr", "Second", "--json")
-    assert (given.code, given.json()["id"]) == (0, "IDL-1"), given.out + given.err
-    taken = world.git(remote, "rev-parse", "refs/tessera/alloc/adr")
-    world.git(remote, "update-ref", "refs/tessera/alloc/adr", head)
-    ran = raced(world, stale, remote, "mint", "idle", "Late", at=arrives,
-                steps=[["update-ref", "refs/tessera/alloc/adr", taken]])
-    assert ran.acted, f"the premise: it reached the remote: {ran.network}"
-    assert "IDL-1" not in ran.result.out, f"IDL-1 is two documents: {ran.result.out}"
-    assert ran.result.code == 1 and "E-CONVERGE-PREFIX" in ran.result.err, ran.result.err
-
-
 # -- one prefix, one owner: Ledgers that already record it (ADR-1.2) ------------------------------------------------
 #
 # Each Ledger of these fixtures is written by this build in a repository of its own, where no other Ledger records its
 # prefix, and pushed into the fixture's remote: the state a build before the guard left when two clones' Ledgers met.
 # T22 changed how a Ledger is read, not how it is written (`registries/ledger.py` writes as origin/main's does), so
-# these are the bytes such a build wrote. Only the op-and-entries clause writes a commit by hand: no build writes a
-# Ledger whose `entries` and `op` disagree.
+# these are the bytes such a build wrote.
 
 NOTE = "docs/note.md"
 """The file citing `IDL-1`, as the criterion names it."""
@@ -468,17 +439,26 @@ def test_ac129_declaring_the_inert_ledger_again_under_the_shared_prefix_is_a_con
     assert every_ref(world, remote, clone) == before, "a refused configuration wrote a Ledger"
 
 
-def two_owners(world, declaring: str) -> tuple[Path, Path]:
-    """`idle`'s Ledger owning IDL (it granted `IDL-1` and `IDL-2`, both retired) and `declaring`'s owning IDL too (it
-    granted `IDL-1`), both written alone; the fixture's `main` declaring `declaring` alone, under IDL,
-    `docs/note.md` citing `IDL-1` and `IDL-2`."""
-    x = scratch_ledgers(world, "x", registries(emptied("idle", "IDL")),
-                        (("mint", "idle", "One"), ("mint", "idle", "Two"), ("retire", "--now", "IDL-1", "--reason", "gone"),
-                         ("retire", "--now", "IDL-2", "--reason", "gone")))
+@pytest.mark.parametrize("declaring", DECLARING_KEYS)
+def test_ac129_two_ledgers_that_each_gave_a_number_under_a_prefix_leave_it_to_the_one_declared(world, declaring):
+    """`idle`'s Ledger gave IDL-1, an active row whose document is nowhere, and so did `declaring`'s. `declaring` alone is
+    declared, then `idle` beside it under IDX: nothing is refused, and each gives its next number."""
+    x = scratch_ledgers(world, "x", registries(emptied("idle", "IDL")), (("mint", "idle", "One"),))
     y = scratch_ledgers(world, "y", registries(emptied(declaring, "IDL")), (("mint", declaring, "One"),))
     page = f"docs/{declaring}/IDL-1.md"
-    return transplanted(world, {page: (y / page).read_text("utf-8"), NOTE: "see IDL-1 and IDL-2\n"},
-                        registries(emptied(declaring, "IDL")), {"idle": x, declaring: y})
+    _, clone = transplanted(world, {page: (y / page).read_text("utf-8"), NOTE: "see IDL-1\n"},
+                            registries(emptied(declaring, "IDL")), {"idle": x, declaring: y})
+    for tables, given in ((registries(emptied(declaring, "IDL")), {declaring: "IDL-2"}),
+                          (registries(emptied(declaring, "IDL"), emptied("idle", "IDX")), {declaring: "IDL-3", "idle": "IDX-2"})):
+        if "idle" in given:
+            pushed(world, clone, tables, "idle declared again under IDX")
+        assert findings(world, clone, "HEAD") == []
+        assert resolved(world, clone, "IDL-1") == ("bound", page)
+        converged = world.tessr(clone, "setup", "converge")
+        assert converged.code == 0, converged.err
+        for key, entry in given.items():
+            minted = world.tessr(clone, "mint", key, "Another", "--json")
+            assert (minted.code, minted.json()["id"]) == (0, entry), minted.out + minted.err
 
 
 def prefix_refusals(result) -> list[tuple[str, str]]:
@@ -486,83 +466,6 @@ def prefix_refusals(result) -> list[tuple[str, str]]:
     payload = result.json()
     found = payload.get("errors") or ([payload["error"]] if "error" in payload else [])
     return [(error["location"], error["message"]) for error in found if error["code"] == "E-CONVERGE-PREFIX"]
-
-
-TWO_OWNERS = "the prefix IDL names numbers granted by two ledgers, refs/tessera/alloc/{0} and refs/tessera/alloc/{1}"
-TWO_OWNERS_NEXT = "declare {0} under another prefix, then rewrite each IDL token to the id it means"
-
-
-def two_owner_message(declaring: str) -> str:
-    return TWO_OWNERS.format(*sorted((declaring, "idle")))
-
-
-@pytest.mark.parametrize("declaring", DECLARING_KEYS)
-def test_ac129_two_owners_refuse_the_registry_that_declares_the_prefix_alone(world, declaring):
-    """With `declaring` declaring IDL: `check --tree staged` and, once landed, `converge` and `mint <declaring>` exit 1 with one
-    `E-CONVERGE-PREFIX`, at `registries.<declaring>.prefix` alone, and write no Ledger; each
-    `IDL-<n>` token is read as `declaring`'s, `IDL-1` resolving and `IDL-2` `E-CITE-UNKNOWN`, never stale, and
-    `tessr fix --plan` plans no rewrite of either. `check` gives the same refusal on the default branch and HEAD."""
-    remote, clone = two_owners(world, declaring)
-    location = f"registries.{declaring}.prefix"
-    write_lf(clone / "docs/touched.md", "A staged change.\n")
-    world.git(clone, "add", "docs/touched.md")
-    staged = world.tessr(clone, "check", "--tree", "staged", "--json")
-    assert staged.code == 1, staged.out
-    assert prefix_refusals(staged) == [(location, two_owner_message(declaring))], staged.out
-    tokens = [(error["code"], error["location"]) for error in staged.json()["errors"]
-              if error["location"].startswith(NOTE)]
-    assert tokens == [("E-CITE-UNKNOWN", f"{NOTE}:1:15")], f"IDL-1 resolves, IDL-2 is unknown: {tokens}"
-    world.commit_all(clone, "a staged change")
-    world.git(clone, "push", "-q", "origin", "main")
-    before = every_ref(world, remote, clone)
-    results = []
-    for argv in (("setup", "converge",), ("mint", declaring, "Two")):
-        result = world.tessr(clone, *argv, "--json")
-        results.append(result)
-        assert (result.code, [where for where, _ in prefix_refusals(result)]) == (1, [location]), f"{argv}: {result.out}"
-        assert every_ref(world, remote, clone) == before, f"{argv}: a refused command wrote a Ledger"
-    assert prefix_refusals(results[0]) == prefix_refusals(staged), "check and convergence disagree"
-    assert results[0].error()["next"] == TWO_OWNERS_NEXT.format(declaring)
-    for tree in ("default", "HEAD"):
-        judged = world.tessr(clone, "check", "--tree", tree, "--json")
-        assert (judged.code, prefix_refusals(judged)) == (1, prefix_refusals(staged)), f"--tree {tree}: {judged.out}"
-    offers = offered(world, clone)
-    assert all(error["rewrites"] == [] for error in offers if error["location"].startswith(NOTE)), offers
-
-
-def committed_by_hand(world, clone: Path, key: str, files: dict[str, str], message: str) -> None:
-    """A commit on `key`'s Ledger, its head's tree with `files` written over it, pushed to `origin`: a Ledger no build
-    writes, for the one clause about one."""
-    fetched = f"refs/tessera/fetched/origin/{key}"
-    head = world.git(clone, "rev-parse", fetched)
-    blobs = {name: plumbing(world, clone, ["hash-object", "-w", "--stdin"], text) for name, text in files.items()}
-    kept = [line for line in world.git(clone, "ls-tree", fetched).splitlines() if line.split("\t")[1] not in blobs]
-    listing = "\n".join(kept + [f"100644 blob {blob}\t{name}" for name, blob in blobs.items()]) + "\n"
-    tree = plumbing(world, clone, ["mktree"], listing)
-    commit = plumbing(world, clone, ["commit-tree", tree, "-p", head, "-m", message], "")
-    world.git(clone, "push", "-q", "origin", f"{commit}:refs/tessera/alloc/{key}")
-    world.git(clone, "fetch", "-q", "origin", *VIEW)
-
-
-@pytest.mark.parametrize("said", ["entries-only", "op-only"])
-def test_ac129_ownership_reads_the_op_lines_when_entries_disagree(world, said):
-    """`idle`'s inert Ledger gains one commit by hand. `entries-only`: its `entries` claims `adr`'s row under IDL,
-    retired so that `idle` may stay withdrawn, and its `op` records no number, so it owns nothing and `adr` is accepted. `op-only`: its `op` reads `mint 1 Hand` and
-    its `entries` holds no row, so it owns IDL beside `adr` and `adr` is refused."""
-    remote, clone = one_owner(world, "idle")
-    if said == "entries-only":
-        row = world.ledger_file(clone, "refs/tessera/fetched/origin/adr", "entries")
-        assert row and row.startswith("1\t"), f"the premise: adr's Ledger holds its row: {row!r}"
-        claimed = row.replace("\tactive\t", "\tretired\t", 1)
-        committed_by_hand(world, clone, "idle", {"entries": claimed, "op": "granted\n"}, "entries without op")
-    else:
-        committed_by_hand(world, clone, "idle", {"op": "mint 1 Hand\n"}, "op without entries")
-    converged = world.tessr(clone, "setup", "converge", "--json")
-    if said == "entries-only":
-        assert converged.code == 0, f"judged by op, idle owns nothing: {converged.out}"
-    else:
-        assert (converged.code, prefix_refusals(converged)) == (1, [("registries.adr.prefix",
-                                                                     two_owner_message("adr"))]), converged.out
 
 
 GRANTED_ITS_IDS = ("the prefix IDL is recorded by the registry idle, no longer declared, whose ledger "

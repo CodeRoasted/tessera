@@ -69,18 +69,17 @@ class Scene:
         assert ran.code == (1 if errors else 0), ran.out
         return errors
 
-    def refuses(self, key: str, kept: str, wanted: str, mint: str, where: str | None = None) -> None:
-        """The staged configuration declares `wanted` for `key`, whose prefix is `kept`: one finding, and once landed the
-        same words from the commands that converge, which write no Ledger."""
-        where = where or f"registries.{key}"
-        message = f"the registry {key} gave numbers under {kept}, so its prefix no longer changes"
-        way = f'write prefix = "{kept}" under {where}' + ("" if where == "global" else (
-            f"; for ids under {wanted}: declare a new registry, and move the documents to it"))
+    def refuses(self, key: str, *kept: str, mint: str) -> None:
+        """The staged configuration declares for `key` none of the prefixes `kept`, which its Ledger records: one finding, and
+        once landed the same words from the commands that converge, which write no Ledger."""
+        where = "global" if key == "global" else f"registries.{key}"
+        message = f"the registry {key} gave numbers under {' and '.join(kept)}, so its prefix no longer changes"
+        way = "write prefix = " + " or ".join(f'"{prefix}"' for prefix in kept) + f" under {where}"
 
         def told(error: dict) -> None:
             assert (error["code"], error["location"]) == ("E-CONVERGE-PREFIX", f"{where}.prefix"), error
             assert error["message"].endswith(message), error
-            assert error["next"].startswith(way) if where == "global" else error["next"] == way, error
+            assert error["next"] == way, error
 
         staged = self.found()
         assert len(staged) == 1, f"one finding, and no id judged: {staged}"
@@ -108,7 +107,7 @@ def test_a_prefix_is_fixed_once_its_registry_gave_a_number(world, wanted):
     scene.declare(table("dec", "DEC") + table("run", "RUN"))
     assert [error["code"] for error in scene.found()] == ["E-CITE-UNKNOWN"] * 2, "the premise: two findings"
     scene.declare(table("dec", wanted) + table("run", "RUN"))
-    scene.refuses("dec", "DEC", wanted, "dec")
+    scene.refuses("dec", "DEC", mint="dec")
     (scene.a / "docs/bad.md").unlink()
     scene.land(table("dec", "DEC") + table("run", "RUN"))
     assert scene.found("HEAD") == []
@@ -132,7 +131,7 @@ def test_the_prefix_stays_fixed_whatever_became_of_the_numbers(world, state):
         scene.land(table("run", "RUN"))
         scene.ok("setup", "converge")
     scene.declare(table("dec", "LAW") + table("run", "RUN"))
-    scene.refuses("dec", "DEC", "LAW", "run")
+    scene.refuses("dec", "DEC", mint="run")
 
 
 def test_the_prefix_of_the_names_is_fixed_by_the_first_name(world):
@@ -141,7 +140,7 @@ def test_the_prefix_of_the_names_is_fixed_by_the_first_name(world):
     scene = Scene(world, kept, ("global", "Ledger"))
     scene.push("WORD-1")
     scene.declare(names("TERMS") + table("run", "RUN"))
-    scene.refuses("global", "WORD", "TERMS", "run", "global")
+    scene.refuses("global", "WORD", mint="run")
 
 
 def test_the_names_take_no_prefix_that_another_ledger_guards(world):
@@ -174,7 +173,7 @@ def test_a_branch_that_left_before_the_first_number_is_told_the_prefix_that_it_f
     world.git(scene.a, "checkout", "-q", "behind")
     found = scene.found("worktree")
     assert [(error["code"], error["location"]) for error in found] == [("E-CONVERGE-PREFIX", "registries.run.prefix")]
-    assert found[0]["next"].startswith('write prefix = "GO" under registries.run;'), found
+    assert found[0]["next"] == 'write prefix = "GO" under registries.run', found
     scene.declare(table("dec", "DEC") + table("run", "GO"))
     assert scene.found() == []
 
@@ -220,9 +219,9 @@ def test_the_steps_to_another_prefix_keep_every_number(world, kind):
 
 # -- a Ledger that records several prefixes ----------------------------------------------------------------------------
 
-def several(world, kind: str) -> Scene:
+def several(world, kind: str, *then: str) -> Scene:
     """`dec` gave OLD-1 and OLD-2, which OLD-1 succeeds, and OLD-3 to a draft. Then its prefix became DEC, in the text and in
-    the Ledger, and each file kept its name."""
+    the Ledger, which records each prefix of `then` after it, and each file kept its name."""
     scene = Scene(world, table("dec", "OLD", kind), ("dec", "First"), ("dec", "Second"))
     page = scene.a / ("docs/dec.md" if kind == "file" else "docs/dec/OLD-1.md")
     text = page.read_text("utf-8")
@@ -240,17 +239,22 @@ def several(world, kind: str) -> Scene:
         write_lf(path, path.read_text("utf-8").replace("OLD-", "DEC-"))
     write_lf(scene.a / "docs/plan.md", "See DEC-1.scope.\n")
     scene.land(table("dec", "DEC", kind))
-    took_prefix(world, scene.remote, ALLOC + "dec", "DEC")
-    assert scene.prefixes("dec") == "OLD\nDEC\n"
+    for prefix in ("DEC", *then):
+        took_prefix(world, scene.remote, ALLOC + "dec", prefix)
     scene.ok("system", "fetch")
     return scene
 
 
-@pytest.mark.parametrize("kind", ["directory", "file"])
-def test_a_ledger_that_records_several_prefixes_is_read_under_its_last_one(world, kind):
+@pytest.mark.parametrize("kind, then", [("directory", ()), ("file", ()), ("directory", ("LAW",))],
+                         ids=["directory", "file", "another recorded after it"])
+def test_a_ledger_that_records_several_prefixes_is_read_under_the_one_declared(world, kind, then):
     # refs: AC-282, AC-210, AC-277
-    scene = several(world, kind)
+    """Its table went from OLD to DEC, or to DEC, LAW and DEC again: nobody records which was the last."""
+    scene = several(world, kind, *then)
     assert scene.found("HEAD") == []
+    before = world.remote_refs(scene.remote)
+    scene.ok("setup", "converge")
+    assert world.remote_refs(scene.remote) == before, "a repository that was green needs nothing"
     first = scene.ok("resolve", "DEC-1", "--json").json()
     assert (first["state"], first["path"]) == ("bound", "docs/dec.md" if kind == "file" else "docs/dec/OLD-1.md")
     chain = scene.ok("resolve", "DEC-2", "--json").json()
@@ -291,13 +295,14 @@ def test_an_id_under_an_earlier_prefix_is_refused_with_the_prefix_to_write(world
     found = scene.found()
     assert [(error["code"], error["location"]) for error in found] == [
         ("E-CITE-UNKNOWN", "docs/late.md:1:5"), ("E-CITE-UNKNOWN", "docs/late.md:3:5")], found
+    assert found[0]["message"] == "OLD-1 is an id of registry dec, whose prefix is DEC", found
     assert found[0]["next"] == "write DEC-1, or write it as code", found
 
 
 @pytest.mark.parametrize("wanted", ["OLD", "PLN", "ADR"])
-def test_an_earlier_prefix_is_not_taken_back_and_no_other_registry_takes_it(world, wanted):
+def test_a_registry_declares_any_prefix_that_its_ledger_records_and_no_other(world, wanted):
     # refs: AC-132, AC-282
-    """PLN is a prefix that an undeclared Ledger guards, and ADR nobody's."""
+    """OLD is recorded, PLN is a prefix that an undeclared Ledger guards, and ADR nobody's."""
     scene = Scene(world, table("dec", "OLD") + table("plan", "PLN"), ("dec", "First"), ("plan", "A plan"))
     scene.ok("retire", "--now", "PLN-1", "--force", "--reason", "done")
     (scene.a / "docs/plan/PLN-1.md").unlink()
@@ -305,13 +310,18 @@ def test_an_earlier_prefix_is_not_taken_back_and_no_other_registry_takes_it(worl
     took_prefix(world, scene.remote, ALLOC + "dec", "DEC")
     scene.ok("system", "fetch")
     scene.declare(table("dec", wanted))
-    scene.refuses("dec", "DEC", wanted, "dec")
-    if wanted == "OLD":
-        scene.land(table("dec", "DEC") + table("notes", "OLD"))
-        for argv in (("setup", "converge"), ("mint", "notes", "Another")):
-            refused = world.tessr(scene.a, *argv, "--json")
-            assert (refused.code, refused.error()["code"], refused.error()["location"]) == (
-                1, "E-CONVERGE-PREFIX", "registries.notes.prefix") and ALLOC + "dec" in refused.out, refused.out
+    if wanted != "OLD":
+        scene.refuses("dec", "OLD", "DEC", mint="dec")
+        return
+    assert scene.found() == []
+    scene.push()
+    scene.ok("setup", "converge")
+    assert scene.ok("mint", "dec", "Second", "--json").json()["id"] == "OLD-2"
+    scene.land(table("dec", "OLD") + table("notes", "DEC"))
+    for argv in (("setup", "converge"), ("mint", "notes", "Another")):
+        refused = world.tessr(scene.a, *argv, "--json")
+        assert (refused.code, refused.error()["code"], refused.error()["location"]) == (
+            1, "E-CONVERGE-PREFIX", "registries.notes.prefix") and ALLOC + "dec" in refused.out, refused.out
 
 
 # -- a Registry's key --------------------------------------------------------------------------------------------------

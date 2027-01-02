@@ -4,7 +4,7 @@ written here apart from the code. This proof is why no door is asked here which 
 
 from __future__ import annotations
 
-from itertools import combinations_with_replacement, permutations, product
+from itertools import combinations, combinations_with_replacement, product
 
 import pytest
 
@@ -13,15 +13,14 @@ PREFIXES = ("P", "Q", "R")
 OTHERS = PREFIXES[1:]
 
 
-def rule(prefix, tree, compared, given, landed) -> set[tuple[str, str | None]]:
-    """The answers that the record allows; more than one where two Registries that left had the prefix, and it names none."""
+def rule(prefix, tree, compared, given, landed) -> tuple[str, str | None]:
     for key, declared in tree.items():
         if declared == prefix:
-            return {("entry", key)}
+            return "entry", key
     here = set(tree).union(*compared)
     had = {key for commit in compared for key, declared in commit.items() if declared == prefix}
     gave = {key for key, recorded in given.items() if prefix in recorded and (key in here or key not in landed)}
-    return {("left", key) for key in had | gave} or {("word", None)}
+    return ("left", min(gave or had)) if gave or had else ("word", None)
 
 
 def configurations() -> list[dict[str, str]]:
@@ -31,14 +30,21 @@ def configurations() -> list[dict[str, str]]:
             if len({prefix for prefix in row if prefix}) == sum(prefix is not None for prefix in row)]
 
 
+def accepted(tree: dict[str, str], given: dict[str, tuple[str, ...]]) -> bool:
+    """Whether `E-CONVERGE-PREFIX` refuses nothing (AC-129, AC-282): a Registry that gave a number declares a prefix of its
+    own, one that its Ledger records and that no other such Registry has by its table; another Registry, one that is nobody's."""
+    def own(key: str) -> set[str]:
+        return {prefix for prefix in given.get(key, ()) if not any(
+            tree.get(other) == prefix and prefix in given.get(other, ()) for other in KEYS if other != key)}
+    return all(prefix in own(key) if own(key) else not any(prefix in own(other) for other in KEYS)
+               for key, prefix in tree.items())
+
+
 def ledgers(tree: dict[str, str]) -> list[dict[str, tuple[str, ...]]]:
-    """What each Ledger that gave a number records, for a tree that `E-CONVERGE-PREFIX` does not refuse: nothing else is
-    judged where it does."""
-    records = [(), *permutations(PREFIXES, 1), *permutations(PREFIXES, 2)]
-    rows = (dict(zip(KEYS, row)) for row in product(records, repeat=len(KEYS)))
-    return [{key: recorded for key, recorded in row.items() if recorded} for row in rows
-            if all(not row[key] or row[key][-1] == prefix for key, prefix in tree.items())
-            and not any(prefix in row[other] for key, prefix in tree.items() for other in KEYS if other != key)]
+    """What each Ledger that gave a number records, in byte order, for a tree that is judged: none is where the prefix is refused."""
+    records = [(), *combinations(PREFIXES, 1), *combinations(PREFIXES, 2)]
+    rows = ({key: recorded for key, recorded in zip(KEYS, row) if recorded} for row in product(records, repeat=len(KEYS)))
+    return [given for given in rows if accepted(tree, given)]
 
 
 def swapped(state):
@@ -46,7 +52,7 @@ def swapped(state):
     other = dict(zip(PREFIXES, (PREFIXES[0], *reversed(OTHERS))))
     tree, given = state
     return ({key: other[prefix] for key, prefix in tree.items()},
-            {key: tuple(other[prefix] for prefix in recorded) for key, recorded in given.items()})
+            {key: tuple(sorted(other[prefix] for prefix in recorded)) for key, recorded in given.items()})
 
 
 def first_wrong(named, stop: int | None = None):
@@ -63,7 +69,7 @@ def first_wrong(named, stop: int | None = None):
             for compared, landed in product(pairs, landings):
                 asked += 1
                 answer = named("P", tree, compared, given, landed)
-                if answer not in rule("P", tree, compared, given, landed):
+                if answer != rule("P", tree, compared, given, landed):
                     return (tree, compared, given, landed, answer), asked
     return None, asked
 
