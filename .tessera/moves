@@ -36,3 +36,4 @@ retire	AC-353	0		No command deletes a Ledger (RUL-103, ADR-13.2)
 retire	AC-461	0		No command deletes a Ledger (RUL-103, ADR-13.2)
 retire	AC-462	0		No command deletes a Ledger (RUL-103, ADR-13.2)
 retire	AC-620	0		No command deletes a Ledger (RUL-103, ADR-13.2)
+confirm	RUL-158.4	**Restarting a registry's numbers** is done by purging its ledger and moving the start past the purge. The move names every number it frees, in every registry, and every numbered folder not yet declared. A reviewed commit is the confirmation: no number is typed.	**A registry's numbers never restart.** Once its Ledger exists, no act frees a number. Before that, the start only chooses how much of the history is read: a move names, in every registry with no Ledger and every numbered folder not yet declared, the numbers that it leaves unread. A Registry cleared by dev7 counts as having no Ledger. A reviewed commit is the confirmation: no number is typed.	e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
