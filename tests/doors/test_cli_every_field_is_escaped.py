@@ -99,7 +99,7 @@ COMMANDS = [("status",), ("status", "dec"), ("status", "dec", "--verbose"), ("ch
             ("resolve", "DEC-1"), ("resolve", "DEC-9"), ("brief", "DEC-1"), ("brief", "DEC-1", "--verbose"), ("find", "dec", "first"),
             ("find", "dec"), ("mint", "dec", "Next", "--plan"), ("adopt", "docs/dec/plain.md", "--plan"),
             ("retire", "DEC-2", "--plan"), ("registry", "move", "dec", "--path", "docs/other", "--plan"), ("fix", "--plan"), ("sync",), ("draft", "stop", "--plan"),
-            ("ledger", "reset", "dec", "--floor", "7", "--plan"), ("ledger", "purge", "dec", "--plan"),
+            ("ledger", "reset", "dec", "--floor", "7", "--plan"),
             ("setup", "converge"), ("setup", "hooks"), ("setup", "clear", "--plan"), ("setup", "agents"),
             ("system", "fetch"), ("system", "engine", "status")]
 

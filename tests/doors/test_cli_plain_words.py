@@ -2,7 +2,7 @@
 (ADR-32.2.8, ADR-32.2.11): the configuration is read from the default branch and a change to it takes effect once it
 lands; a registry the working tree declares and the default branch does not is refused saying so, its `next:` the
 landing then the command again; the global registry is named by its key; the arms `check` skips, the witnesses of
-`ledger reset` are written by label and word; `ledger purge` calls no registry withdrawn.
+`ledger reset` are written by label and word; no message calls a registry withdrawn.
 
 Every expected line is written out from the criteria. The `next:` lines are run whole, as a pasted line runs, by
 `sh -c`, with a `tessr` on `PATH` that runs this checkout's package (`shim`)."""
@@ -234,25 +234,19 @@ def test_ac420_reset_writes_each_witness_by_label_and_words(world: World, tmp_pa
         shown(planned)
 
 
-NO_LONGER_DECLARED = ("recovery/purge.py", "registries/converge.py", "citations/check.py", "citations/resolution.py",
+NO_LONGER_DECLARED = ("registries/converge.py", "citations/check.py", "citations/resolution.py",
                       "registries/agents.py")
-"""The modules that word a registry no longer declared (ADR-32.2.8): `ledger purge`, `setup converge` and `status`'s
+"""The modules that word a registry no longer declared (ADR-32.2.8): `setup converge` and `status`'s
 undeclared ledgers, the choices `check` and `resolve` offer for a former registry's token, the block `tessr setup
 agents` writes. None of them withdraws an Entry, the one thing `withdrawn` names."""
 
 
-def test_ac420_ledger_purge_calls_no_registry_withdrawn(world: World, tmp_path: Path) -> None:
-    """AC-420: no message of `tessr ledger purge`, `setup converge`, `check`'s or `resolve`'s former-registry choices
-    or the agents block writes `withdrawn`: no string of their modules nor of the purge's help does; a registry
+def test_ac420_no_module_calls_a_registry_withdrawn() -> None:
+    """AC-420: no message of `setup converge`, `check`'s or `resolve`'s former-registry choices
+    or the agents block writes `withdrawn`: no string of their modules does; a registry
     removed from the configuration is `no longer declared`."""
     for module in NO_LONGER_DECLARED:
         path = REPO / "src/tessr" / module
         strings = [node for node in ast.walk(ast.parse(path.read_text("utf-8")))
                    if isinstance(node, ast.Constant) and isinstance(node.value, str) and "withdraw" in node.value.lower()]
         assert strings == [], [f"{module}:{node.lineno}: {node.value[:80]!r}" for node in strings]
-    helped = world.tessr(tmp_path, "ledger", "purge", "-h")
-    assert "withdraw" not in helped.out.lower() and "no longer declared" in helped.out, shown(helped)
-    repo = project(world, tmp_path, False)
-    declared = world.tessr(repo, "ledger", "purge", "adr", "--plan")
-    assert declared.code == 1 and "no longer declared" in declared.err and "withdraw" not in declared.err.lower(), \
-        shown(declared)

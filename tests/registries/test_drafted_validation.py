@@ -170,9 +170,8 @@ def test_ac469_each_command_that_writes_what_others_share_is_refused_and_writes_
         assert refused.code == 1 and refused.err.splitlines()[:2] == [
             f"tessr: error[E-DRAFT-SHARED]: {at}: {SHARED_MESSAGE}", f"  next: {then}"], (argv, refused.err)
         assert untouched(world, remote, a) == before, argv
-    for argv in (("ledger", "reset", "decisions"), ("ledger", "purge", "decisions"), ("setup", "clear")):
-        plan = world.tessr(a, *argv, "--plan", "--json").json()
-        refused = world.tessr(a, *argv, "--confirm", "x", "--digest", str(plan.get("digest", "0")))
+    for argv in (("ledger", "reset", "decisions"), ("setup", "clear")):
+        refused = world.tessr(a, *argv, *(("--confirm", "x", "--digest", "0123456789abcdef") if argv[1] == "reset" else ()))
         assert refused.code == 1 and f"error[E-DRAFT-SHARED]: tessr {' '.join(argv[:2])}: " in refused.err, \
             (argv, refused.err)
         assert untouched(world, remote, a) == before, argv
@@ -267,10 +266,9 @@ def test_ac469_on_a_drafting_tree_each_act_plan_and_the_unregistered_finding_say
 
 
 def test_ac469_the_engine_s_writers_refuse_in_a_drafting_tree(world):
-    """The backstop: the allocator's push and its write of a Ledger ref, and the remote writes of reset, purge and
-    clear, refuse `E-DRAFT-SHARED` in a drafting tree, whatever calls them, and move no ref."""
+    """The backstop: the allocator's push and its write of a Ledger ref, and the remote write of a reset,
+    refuse `E-DRAFT-SHARED` in a drafting tree, whatever calls them, and move no ref."""
     from tessr.engine.service import Service
-    from tessr.recovery import clear as clearing
     from tessr.foundation.errors import TesseraError
 
     remote, a = drafting_cache(world)
@@ -280,10 +278,7 @@ def test_ac469_the_engine_s_writers_refuse_in_a_drafting_tree(world):
     allocator = service.allocator(state)
     head = world.git(a, "rev-parse", "HEAD")
     writers = [lambda: allocator.push({"decisions": (head, None)}), lambda: allocator._write_refs({"decisions": (head, None)}),
-               lambda: service.resetter(state).push(head, None, "refs/tessera/alloc/decisions", "refs/x"),
-               lambda: service.purger(state).push(None, ()),
-               lambda: clearing.Clear(service.git, service.index, service.worktree, service.runtime.dir, state, None,
-                                      service.runtime.high_water())._remote_part(None)]
+               lambda: service.resetter(state).push(head, None, "refs/tessera/alloc/decisions", "refs/x")]
     for writer in writers:
         with pytest.raises(TesseraError) as refused:
             writer()
@@ -388,8 +383,8 @@ def test_ac469_in_local_mode_the_same_commands_are_refused_alike_and_move_no_ref
     for argv, at, _ in REFUSED:
         refused = world.tessr(repo, *argv)
         assert refused.code == 1 and f"error[E-DRAFT-SHARED]: {at}: " in refused.err, (argv, refused.err)
-    for argv in (("ledger", "reset", "decisions"), ("ledger", "purge", "decisions"), ("setup", "clear")):
-        refused = world.tessr(repo, *argv, "--confirm", "x", "--digest", "0123456789abcdef")
+    for argv in (("ledger", "reset", "decisions"), ("setup", "clear")):
+        refused = world.tessr(repo, *argv, *(("--confirm", "x", "--digest", "0123456789abcdef") if argv[1] == "reset" else ()))
         assert refused.code == 1 and "error[E-DRAFT-SHARED]: " in refused.err, (argv, refused.err)
     from tessr.engine.service import Service
     from tessr.foundation.errors import TesseraError

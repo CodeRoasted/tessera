@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+from support.question import at_a_console
 from support.check import shim
 from support.drafted import cache, drafted_fixture
 from support.paste import judge
@@ -90,11 +91,6 @@ def _horizon(at: Scene) -> tuple[str, ...]:
     return "setup", "horizon", at.world.git(at.repo, "rev-parse", "origin/main")
 
 
-def _clear(at: Scene) -> tuple[str, ...]:
-    plan = at.world.tessr(at.repo, "setup", "clear", "--plan", "--json").json()
-    return "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]
-
-
 def with_agents(world) -> Path:
     """The clone, its agent files landed and no `[mcp]` table beside them."""
     _, a = drafted_fixture(world)
@@ -128,6 +124,7 @@ MOVED = tuple(f"docs/{folder}/DEC-{number}.md" for folder in ("decisions", "move
 _THE_MOVE = " ".join((*MOVED[5:], CONFIG, *MOVED[:5]))
 """What a line names of a move that is staged: the new names, the configuration, the old names."""
 PUSH = " && git push origin main"
+CLEAR = ("setup", "clear")
 
 ACTS = {
     "sync": Act(_merged_lines, _typed("sync"), (MOVES,),
@@ -142,8 +139,8 @@ ACTS = {
                     f'git add .gitattributes && git commit -m "Merge registry rows by union" -- .gitattributes{PUSH}'),
     "horizon": Act(lambda world: drafted_fixture(world)[1], _horizon, (CONFIG,),
                    f'git add {CONFIG} && git commit -m "Move the horizon to <sha>" -- {CONFIG}{PUSH}'),
-    "clear": Act(lambda world: drafted_fixture(world)[1], _clear, (".gitattributes", CONFIG),
-                 f'git commit -m "Clear Tessera" -- {CONFIG} .gitattributes{PUSH} && tessr setup clear --plan'),
+    "clear": Act(lambda world: drafted_fixture(world)[1], _typed(*CLEAR), (".gitattributes", CONFIG),
+                 f'git commit -m "Clear Tessera" -- {CONFIG} .gitattributes{PUSH}'),
     "declare": Act(_numbered_document, _declare, (CONFIG, SPEC),
                    f'git add {CONFIG} {SPEC} && git commit -m "Declare Tessera registries"'
                    f' -- {CONFIG} {SPEC}{PUSH} && tessr setup converge '
@@ -191,7 +188,10 @@ class Scene:
         self.kept = (*UNTRACKED, STAGED, EDITED, PARTLY)
 
     def tessr(self, *argv: str):
-        done = self.world.tessr(self.at, *argv, env=shim(self.tmp_path))
+        if argv == CLEAR:  # a person answers its question
+            done = at_a_console(self.world, self.at, *argv, typed="y\n", env=shim(self.tmp_path))
+        else:
+            done = self.world.tessr(self.at, *argv, env=shim(self.tmp_path))
         self.told.append(f"$ tessr {' '.join(argv)}\nexit {done.code}\n{done.out}{done.err}")
         return done
 
@@ -288,13 +288,12 @@ DRAFT = re.compile(r"DEC-draft-[0-9a-f]+-1")
 
 
 MISTAKE = "if this clear was a mistake: "
-SECOND_MISTAKE = "if this clear was a mistake, on an up-to-date main with nothing uncommitted: "
 CLEAR_UNDO = re.compile(r"git update-index -q --refresh && git diff-tree -p --binary --no-ext-diff ([0-9a-f]{40}) ([0-9a-f]{40}) "
                         r"-- (.+) \| git apply --index --whitespace=nowarn( && tessr setup hooks)?")
 
 
 def clear_undo(world, repo: Path, command: str, hooks: bool) -> list[str]:
-    """The files that `command`, the undo of a clear's first run as printed at the top and before its commit, names in
+    """The files that `command`, the undo of a clear as printed at the top and before its commit, names in
     order: it patches the index that the clear left back to `HEAD`'s commit, and writes the hooks again with `hooks`."""
     read = CLEAR_UNDO.fullmatch(command)
     assert read and bool(read[4]) == hooks, command

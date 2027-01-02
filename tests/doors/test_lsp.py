@@ -3049,9 +3049,8 @@ def test_ac87_the_marketplace_installs_the_plugin(world, tmp_path):
 
 
 MCP_TABLE = '\n[mcp]\nclients = ["claude-code"]\n'
-RED_BUTTON = ("- `tessr retire`, `tessr ledger reset` and `tessr ledger purge` end or rewrite what others rely on: run them "
-              "only when the human asks, `ledger reset` and `ledger purge` only with `--plan`, and show the plan to the "
-              "human, who decides.\n")
+RED_BUTTON = ("- `tessr retire` and `tessr ledger reset` end or rewrite what others rely on: run them only when the human asks, "
+              "`ledger reset` only with `--plan`, and show the plan to the human, who decides.\n")
 
 
 def test_ac112_agents_declare_the_mcp_door(world):

@@ -1,19 +1,12 @@
-"""The git state of a clone and its remote, the diff of two such states, and the verbs a reset or purge leaves
-in place: the reset and purge tests share them. And a clear run as a person runs it (`cleared`), its `next:` lines run
-by a shell: the clear's tests share it with the mint's, whose Ledger another clone clears (AC-473)."""
+"""The git state of a clone and its remote, the diff of two such states, and the verbs that leave a Ledger
+in place, which the resets' and the clear's tests share; and a printed line run by a shell."""
 
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
 
 from support.world import TESSR_SHIM, command_shim, run_bounded
-
-
-def _ok(result, what: str):
-    assert result.code == 0, f"{what}: exit {result.code}\nstdout: {result.out}\nstderr: {result.err}"
-    return json.loads(result.out) if result.out.startswith("{") else result
 
 
 def git_state(world, repo: Path, remote: Path | None) -> dict:
@@ -58,7 +51,7 @@ VERBS = [
 def shell(world, repo: Path, command: str):
     """`command`, a `next:` line, run as printed by a shell, `tessr` being this build, by an owner who answers `y` to the
     question a new Ledger asks."""
-    shim = repo.parent / "tessr-bin"
+    shim = world.root / "tessr-bin"
     if not (shim / "tessr").exists():
         command_shim(shim, "tessr", TESSR_SHIM)
     env = {**world.env, "PATH": f"{shim}{os.pathsep}{world.env.get('PATH', os.environ['PATH'])}"}
@@ -69,37 +62,6 @@ def shell(world, repo: Path, command: str):
 
 def next_line(text: str) -> str:
     return next(line[len("next: "):] for line in text.splitlines() if line.startswith("next: "))
-
-
-def planned(world, repo: Path, remote: Path | None) -> dict:
-    """`tessr setup clear --plan --json`, asserting that it wrote nothing, the engine started first by a
-    status, or, in a working tree that holds no configuration after the first run, by a plan."""
-    warm = ("status",) if (repo / ".tessera/registries.toml").is_file() else ("setup", "clear", "--plan", "--json")
-    _ok(world.tessr(repo, *warm), "the engine started before the plan")
-    before = git_state(world, repo, remote)
-    result = world.tessr(repo, "setup", "clear", "--plan", "--json")
-    after = git_state(world, repo, remote)
-    assert not diff_state(before, after), f"setup clear --plan wrote: {diff_state(before, after)}"
-    return _ok(result, "setup clear --plan")
-
-
-def first_run(world, repo: Path, remote: Path | None) -> dict:
-    """The clear's first run (ADR-13.2, AC-462): its plan, its apply, then the landing its `next:` prints, run as
-    printed, which ends with the second run's plan; that plan, read again as JSON."""
-    plan = planned(world, repo, remote)
-    assert plan["phase"] == "tree", plan
-    applied = _ok(world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]),
-                 "the first run")
-    shell(world, repo, next_line(applied.out))
-    return planned(world, repo, remote)
-
-
-def cleared(world, repo: Path, remote: Path | None) -> tuple[dict, dict]:
-    """Both runs of the clear (ADR-13.2): the second run's plan, and its answer."""
-    plan = first_run(world, repo, remote)
-    assert plan["phase"] == "ledgers", plan
-    return plan, _ok(world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"],
-                                "--json"), "the second run")
 
 
 def raw_commit(world, repo: Path, files: dict[str, str], message: str) -> str:

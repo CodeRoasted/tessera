@@ -8,6 +8,7 @@ import re
 
 import pytest
 
+from support import oldrecords
 from support.held import (Held, drafting, files, given, joining, notice, numbers, passed, said, three, validated,
                           withdraw)
 from support.installed import LEXICON, configured, installed, land, ok, with_names
@@ -70,8 +71,7 @@ def purged_and_declared_again(held: Held) -> None:
     land(held.world, owner, "No decision is left")
     withdraw(owner)
     land(held.world, owner, "adr is withdrawn")
-    plan = ok(held.world, owner, "ledger", "purge", "adr", "--plan", "--json").json()
-    ok(held.world, owner, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"])
+    oldrecords.purged(held.world, owner, "adr")
     held.world.git(owner, "revert", "--no-edit", "HEAD")
     held.world.git(owner, "push", "-q", "origin", "main")
     ok(held.world, owner, "setup", "converge")

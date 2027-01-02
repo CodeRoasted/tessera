@@ -3,6 +3,7 @@ refuse a merge that brings the clear into a branch that still holds `.tessera/`.
 
 from __future__ import annotations
 
+from support.clearing import cleared
 from support.world import FORMS_REGISTRIES, run_bounded, write_lf
 
 
@@ -17,11 +18,7 @@ def test_the_hooks_of_another_clone_refuse_a_merge_that_brings_the_clear_into_a_
     world.git(colleague, "checkout", "-q", "-b", "feature")
     write_lf(colleague / "notes.md", "# Notes\n")
     world.commit_all(colleague, "Work of the branch")
-    plan = world.tessr(clearing, "setup", "clear", "--plan", "--json").json()
-    cleared = world.tessr(clearing, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"])
-    assert cleared.code == 0, cleared.out + cleared.err
-    world.git(clearing, "commit", "-q", "-m", "Clear Tessera")
-    world.git(clearing, "push", "-q", "origin", "main")
+    cleared(world, clearing)
     world.git(colleague, "checkout", "-q", "main")
     world.git(colleague, "pull", "-q")
     assert not (colleague / ".tessera/registries.toml").exists(), "the pull took the clear"

@@ -199,7 +199,7 @@ CATALOG: dict[str, Code] = {
         EXIT_REFUSED,
         (
          "tessr init --preset runs in a repository whose working tree already holds "
-         ".tessera/registries.toml."),
+         ".tessera/registries.toml, or an installation starts where the Default branch once held one."),
         "docs/user-guide/001-start-here.md#2-the-first-minutes"),
     "E-INIT-EMPTY": Code(
         EXIT_REFUSED,
@@ -491,9 +491,9 @@ CATALOG: dict[str, Code] = {
     "E-ADOPT-FLOOR": Code(
         EXIT_REFUSED,
         (
-         "The file or row states a number at or below its prefix's floor, which a purge or a reset keeps "
-         "from being given again."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
+         "The file or row states a number at or below its prefix's floor, which a purge by an earlier build left "
+         "so that no number is given again."),
+        "docs/user-guide/018-recovery-and-leaving.md#3-deleting-a-ledger-by-hand"),
     "E-ADOPT-CONFIG": Code(
         EXIT_REFUSED,
         (
@@ -641,7 +641,7 @@ CATALOG: dict[str, Code] = {
     "E-REWRITE-DIRTY": Code(
         EXIT_REFUSED,
         (
-         "tessr registry move, registry migrate or the first run of setup clear would write a file that has an "
+         "tessr registry move, registry migrate or setup clear would write a file that has an "
          "uncommitted change or that git is told to skip, or stage files during a merge, a rebase or another git "
          "operation, whose commit would take them. Nothing is written; do what the next: line says, then run it "
          "again."),
@@ -1029,29 +1029,6 @@ CATALOG: dict[str, Code] = {
          "This clone saw numbers granted that no reachable Ledger history records. Fetch that history, or,"
          " if it is lost, reset with --unknown released."),
         "docs/user-guide-depth/018-reset.md"),
-    "E-PURGE-CONFIRM": Code(
-        EXIT_REFUSED,
-        (
-         "A purge was applied without the Registry's key typed, or with another key."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
-    "E-PURGE-MOVED": Code(
-        EXIT_REFUSED,
-        (
-         "The purge plan changed since it was shown, or a ref or the default branch moved before the purge landed. "
-         "Nothing was deleted. Read the new plan and confirm again."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
-    "E-PURGE-DECLARED": Code(
-        EXIT_REFUSED,
-        (
-         "tessr ledger purge names a Registry the default branch still declares. Remove its declaration "
-         "and land that change first."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
-    "E-PURGE-PREFIX": Code(
-        EXIT_REFUSED,
-        (
-         "The Ledger to purge granted numbers and records no prefix, so neither its floor nor its freed "
-         "ids can be named."),
-        "docs/user-guide/018-recovery-and-leaving.md#3-purge-the-ledger-of-a-registry-you-no-longer-declare"),
     "E-CITE-RELEASED": Code(
         EXIT_REFUSED,
         (
@@ -1197,11 +1174,7 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide/018-recovery-and-leaving.md#5-the-horizon"),
     "E-CLEAR-CONFIRM": Code(
         EXIT_REFUSED,
-        "tessr setup clear was applied without the project's name typed, with another name, or without the plan's digest.",
-        "docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera"),
-    "E-CLEAR-MOVED": Code(
-        EXIT_REFUSED,
-        "tessr setup clear was applied with a digest other than the plan computed again now, or a ref or the default branch moved before the clear landed. Nothing was deleted. Read the new plan and confirm again.",
+        "Nobody answered y to the question of tessr setup clear, so it wrote nothing. Read its plan, then run it at a terminal.",
         "docs/user-guide/018-recovery-and-leaving.md#6-leaving-tessera"),
     "E-KB-POLICY": Code(
         EXIT_REFUSED,

@@ -176,26 +176,6 @@ def test_a_refused_reset_quotes_git_not_the_report(world):
     assert world.remote_refs(remote) == before
 
 
-def test_a_refused_purge_quotes_git_not_the_report(world):
-    remote, clone = remote_clone(world)
-    for number in (1, 2, 3):
-        ok(world.tessr(clone, "retire", "--now", f"DEC-{number}", "--force", "--reason", "done", "--json"), f"retire DEC-{number}")
-    world.write_config(clone, REGISTRIES.replace("dec", "old").replace('prefix = "DEC"', 'prefix = "OLD"'))
-    world.git(clone, "rm", "-rq", "docs/dec")
-    world.git(clone, "add", ".tessera")
-    world.git(clone, "commit", "-q", "--no-verify", "-m", "withdraw dec")
-    world.git(clone, "push", "-q", "origin", "main")
-    ok(world.tessr(clone, "setup", "converge", "--json"), "converge after withdrawing dec")
-    plan = ok(world.tessr(clone, "ledger", "purge", "dec", "--plan", "--json"), "purge --plan")
-    decline_every_push(remote)
-    before = world.remote_refs(remote)
-    error = error_of(world.tessr(clone, "ledger", "purge", "dec", "--confirm", "dec", "--digest", plan["digest"], "--json"),
-                     "a purge the remote declines")
-    assert "nothing landed" in error["message"], error
-    assert_quoted(error, remote, "the purge", "refs/tessera/floor/DEC")
-    assert world.remote_refs(remote) == before
-
-
 def local_clone(world, reset: bool, name: str = "local", files: dict[str, str] = FILES) -> Path:
     repo = world.repo(name)
     world.write_config(repo, REGISTRIES, remote="")

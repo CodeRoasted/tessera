@@ -89,10 +89,11 @@ def test_a_floor_whose_prefix_is_no_text_refuses_the_mint_alone(world):
     assert refusal(world.tessr(clone, "mint", "decisions", "Three", "--json")) == (1, "E-ALLOC-REGRESSION", FLOOR)
 
 
-def test_a_witness_whose_start_is_no_text_is_a_start_that_check_refuses(world):
-    # refs: AC-653, ADR-40.2.3, ADR-13.2
+def test_a_witness_whose_start_is_no_text_changes_no_verdict(world):
+    # refs: AC-653, ADR-6.2, ADR-13.2
+    """The start that an earlier build's clear recorded is not read: the history holds it too."""
     repo = odd_repo(world)
+    before = judged(world, repo)
     tree = tree_with(world, repo, {"cleared": b"", "start": NO_TEXT})
     world.git(repo, "update-ref", "refs/tessera/cleared", commit_of(world, repo, tree))
-    code, findings = judged(world, repo)
-    assert (code, [found for found, _ in findings]) == (1, ["E-CHECK-START"]), str(findings)[-600:]
+    assert judged(world, repo) == before

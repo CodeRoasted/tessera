@@ -1,4 +1,4 @@
-"""Two clones that mint, adopt, reset and purge at once, while the remote's Ledger is set back under them, drawn by a seed
+"""Two clones that mint, adopt and reset at once, an earlier build's purge among them, while the remote's Ledger is set back under them, drawn by a seed
 (ADR-2.2, *Never twice*; ADR-13.2): no number is ever given to two documents, and no reset releases the number of a
 document whose name states it.
 
@@ -16,6 +16,7 @@ import sys
 
 import pytest
 
+from support import oldrecords
 from support.held import three
 from support.installed import CONFIGURATION, edit, land
 from support.paste import printed_nexts
@@ -163,7 +164,7 @@ class Drawn:
         self.behind = self.behind and done.code != 0
 
     def purge(self) -> None:
-        """`adr` withdrawn, purged and declared again by one clone; every document of it ends. A Ledger that was set back
+        """`adr` withdrawn, purged by an earlier build and declared again by one clone; every document of it ends. A Ledger that was set back
         is joined first: a purge records the counter of the Ledger it deletes."""
         self.joined()
         clone = self.draw.choice(["a", "b"])
@@ -174,9 +175,7 @@ class Drawn:
         edit(repo / CONFIGURATION, text[text.index("\n[registries.adr]"):text.index("\n[registries.notes]")], "")
         self.world.git(repo, "rm", "-rq", "--ignore-unmatch", "docs/adr")
         land(self.world, repo, "adr is withdrawn")
-        planned = self.world.tessr(repo, "ledger", "purge", "adr", "--plan", "--json")
-        assert planned.code == 0, planned.out + self.history()
-        self.run(clone, "ledger", "purge", "adr", "--confirm", "adr", "--digest", planned.json()["digest"])
+        oldrecords.purged(self.world, repo, "adr")
         write_lf(repo / CONFIGURATION, text)
         land(self.world, repo, "adr is declared again")
         for other in self.clones.values():

@@ -1057,26 +1057,26 @@ stopped for editing a section nobody cites.
 - **The horizon: a commit behind which no read of Tessera looks** (built on 2026-11-18, but for an Entry's chain of
   moves, whose walk still starts at the root and gives the same verdict once every Ledger is caught up to S; RUL-158,
   RUL-159, named by RUL-169.2). History wins by default: a number a deleted file stated stays taken
-  (ADR-5.2). A team that wants its numbers to start again, or its history to begin after a past it does not own,
-  moves the repository's one horizon forward, and it never goes back.
+  (ADR-5.2). A team that wants its history to begin after a past it does not own moves the repository's one horizon
+  forward, and it never goes back. A move frees no number that a Ledger gave (RUL-158.4).
   - **One rule, one key.** `[horizon] start = "<commit>"` names a first-parent commit S of the default branch. No history
     read of Tessera looks behind S: identity attribution and lineage walks (a line older than S is introduced at S, its
     meaning the node its Address holds at S), the readable boundary (no commit behind S is read, so none is history
     this build cannot read), an Entry's chain of moves (it starts at S), a Temporary registry's removal (a deletion
-    behind S is known only from the Ledger), an Entry shape's rollout baseline (never behind S), the first adoption's
-    removal read (ADR-5.2), and the Reset floors (ADR-13): a floor whose purge read a commit at or behind S is not
-    read. Absent, S is the root, and every read is as before. There is no start per Registry: the registries cite one
+    behind S is known only from the Ledger), an Entry shape's rollout baseline (never behind S), and the first adoption's
+    removal read (ADR-5.2). What an earlier build recorded of a deleted Ledger is no history read, and counts wherever S
+    stands (ADR-13.2). Absent, S is the root, and every read is as before. There is no start per Registry: the registries cite one
     another, so they share one past (RUL-158.2). The key is new, so it arrives with a schema bump
     (ADR-1.2).
   - **Not the identity baseline, and why two keys** (accepted, RUL-158.2). The identity baseline D preserves verdicts:
     it is verified so that reading from it changes none, and a team moves it often, at each `baseline_candidate`, to
-    bound the cost of `check`. The horizon changes verdicts on purpose: numbers it leaves behind are free again
-    for a Ledger created after it. Made one key, every advance for speed would also forget, and a Registry declared
+    bound the cost of `check`. The horizon changes verdicts on purpose: a Ledger created after it
+    does not read the numbers that it leaves behind. Made one key, every advance for speed would also forget, and a Registry declared
     months later would find the deleted documents its history must record already behind the horizon: the private
     repository's case of ADR-5.2, `E-CHECK-LEDGER` at every Citation of a drained design note, back by a routine move. So D descends
     from S, and S moves only by a reviewed decision to forget.
   - **Moved by `tessr setup horizon <commit> [--plan]`** (ADR-26.2.22). It writes `start = "<sha40>"` under `[horizon]`
-    in the working tree's configuration, after the checks below, prints what the move frees, `wrote the working-tree
+    in the working tree's configuration, after the checks below, prints the numbers that the move leaves unread, `wrote the working-tree
     configuration (not committed)`, and the `next:` that commits and lands it; `--plan` prints the same and writes
     nothing. A working tree whose configuration differs from the default branch's otherwise is refused
     `E-HORIZON-MIXED`, its `next:` the landing of that change first, since a move lands alone.
@@ -1096,46 +1096,21 @@ stopped for editing a section nobody cites.
     horizon: git log --first-parent --format=%H <current start, 40 hex>..<the default branch's ref>`. Removing the key
     is a move to the root, refused the same way; a commit that removes the whole configuration, as `tessr setup clear`
     stages it (ADR-13), declares no start and is not judged by Tessera.
-  - **How the gate knows the current start.** It is the newest of three records, which form one chain of
-    descendants:
-    - the Desired state's key, the default branch as last fetched;
+  - **How the gate knows the current start.** It is the newest of these records, which form one chain of descendants:
+    - the Desired state's key, the default branch as last fetched. Where that branch declares no configuration, as after
+      `tessr setup clear`, the newest `[horizon] start` that its first-parent history committed, found by one path-limited
+      `git log --first-parent` and one batch read of those configurations;
     - the start each Ledger head records. A Ledger commit written while a horizon is in force carries a `start`
       file, `<sha40>` and a newline, that horizon; one written while none was declared carries none and reads as the
       root, so a repository that never declares a horizon writes the Ledger commits it wrote before, byte for byte.
       The convergence that follows a landed move stamps each Ledger with one
       commit whose op is `start <sha40>`, as it stamps a prefix. The high-water marks keep that record from moving
-      back (ADR-2.2);
-    - the start `refs/tessera/cleared` records, fetched with the Ledgers: the start in force when Tessera was last
-      cleared, recorded only when one was declared (ADR-13). It outlives the Ledgers the clear deletes.
-    - *Amended* (built on 2026-11-24; AC-354, AC-421): while the Desired state holds no configuration, and no
-      Ledger head is in the clone, **the start a reinstall's draft takes** (below): the start of the clone's view
-      of the witness when it holds one, else the newest `[horizon] start` committed on the default branch's
-      first-parent history, by the same one path-limited read. The commit hook, `check --tree staged`, `check --tree
-      worktree` and `check --tree <commit>` judge a tree that installs Tessera again against it, so the clone that
-      ran the clear and a clone that never fetched the witness ask one question and get one answer: a draft passes
-      the hook installed beside it, since it wrote that very start, and a branch merged after the clear with an
-      older start is refused `E-CHECK-START`, `next: tessr fix`, in either clone. A clone learns the witness itself
-      only by a fetch, the one convergence makes or `tessr system fetch`: no command fetches it before the
-      configuration lands, and the clear keeps no copy of it, so its "no `refs/tessera/` ref left" holds. The read
-      runs only while the default branch holds no configuration, once per judgement, and not at all when the clone
-      holds the witness. **What breaks if this is wrong:** with the witness as the only record once the Ledgers are
-      gone, a clone that never fetched it judged such a merge by nothing, and the hook, which the draft now installs
-      before the landing, passed it with the first-configuration notice; with the witness required instead, the
-      clearing clone, whose refs the clear removed, refused its own reinstall at that hook. **Accepted:** a default
-      branch whose history was rewritten below the witness passes the hook in a clone that has not fetched the
-      witness, the history agreeing with the draft; convergence, which fetches, refuses it `E-CONVERGE-START`
-      before any Ledger is written.
-    - *Amended* (built on 2026-11-24; AC-354): **while the Desired state holds no configuration, the gate always
-      walks.** The record above joins the current start whatever else the clone holds: the gate takes the newest of
-      the Ledger heads in the clone, the clone's view of the witness and the newest start the default branch's
-      first-parent history declares, the walk run on every such judgement. Ledger heads fetched before a clear and
-      a view of an earlier clear's witness are records of an older state, so neither may stand in for the walk.
-      The draft keeps its own rule, the witness view when held, and nothing walked: a draft from a stale view is
-      refused at its commit, `E-CHECK-START`, and `tessr fix`, its `next:`, writes the current start. **What
-      breaks if this is wrong:** a teammate's clone that fetched the Ledgers before the clear and pulled the clear
-      with git alone skipped the walk, holding Ledger heads, and its hook passed a branch merged after the clear
-      with an older horizon. **Cost:** one path-limited `git log --first-parent` and one batch read per judgement,
-      only while the default branch holds no configuration.
+      back (ADR-2.2). A clear deletes no Ledger, so the record outlives it.
+
+    So a branch merged after a clear with an older start is refused `E-CHECK-START`, `next: tessr fix`, by the hook and
+    by `check` alike, in a clone that never fetched and in the one that ran the clear. The start that an earlier build
+    wrote in the clear's witness is not read, since the history holds it too. **Accepted:** in a repository that such a
+    build cleared, whose Ledgers are gone, a rewrite of the Default branch's history takes the start back.
 
     A Judged tree whose start equals the one at its merge base with the default branch reads the current start: a
     branch forked before a move is not refused for the start it inherited. The Desired state's own start is no
@@ -1145,75 +1120,38 @@ stopped for editing a section nobody cites.
     `E-CONVERGE-START`'s `next:`, would write nothing. That holds only while the default branch
     declares a configuration: a tree that holds one while the Desired state holds none, a branch carrying
     `.tessera/` merged after a clear among them, installs Tessera again, and its start is judged against the current
-    start, the witness's included. So such a merge is refused `E-CHECK-START`, `next: tessr fix`, from the moment the
-    clear's push lands, before any reinstall converges. A tree that changes the start is judged against the current
+    start. A tree that changes the start is judged against the current
     start. A rewrite of the default branch's configuration to an older start fakes nothing once one
     convergence has stamped the move: every `check` refuses it `E-CHECK-START` against the Ledgers' record, and
     convergence refuses to stamp an older start (`E-CONVERGE-START`, `next: tessr fix`). Two records that are not one
     chain exit 2, `E-CHECK-START`, `next: tessr ledger reset <key> --plan`.
-  - **A reinstall starts from the newest horizon ever declared** (RUL-159.3). A configuration with no `[horizon]` key,
-    the one `tessr init` or a first `tessr setup declare` drafts, takes as its start the newest `[horizon] start` ever
-    committed on the default branch's first-parent history. When the clone's view of the witness records a start
-    (`refs/tessera/fetched-cleared/<remote>`, the clone's own `refs/tessera/cleared` in Local mode), that start is
-    read and nothing is walked; the draft opens no connection to the remote, so a first `init` or `setup declare`
-    drafts offline as before (built on 2026-11-19). Otherwise one path-limited `git log --first-parent --format=%H <B>
-    -- .tessera/registries.toml` runs, newest first, with one batch read of those commits' configuration blobs,
-    stopping at the first that declares a start; the starts only move forward, so the first found is the newest. With
-    none ever declared, the read starts at the root. A reinstall therefore rebuilds the numbers history holds: a clear
-    frees no number (RUL-159.1). The draft writes it, prints `horizon: <sha12>, the newest ever declared on <branch>`,
-    and ends its output with `to move it further: tessr setup horizon <commit>`. Cost: O(first-parent commits) walked
-    by git, O(commits that touched the configuration, newest first, until a start) blobs read, run once, by the draft;
-    afterwards the key holds the value and no read repeats it, so no cache is kept. Only a rewrite of git history
-    takes the start further back, and then the draft's start is no older than the gate allows: the commit that lands
-    it is judged against the current start, the witness's included, as last fetched, and `tessr setup converge`, which
-    fetches, refuses an older one `E-CONVERGE-START`, both with `next: tessr fix`.
-  - **Its output names what it frees** (RUL-158.4). `tessr setup horizon`, and `check` and the commit hook on the tree
-    that moves the start, print one `notice[horizon]` per Registry and per numbered folder no Registry declares whose
-    numbers the move frees, for every prefix, not only the one being restarted:
-    - `notice[horizon]: <key>: the horizon <sha12> frees <PREFIX>-<a> to <PREFIX>-<b> (the floor of <PREFIX> at
-      <b>, and <n> deleted files, lie behind it); an old id outside the repository now points at a different
-      document`, `(<n> deleted files lie behind it)` where no floor does, for a declared Registry whose Ledger is
-      absent; and for a floor behind S whose prefix no Registry declares, under the key of the Registry its newest
-      purge behind S removed, the key its `purged` line names and the purge's `next:` printed;
-    - `notice[horizon]: <key>: the horizon <sha12> frees <PREFIX>-<a> to <PREFIX>-<b>, the numbers at or below the
-      floor of <PREFIX> at <b> that no row holds, which adoption no longer refuses; its rows keep every grant; an old
-      id outside the repository now points at a different document`, for a declared Registry whose Ledger exists
-      and a floor of its prefix behind S. Its counter stays, so no mint grants these numbers again, but an adoption of
-      a file stating one does, and the stated limit holds as for the others (the limit built on 2026-11-19);
-    - `notice[horizon]: <folder>: the horizon <sha12> frees the numbers <n> deleted files stated (<a> to <b>),
-      for a registry declared there from now on`, for a numbered folder (ADR-26.2.21) that no Registry declares.
+  - **A reinstall starts from the newest horizon ever declared** (RUL-159.3), since it starts from the last
+    configuration that the Default branch held (ADR-13.2), and the starts only move forward. A configuration written by
+    hand with an older start, or none, is refused `E-CHECK-START`.
+  - **Its output names what it leaves unread** (RUL-158.4). `tessr setup horizon`, and `check` and the commit hook on the
+    tree that moves the start, print one `notice[horizon]` for each Registry that has no Ledger, and for each numbered
+    folder that no Registry declares, whose numbers the move leaves behind:
+    - `notice[horizon]: <key>: its first ledger will not read <PREFIX>-<a> to <PREFIX>-<b>, stated by <n> files deleted
+      behind the horizon <sha12>; an old id outside the repository can then point at a different document`;
+    - `notice[horizon]: <folder>: a registry declared there from now on will not read the numbers <a> to <b>, stated by
+      <n> files deleted behind the horizon <sha12>`, for a numbered folder (ADR-26.2.21).
 
-    - **A Ledger that stands loses no number to a move** (AC-676), a floor's aside. Past a removal
+    - **A Ledger that stands loses no number to a move** (AC-676). Past a removal
       that no row and no `reused` line holds, the move is refused `E-HORIZON-REMOVED`. Its `next:` is `tessr setup
       converge`, and above the counter that of `E-ALLOC-LANDED` (ADR-2.2).
 
-    Each notice is its own line, in byte order of its label, then of its prefix: a floor whose key a declared
-    Registry of another prefix holds prints its own line under that key, beside the Registry's, never in its place
-    (built on 2026-11-19). A notice dropped is a freed number nobody named.
+    Each notice is its own line, in byte order of its label. A notice dropped is an unread number that nobody named.
 
     A reviewed commit is the confirmation; no number is typed (RUL-158.4).
-  - **Restarting a Registry's numbers from 1.** Withdraw it, its files removed, and converge; `tessr ledger purge
-    <key>` writes the floor, each `purged` line now ending with the default-branch commit P the purge read; move the
-    start to P or after it, `tessr setup horizon <P>`, and land it alone; declare the Registry again. The floor and
-    the deleted files lie behind the start, so the new Ledger starts at `counter_start`. The purge's `next:` names that
-    route: `to number <PREFIX> from 1 again, tessr setup horizon <P>, land it, then mkdir -p <path> && tessr setup
-    declare <path> --key <key> --prefix <PREFIX>; to keep its numbers taken, mkdir -p <path> && tessr setup declare
-    <path> --key <key> --prefix <PREFIX>`. A Registry whose last declaration is no folder, a File registry or the
-    Global registry, is declared by no command, so each declaration of that route reads `restore the table declaring
-    <key> that git show <C>:.tessera/registries.toml prints, and land it`, C in full the last default-branch commit
-    whose configuration declared `<key>`: the `git show` runs as printed, and the table it prints is the one to
-    restore (built on 2026-11-19). A purge that writes no floor frees nothing a move could restart, and prints no
-    `next:`. `--forget-numbers`, `--floor <PREFIX> --forget-numbers`, `--forget` and
-    `E-PURGE-FORGET` left with it (RUL-158.5).
   - **Determinism.** Every read is a function of S, of B or the Judged tree, of the configuration and of the Ledger and
     floor heads the Coordinate stamp names.
   - **A shallow clone is refused only where the start is not reached.** `E-CHECK-SHALLOW` and `E-RESOLVE-SHALLOW` are
     given only when a commit of `git rev-list <J> ^<S>` is listed in `.git/shallow`, carries a graft, or
     S is absent: a clone fetched to the start judges as a full one.
-  - **What breaks if this is wrong.** Without a start, a team restarts its numbers only by a red button that deletes
-    floors outside every review, and every history read walks to the root. With one key for both purposes, each
-    advance for speed forgets. With a start that may move back, or a reinstall that reads from the first commit, a
-    restarted number is read as taken again, or one number names two documents.
+  - **What breaks if this is wrong.** Without a start, every history read walks to the root. With one key for both
+    purposes, each advance for speed forgets. With a start that may move back, or a reinstall that reads from the first
+    commit, one number names two documents. With a move that frees what a Ledger gave, an old line leads to a new
+    document in silence.
 - **A version of a file that a reader fails on** is passed over, as if the history did not hold it
   (ADR-40.2.5).
 - **A shallow clone never guesses**: a Citation whose introduction lies beyond the boundary cannot
@@ -1425,8 +1363,7 @@ stopped for editing a section nobody cites.
 - AC-313 — A full check asks whether the identity baseline is an ancestor in two git processes per request, whatever the commits since it
 - AC-585 — A schema bump carries the files no judged path holds, and the advance crosses it once it lands
 - AC-614 — A repository at a released schema moves to the next with the new build alone, in one bump judged through the history the released schema wrote
-- AC-352 — The horizon bounds every read of Tessera, is moved by tessr setup horizon, verified and landed alone, never moves back, and names every number it frees
-- AC-353 — A Registry restarts its numbers from 1 by the purge of its Ledger and a move of the horizon past it, and every next line of the route runs as printed
+- AC-352 — The horizon bounds every read of Tessera, is moved by tessr setup horizon, verified and landed alone, never moves back, and names every number it leaves unread
 - AC-384 — E-CITE-SECTION says the section did not exist where the line was written only when the line's own commit held none, and a merge's step names the merge
 - AC-679 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
 - AC-680 — The rule of a cited section is one pure function, checked on every small page, and its model is run

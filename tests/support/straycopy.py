@@ -222,14 +222,6 @@ def withdrawn(s: Stray) -> str:
     return last
 
 
-def cleared(s: Stray, repo: Path) -> str:
-    """A clear run in `repo`, planned then applied; what both printed."""
-    plan = s.ok(repo, "setup", "clear", "--plan")
-    answered = s.ok(repo, "setup", "clear", "--plan", "--json").json()
-    done = s.ok(repo, "setup", "clear", "--confirm", answered["project"], "--digest", answered["digest"])
-    return plan.out + plan.err + done.out + done.err
-
-
 def undeclared(s: Stray) -> None:
     """The Default branch declares no Registry."""
     s.world.git(s.author, "rm", "-rq", ".tessera")

@@ -247,15 +247,11 @@ guessing which file a vanished one became.
     committer day. The counter is the greatest of `counter_start − 1`, the prefix's floor, the highest adopted number
     and the highest removed number, so a removed number is never granted again, by `mint`, numbered adoption or a
     reset.
-  - **A Reset floor is read first** (from the build of this section; built on 2026-11-16). A number at or below the
-    prefix's floor (ADR-13), as the horizon reads it, is never recorded removed: the floor already refuses
-    it, `E-ADOPT-FLOOR` for an adoption and above-the-floor for a mint, and the purge that wrote the floor forgot its
-    rows on purpose, so a removed row would only replace that refusal with `E-ADOPT-NUMBER-TAKEN`. A number above the
-    floor is read as this section says.
+  - **A number at or below the floor of an old purge** (ADR-13.2) is never recorded removed: the floor already refuses
+    it, and the purge forgot its rows. A number above the floor is read as this section says.
   - **The read starts at the horizon** (built on 2026-11-18; RUL-158, ADR-6.2). It walks from B down to
-    `[horizon] start`, else the root, never behind it. History wins by default: a deleted file's number stays taken. A
-    Registry restarts its numbers from 1 only by the purge of its Ledger and a move of the start past it (ADR-6.2,
-    restarting), never by a flag.
+    `[horizon] start`, else the root, never behind it. History wins by default: a deleted file's number stays taken. The
+    start chooses how much of it a first Ledger reads (ADR-6.2), and once the Ledger exists no move frees a number.
   - **One number, one document, in the history read** (built on 2026-11-18; RUL-159.4). Within the history the read
     covers, from S to B, a number N has a **gap** where a first-parent commit's tree holds no file stating N between
     two commits whose trees hold one. Across a gap, the document after it is **the same document** when the blob of

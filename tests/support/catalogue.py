@@ -113,6 +113,8 @@ def entry(address: str, title: str) -> str:
     return f"# {address} — {title}\n\nPrivate.\n"
 
 
+FORGED = "docs/forge/002-zinc-works.md"
+"""The document that `forge` numbered under its former prefix."""
 ENTRIES = {
     f"docs/adr/ADR-{1:03}.md": "# ADR-1 — Public decision\n\n## 1. Shown part\n\nText.\n\n## 2. Hidden terms\n\nPrivate.\n"
                                "\n## 3. Décision d'achat\n\nPrivate.\n\n## 4. Alternatives rejected\n\nPrivate.\n"
@@ -139,7 +141,7 @@ ENTRIES = {
     "docs/bare/BARE-002.md": entry("BARE-2", "Tungsten"),
     "docs/full/FULL-004-merger.md": entry("FULL-4", "Merger"),
     "docs/home/HOME-002/README.md": entry("HOME-2", "Copper"),
-    "docs/forge/002-zinc-works.md": entry("FORGE-2", "Zinc"),
+    FORGED: entry("FORGE-2", "Zinc"),
     "docs/deals/001-nickel-mine.md": entry("DEAL-1", "Nickel"),
     "docs/archive/001-old-coal.md": entry("ARCH-1", "Coal"),
     "docs/rulings.md": one_file("RULE", "Gravel") + "\n## RULE-2 — Shale\n\nText.\n",
@@ -415,6 +417,8 @@ def built(box: Sandbox, name: str = "catalogue") -> Path:
     box.push(clone)
     box.tessr(clone, "init")
     box.identity(clone)
+    box.write(clone / FORGED, ENTRIES[FORGED].replace("FORGE-2", f"{FORMER}-2"))
+    box.tessr(clone, "adopt", FORGED)  # a Ledger that gave no number remembers no former prefix (ADR-1.2)
     config = clone / CONFIG
     box.write(config, config.read_text("utf-8").replace(f'prefix = "{FORMER}"', 'prefix = "FORGE"'))
     rows = "".join(f"| {name} | {ENDED if name == 'Vault' else ''} |\n" for name in NAMES)

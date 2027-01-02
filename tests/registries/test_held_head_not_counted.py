@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import pytest
 
+from support import oldrecords
 from support.held import Held, claimed, given, mint, notice, number, said, three, withdraw
 from support.installed import installed, land, ok
 from support.stale import RESET, applied, cloned
@@ -38,8 +39,7 @@ def purged_then_joined(held: Held) -> None:
     land(world, owner, "No decision is left")
     withdraw(owner)
     land(world, owner, "adr is withdrawn")
-    plan = ok(world, owner, "ledger", "purge", "adr", "--plan", "--json").json()
-    ok(world, owner, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"])
+    oldrecords.purged(world, owner, "adr")
     world.git(owner, "revert", "--no-edit", "HEAD")
     world.git(owner, "push", "-q", "origin", "main")
     ok(world, owner, "setup", "converge")

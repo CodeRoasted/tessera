@@ -18,7 +18,7 @@ from typing import Any
 from urllib.parse import quote, unquote_to_bytes
 
 from .. import Uninstalled, quantity, stated_version, version_witness
-from .errors import Diagnostic, TesseraError, command, fail, json_escaped, operand
+from .errors import Diagnostic, TesseraError, command, fail, in_next, json_escaped, operand
 
 REGISTRIES_FILE = ".tessera/registries.toml"
 POLICY_FILE = "views.toml"
@@ -206,7 +206,6 @@ ENDPOINTS = _table((
     Endpoint("POST", "/v1/confirm", PLAN),
     Endpoint("POST", "/v1/fix", PLAN),
     Endpoint("POST", "/v1/reset", PLAN),
-    Endpoint("POST", "/v1/purge", PLAN),
     Endpoint("POST", "/v1/restore", PLAN),
     Endpoint("POST", "/v1/clear", PLAN),
     Endpoint("POST", "/v1/detect", PLAN),
@@ -235,10 +234,9 @@ _ROWS = {(row.method, row.path): row for row in ENDPOINTS}
 KEPT_STATE_READS = frozenset({("POST", "/v1/find"), ("POST", "/v1/brief"), ("POST", "/v1/hint")})
 """The three reads that the kept state is for (ADR-15.2). Over the working tree, each is a question."""
 LEDGER_WRITES = frozenset({"/v1/mint", "/v1/adopt", "/v1/retire", "/v1/relink", "/v1/sync", "/v1/draft/stop", "/v1/init",
-                           "/v1/converge", "/v1/reset", "/v1/purge", "/v1/restore"})
+                           "/v1/converge", "/v1/reset", "/v1/restore"})
 """The paths of the side effects that write a Ledger. `tessr status` reads each Ledger as last fetched, so what one of
-these wrote on the remote may show there only after a fetch. `/v1/clear` is none: it deletes the Ledgers once the
-configuration is gone, and neither `tessr status` nor the fetch reads a clone without one."""
+these wrote on the remote may show there only after a fetch. `/v1/clear` is none: it keeps every Ledger."""
 NATIVE_PARTS = ("command", "search", "hint")
 """The routines a native part may do (ADR-3.2.1), in the order the engine's status names them."""
 
@@ -758,26 +756,23 @@ def was_text(coordinate: dict[str, Any]) -> str:
     return "".join(f", was {commit[:12]}" for commit in coordinate.get("was", ()))
 
 
-HORIZON_LIMIT = "an old id outside the repository now points at a different document"
-"""The stated limit a notice of freed ids ends with (RUL-158.4)."""
+def copy_kept(of: str, copy: str, declared: bool, standing: bool) -> str:
+    """What the owner of the numbers of `copy`, a copy of the Ledger of `of` that this Ledger does not contain, does to keep
+    them (ADR-1.2). `declared`, whether the Default branch declares `of`; `standing`, whether its Ledger stands."""
+    floor = "" if standing else " --floor <a number above the last one given>"
+    kept = (f"tessr ledger reset {operand(of)} --include {operand(copy)}{floor} --plan" if declared
+            else f"declare {in_next(of, 'the registry named above')} again and land it")
+    return f"if those numbers are this repository's: {kept}"
 
 
 def horizon_text(item: dict[str, Any]) -> str:
     """A `notice[horizon]` line after its `tessr: notice[horizon]: ` (ADR-6.2)."""
-    at = item["start"][:12]
-    numbers = item["numbers"]
-    if item["prefix"] is None:
-        return (f"{item['label']}: the horizon {at} frees the numbers {item['deleted']} deleted files stated "
-                f"({numbers[0]} to {numbers[-1]}), for a registry declared there from now on")
-    prefix = item["prefix"]
-    span = f"{prefix}-{numbers[0]} to {prefix}-{numbers[-1]}"
-    if item["kept_rows"]:
-        return (f"{item['label']}: the horizon {at} frees {span}, the numbers at or below the floor ref of {prefix} at "
-                f"{item['floor']} that no row holds, which adoption no longer refuses; its rows keep every grant; "
-                f"{HORIZON_LIMIT}")
-    behind = (f"the floor ref of {prefix} at {item['floor']}, and {item['deleted']} deleted files," if item["floor"] is not None
-              else f"{item['deleted']} deleted files")
-    return f"{item['label']}: the horizon {at} frees {span} ({behind} lie behind it); {HORIZON_LIMIT}"
+    prefix, first, last = item["prefix"], item["numbers"][0], item["numbers"][-1]
+    stated = f"stated by {len(item['numbers'])} files deleted behind the horizon {item['start'][:12]}"
+    if prefix is None:
+        return f"{item['label']}: a registry declared there from now on will not read the numbers {first} to {last}, {stated}"
+    return (f"{item['label']}: its first ledger will not read {prefix}-{first} to {prefix}-{last}, {stated}; an old id "
+            "outside the repository can then point at a different document")
 
 
 INIT_COMMAND = "tessr init"

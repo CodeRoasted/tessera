@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+from support import oldrecords
 from support.held import Held, claimed, drafting, given, mint, number, passed, said, three, validated, withdraw
 from support.installed import decision, land, ok
 from support.stale import RESET, cloned
@@ -222,8 +223,7 @@ def test_a_registry_purged_and_declared_again_stops_no_mint_of_a_partial_clone(w
     world.git(owner, "rm", "-q", "docs/adr/DEC-*.md")
     withdraw(owner)
     land(world, owner, "adr is withdrawn")
-    plan = ok(world, owner, "ledger", "purge", "adr", "--plan", "--json").json()
-    ok(world, owner, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"])
+    oldrecords.purged(world, owner, "adr")
     world.git(owner, "revert", "--no-edit", "HEAD")
     world.git(owner, "rm", "-q", "docs/adr/DEC-*.md")
     land(world, owner, "adr is declared again")

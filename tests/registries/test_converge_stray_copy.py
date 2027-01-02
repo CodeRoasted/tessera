@@ -11,8 +11,7 @@ from support.question import answered, at_a_console
 from support.restore import hand_commit
 from support.stale import cloned
 from support.straycopy import (ABOVE, ALLOC, BASE, CHECK, CLONES, CONVERGE, FETCH, FREE, HEAD, MINT, NOTES, OTHER, REGRESSED, RULINGS, SAME,
-                               Stray, answer, local, marked, nexts, refused_at, stray, undeclared,
-                               withdrawn)
+                               Stray, answer, local, marked, nexts, refused_at, stray, undeclared, withdrawn)
 from support.unfetched import declared
 from support.world import World
 from tessr.engine.service import Service
@@ -84,8 +83,6 @@ def test_a_ref_that_leads_to_no_commit_is_no_ledger(world, what, key):
         repo = s.clone(which)
         assert told(repo) == meant, which
         assert s.copies(repo) == [], which
-        purged = s.run(repo, "ledger", "purge", key, "--plan")
-        assert purged.code == 1 and "E-ENGINE-INTERNAL" not in purged.err, purged.out + purged.err
     assert s.at(key) == value, "it is left untouched"
 
 
@@ -260,46 +257,14 @@ def test_a_plan_a_sync_and_a_retirement_answer_beside_a_copy(world, key):
     assert s.at(key) == s.head
 
 
-@both
-def test_the_purge_of_a_copy_prints_its_deletion(world, which):
-    # refs: AC-644, ADR-13.2, UGD-16.2
-    s = stray(world)
-    s.put("dec-bak", s.head)
-    repo = s.clone(which)
-    refused_at(s, repo, [("ledger", "purge", "dec-bak", "--plan")], BAK, s.lone("dec-bak", s.head))
-    s.printed(repo, s.deletion("dec-bak", s.head))
-    assert s.at("dec-bak") is None and s.at("dec") == s.head
-
-
-def test_the_purge_of_a_copy_whose_name_is_no_key_prints_its_deletion(world):
-    # refs: AC-644, ADR-13.2
-    s = stray(world)
-    names = ("x;y", "dec.bak", "DEC-BAK", "v/dec")
-    for name in names:
-        s.put(name, s.head)
-    s.ok(s.early, *MINT)
-    for name in names:
-        result = s.run(s.early, "ledger", "purge", name, "--plan")
-        assert result.code == 1 and f"error[{REGRESSED}]: {ALLOC}{name}: " in result.err, result.out + result.err
-        said, _, line = nexts(result)[0].partition(": ")
-        assert said == "delete that copy", result.err
-        s.printed(s.early, line)
-        assert s.at(name) is None, line
-    assert set(s.held()) == {ALLOC + "dec", ALLOC + "rulings"}
-
-
 @pytest.mark.parametrize("named", ["", "-rf"], ids=["empty", "an option"])
-def test_a_copy_whose_head_names_no_possible_key_stops_nothing_and_goes_by_its_deletion(world, named):
+def test_a_copy_whose_head_names_no_possible_key_stops_nothing(world, named):
     # refs: AC-644, ADR-1.2
     s = stray(world)
     copy = s.put("dec-bak", hand_commit(world, s.remote, s.head, {"registry": f"{named}\n"}))
     assert s.answers(s.early, *SAME) == FREE
-    purge = ("ledger", "purge", "dec-bak", "--plan")
-    refused_at(s, s.early, [purge], BAK, s.lone("dec-bak", copy))
-    for said in (s.ok(s.early, "status").out, s.run(s.early, *purge).err):
-        assert f"the ledger of {named or 'no key'}" in said, said
-    s.printed(s.early, s.deletion("dec-bak", copy))
-    assert s.at("dec-bak") is None
+    said = s.ok(s.early, "status").out
+    assert f"the ledger of {named or 'no key'}" in said and s.at("dec-bak") == copy, said
 
 
 @pytest.mark.parametrize("held", ["a blob", "a copy"])
@@ -318,13 +283,6 @@ def test_a_ref_below_a_key_is_named_as_what_keeps_its_ledger_from_starting(world
     s.printed(repo, s.deletion("notes/x", value))
     s.ok(repo, *STARTS[2])
     assert s.given(repo, "notes") == "NOTE-2"
-
-
-def test_the_purge_of_a_declared_registry_whose_ref_holds_a_copy_stays_refused_as_declared(world):
-    # refs: ADR-13.2
-    s = with_notes(world)
-    s.put("notes", s.head)
-    assert answer(s.run(s.early, "ledger", "purge", "notes", "--plan")) == (1, [("E-PURGE-DECLARED", "registries.notes")])
 
 
 def test_a_copy_forced_over_a_ledger_leaves_the_way_back_to_it(world):
@@ -346,11 +304,11 @@ def test_a_copy_forced_over_a_ledger_leaves_the_way_back_to_it(world):
 
 def test_the_printed_deletion_of_a_tag_names_the_tag(world):
     # refs: AC-644, ADR-1.2
-    s = stray(world)
-    tag = s.put("dec-bak", s.tagged(s.head))
-    refused_at(s, s.early, [("ledger", "purge", "dec-bak", "--plan")], BAK, s.lone("dec-bak", tag))
-    s.printed(s.early, s.deletion("dec-bak", tag))
-    assert s.at("dec-bak") is None
+    s = with_notes(world)
+    tag = s.put("notes", s.tagged(s.head))
+    refused_at(s, s.early, [STARTS[0]], NOTED, s.lone("notes", tag))
+    s.printed(s.early, s.deletion("notes", tag))
+    assert s.at("notes") is None
 
 
 # -- the Ledger is gone and a copy of it is left ----------------------------------------------------------------------
@@ -420,7 +378,7 @@ def test_of_several_copies_of_a_lost_ledger_the_greatest_is_named(world):
 def test_a_prefix_that_only_a_copy_records_is_not_taken(world):
     # refs: AC-644, ADR-1.2, UGD-20
     s = stray(world)
-    last = withdrawn(s)
+    withdrawn(s)
     repo = s.clone("new")
     s.ok(repo, *FETCH)
     world.write_config(repo, HEAD + RULINGS + declared("plans", "DEC"))
@@ -435,11 +393,6 @@ def test_a_prefix_that_only_a_copy_records_is_not_taken(world):
         assert nexts(result) == ["choose another prefix"], result.err
     assert s.held() == before
     s.ok(repo, *OTHER)
-    purge = s.run(repo, "ledger", "purge", "dec-bak", "--plan")
-    assert answer(purge) == (1, [(REGRESSED, BAK)]), purge.out + purge.err
-    ours, theirs = nexts(purge)[0].split("; if they are not: ")
-    assert ours.startswith("if those numbers are this repository's: declare dec again and land it"), purge.err
-    assert theirs == s.deletion("dec-bak", last)
 
 
 def test_a_copy_at_the_ref_of_a_registry_is_named_before_the_prefix_it_records(world):
@@ -484,9 +437,7 @@ def test_a_copy_in_local_mode_stops_no_command(world):
     assert s.answers(s.author, *commands) == {argv: (0, []) for argv in commands}
     assert lines(s.ok(s.author, "status").out, BAK) == [f"undeclared ref {BAK}: it holds the ledger of dec"]
     assert [(one["of"], one["contained"]) for one in s.copies(s.author)] == [("dec", True)]
-    refused_at(s, s.author, [("ledger", "purge", "dec-bak", "--plan")], BAK, s.lone("dec-bak", s.head))
-    s.printed(s.author, s.deletion("dec-bak", s.head))
-    assert s.at("dec-bak") is None
+    assert s.at("dec-bak") == s.head
 
 
 def test_a_copy_in_local_mode_stops_the_registry_whose_key_it_takes(world):
@@ -542,6 +493,9 @@ def test_init_refuses_the_key_and_the_prefix_that_a_copy_takes(world):
     undeclared(s)
     for key, commit in (("dec-bak", s.head), ("dec", None), ("rulings", None)):
         s.put(key, commit)
+    never = world.git(s.remote, "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit-tree", "-m",
+                      "a history that never held a configuration", "main^{tree}")
+    world.git(s.remote, "update-ref", "refs/heads/main", never)
     repo = s.clone("new")
     world.git(repo, "fetch", "-q", "origin", f"+{ALLOC}*:refs/tessera/fetched/origin/*")
     result = at_a_console(world, repo, "init", typed="\n\ny\ndec-bak\nplans\nDEC\nPLAN\n\n\n")

@@ -40,7 +40,6 @@ EXEMPTIONS = {
    item['registry']; _form_next = proposed.key; _restore = key
  @ foundation/wire.py: level_next = behind['registry']
  @ kb/policy.py: read = match['prefix']
- @ recovery/purge.py: plan = key; route = key; apply = name
  @ recovery/reset.py: _remote = key; _missing = key; apply = key
  @ recovery/restore.py: of_entry = registry.key; of_name = registry.key
  @ registries/adoption.py: plan_adoption = registry.key
@@ -48,7 +47,7 @@ EXEMPTIONS = {
  @ registries/converge.py: reused_error = registry.key; prefix_error = key | prefix;
    require_word = key; _ledger_actions = key
  @ registries/drafted.py: errors = line.key
- @ registries/ledger.py: ledger_ref = registry; undo_first = key; floor_ref = prefix
+ @ registries/ledger.py: ledger_ref = registry; undo_first = key
 """),
     "an id, an Address or a part of one, or a day: its grammar holds letters, digits, `-` and `.`":
         listed("""
@@ -80,18 +79,15 @@ EXEMPTIONS = {
  @ config/config.py: clear_taken = cleared[:12]
  @ doors/cli.py: alike_notices = commit[:12]; rewrite_notices = item['was'][:12];
    passed_lines = head
- @ engine/service.py: refusal = found.removed[number]; _identity_unreadable = self.git.refs(ref)[ref]; _as_granting =
-   draft.lacking[0][:12]; _restore = plan['digest']; _validation_plan = planned['digest']; _unbound_refusal = last.text.strip()[:12]
+ @ engine/service.py: refusal = found.removed[number]; _identity_unreadable = self.git.refs(ref)[ref]; _restore = plan['digest']; _validation_plan = planned['digest']; _unbound_refusal = last.text.strip()[:12]
  @ foundation/gitio.py: resolve = remembered((self.reader_key, question), read_commit); _youngest =
    among._searched(written); _searched = found[1].decode('ascii')
  @ foundation/wire.py: level_next = behind['mark'] | behind['view']
  @ kb/export.py: export = commit
- @ recovery/purge.py: route = self.state.coordinate; last_declaration = found | git.resolve(f'{withdrawn}^1')
  @ recovery/reset.py: plan = mark['ledger']
  @ registries/allocator.py: restoring_command = old | seen; _partial_next = items[name][1] | commit
- @ registries/converge.py: reused_error = found[1]; _floor_way_out = held.purged[-1][3]; _ledger_actions = local_head
+ @ registries/converge.py: reused_error = found[1]; _ledger_actions = local_head
  @ registries/held_head.py: next = commit
- @ registries/ledger.py: unread_record = ref
 """),
     "a number, or an id made of one":
         listed("""
@@ -149,7 +145,6 @@ EXEMPTIONS = {
  @ config/detect.py: toml_string = json.dumps(value, ensure_ascii=False)
  @ config/exclusion.py: _escaped = written
  @ doors/client.py: named_clones = clones[:NAMED_CLONES]
- @ registries/converge.py: prefix_error = guard.table
 """),
     "a key that is not bare: the schema stops at one it refuses, and tests/config/test_config_strange_values.py holds it":
         listed("""
@@ -158,10 +153,6 @@ EXEMPTIONS = {
     "a constant of the schema of ours: tests/config/test_config_strange_values.py holds that no other value comes there":
         listed("""
  @ config/config.py: describe = json.dumps(value, ensure_ascii=False) | value
-"""),
-    "the name of a pushed ref, an operand whose characters that no line shows are escaped, as ADR-29.2.4 says":
-        listed("""
- @ engine/service.py: status = visible(operand(key))
 """),
     "the words of the message, which the next line takes only where there is no title":
         listed("""

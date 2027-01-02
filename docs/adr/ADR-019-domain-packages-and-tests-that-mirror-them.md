@@ -29,7 +29,7 @@ tests, and the rule for arranging code and tests is stated in a decision record.
   | Domain | Subject | Modules |
   |---|---|---|
   | `engine` | the engine process, its operations and its response bounds | `engine`, `service`, `bounds` |
-  | `recovery` | the four red buttons (ADR-13.2): `tessr ledger reset` and its join of the Global registry's histories, `tessr ledger purge`, `tessr setup clear`, and `tessr ledger restore`, a red button with `--now` | `reset`, `join`, `purge`, `clear`, `restore` |
+  | `recovery` | the two red buttons (ADR-13.2), `tessr ledger reset` with its join of the Global registry's histories, and `tessr ledger restore`, a red button with `--now`; and `tessr setup clear` | `reset`, `join`, `clear`, `restore` |
   | `migrations` | form migrations and moves that keep every id | `migrate`, `move` |
   | `citations` | the Citation definition and everything judged from it | `citations`, `identity`, `rollout`, `resolution`, `brief`, `navigation`, `check` |
   | `registries` | a Registry's state: judged trees, the Ledger, Entry states, convergence | `trees`, `history`, `index`, `ledger`, `granted`, `allocator`, `entries`, `adoption`, `converge`, `agents` |
@@ -136,8 +136,8 @@ tests, and the rule for arranging code and tests is stated in a decision record.
   (a client process) with `navigation` (engine code reading citations), so the one import rule doors keep
   would stop being a rule about a directory.
 - **A `verb` domain.** Most modules implement a verb (`check`, `brief`, `detect`, `converge`, `migrate`,
-  `move`, `reset`, `purge`, ...); grouping by verb-ness would separate `check` from the citations it judges
-  and put it beside `purge`.
+  `move`, `reset`, ...); grouping by verb-ness would separate `check` from the citations it judges
+  and put it beside `reset`.
 - **An empty `agentic_layer/` now.** A package with no module is dormant plumbing; the layout test refuses
   an empty domain.
 - **One test file per module.** See section 3.

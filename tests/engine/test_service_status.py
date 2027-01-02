@@ -6,7 +6,6 @@ from __future__ import annotations
 from support.world import FETCH_LEDGERS, write_lf
 
 
-
 def test_status_in_a_fresh_clone_reads_the_counters_git_fetched(world):
     """A clone whose ledger refs were fetched by git alone, before any tessr verb ran in it, holds the heads and no
     high-water mark: status names every registry's counter and ledger as the clone that minted them does."""
@@ -90,22 +89,22 @@ def _withdraw_wip(world, clone) -> None:
     assert converged.code == 0, converged.err
 
 
-def test_a_ledger_that_granted_nothing_names_its_purge(world):
-    """An undeclared ledger whose head is a root commit holding no row granted no number: its status line names
-    `tessr ledger purge <key>`, which purges it with nothing to keep."""
+def test_a_ledger_that_granted_nothing_needs_no_deletion(world):
+    """An undeclared ledger whose head is a root commit holding no row granted no number: it guards nothing (ADR-1.2), so its
+    status line names nothing to do."""
     remote = world.seeded_remote()
     clone = world.clone(remote, "clone")
     assert world.tessr(clone, "setup", "converge").code == 0
     _withdraw_wip(world, clone)
     undeclared = world.tessr(clone, "status", "--json").json()["undeclared"]
     assert [(item["ref"], item["status"], item["counter"], item["next"]) for item in undeclared] == [
-        ("refs/tessera/alloc/wip", "empty", 0, "tessr ledger purge wip")], undeclared
+        ("refs/tessera/alloc/wip", "empty", 0, None)], undeclared
     lines = world.tessr(clone, "status").out.splitlines()
     at = lines.index("undeclared ledger refs/tessera/alloc/wip at counter 0")
-    assert lines[at + 1] == "  next: tessr ledger purge wip", lines
+    assert not lines[at + 1:at + 2] or "next:" not in lines[at + 1], lines
 
 
-def test_a_withdrawn_ledger_that_granted_numbers_names_no_purge(world):
+def test_a_withdrawn_ledger_that_granted_numbers_is_no_longer_declared(world):
     remote = world.seeded_remote()
     clone = world.clone(remote, "clone")
     assert world.tessr(clone, "mint", "wip", "Only").code == 0
@@ -116,4 +115,3 @@ def test_a_withdrawn_ledger_that_granted_numbers_names_no_purge(world):
         ("refs/tessera/alloc/wip", "undeclared", 1, None)], undeclared
     human = world.tessr(clone, "status").out
     assert "ledger refs/tessera/alloc/wip at counter 1, no longer declared (prefixes WIP)" in human, human
-    assert "next: tessr ledger purge" not in human, human

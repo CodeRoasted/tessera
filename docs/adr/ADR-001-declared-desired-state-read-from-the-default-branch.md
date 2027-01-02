@@ -26,15 +26,27 @@ about which registries exist, and so about which numbers they own.
   it granted stays granted. Never-twice survives a later declaration in two ways. **The same key**
   resumes the same Ledger: its counter continues and its retired ids resolve retired again. **The same
   prefix under another key** is refused by convergence and by every side effect (`E-CONVERGE-PREFIX`,
-  naming the withdrawn Ledger), because a Citation carries the prefix, not the key. For that check every
+  naming the Ledger), because a Citation carries the prefix, not the key. For that check every
   Ledger head records the prefixes it was declared under (a `prefixes` file, one line per prefix,
-  carried by every later commit); convergence stamps a declared Registry's head that lacks it with one
-  Ledger commit (`op` `prefix <P>`), and refuses to accept the withdrawal of a head that records none,
-  whose prefix it could not guard. The guard covers **every prefix any other Ledger records**, withdrawn,
-  undeclared and owning no number, or still declared (a declared Registry's former prefixes included), and every way
-  of reaching it: a new Registry, an existing Registry switching its prefix, or a Registry declared again. The only
-  way past an undeclared Ledger is the red button that purges it (ADR-13), which leaves a floor per prefix for a
-  Ledger that granted numbers, and none for one that owns no number.
+  carried by every later commit), and while it gave no number, the last one alone; convergence stamps a declared
+  Registry's head that lacks it with one Ledger commit (`op` `prefix <P>`), and refuses to accept the withdrawal
+  of a head that records none, whose prefix it could not guard. The guard covers **every prefix that another Ledger
+  records, once it gave a number**, withdrawn or still declared, and
+  every way of reaching it: a new Registry, one with no number that changes its prefix, a Registry declared again, or a
+  lost Ledger put back beside one that took its prefix meanwhile. The way past a withdrawn Ledger is its own key, or another prefix:
+  `next: if it is that registry: declare it again in [registries.plan]; if not: choose another prefix`.
+  - **A Ledger that gave no number guards nothing.** Its prefix is free to any other key, and it stays inert for it (*One prefix, one Registry*, below). `ADR` declared on the wrong folder costs nothing until a number is given: declare it on
+    the right one. A Ledger whose commits tell of no grant, and that was reset or has a row not released, may have given
+    some. It guards what it records from a Ledger that does not record it yet.
+  - **The read-back judges the prefix again.** A clone that has not fetched can give the first number of such a Ledger
+    while another key takes its prefix. So each push that gives a number or records a prefix is judged again, on every
+    Ledger that its read-back brings. Where another guards the prefix, no number of that push is told, its next commit
+    releases them or takes the prefix out, and the act is refused `E-CONVERGE-PREFIX`. Each clone reads back after its
+    own push, so of two at least one sees the other. **What breaks if this is wrong:** `adr` takes the prefix
+    `IDL` of the empty `idle`, and each gives `IDL-1`.
+  - **A Registry that still owns an active number is declared again first.** Where the configuration has no table of its
+    key, as after a clear and a new draft, the `next:` of `E-CONVERGE-REMOVED` names the table's last text: `git show
+    <C>:.tessera/registries.toml`, C the last commit of the Default branch that declared it.
 - **A copy of a Ledger under another name stops no clone** (AC-644). Whoever may push can put the head of one
   Ledger under another name of `refs/tessera/alloc/`. A Ledger head names its Registry's key in its `registry` file.
   Where that is not the ref's own key, the ref holds a **copy**, and no sentence of this section that says Ledger means
@@ -56,9 +68,6 @@ about which registries exist, and so about which numbers they own.
 
     A copy whose end a floor or a clear's witness records (ADR-13.2), at its counter or above for each prefix that it
     records, stops only the Registry whose key its ref has, counts for nothing, and its way out is the deletion alone.
-    That record counts only as the start in force reads it (ADR-6.2, ADR-13.2): one whose purge or clear read a commit
-    at or behind that start is not read, so an old copy from before a Horizon holds up its one Registry until it is
-    deleted.
   - *Every read answers as if the ref were absent*: `check`, `resolve` and `brief` judge a declared Registry whose ref
     holds a copy as one whose Ledger is missing (ADR-8.2), and no Citation is judged by a copy. So a push shuts no
     commit hook, and nothing passes that a deleted Ledger would not let pass. `check` gives none of the refusals above.
@@ -68,7 +77,7 @@ about which registries exist, and so about which numbers they own.
     commit git pruned counts as before, since nothing says what it names.
   - *It may hold numbers that its Registry's Ledger lost*, and each clone that has it in view passes over them (ADR-2.2,
     *A copy counts by its ref*).
-  - *The way out* is one, in each `E-ALLOC-REGRESSION` above and in that of `tessr ledger purge <its name>`. Its `found`
+  - *The way out* is one, in each `E-ALLOC-REGRESSION` above. Its `found`
     names the head and that key. Where the Ledger of that key, read on the remote in the same run, contains the copy, as
     the same commit or a descendant of it, nothing is lost with it: `delete that copy: git push
     --force-with-lease=<ref>:<head> <remote> :<ref>`. Otherwise, or where a history cut short hides it, Tessera asks:
@@ -83,7 +92,8 @@ about which registries exist, and so about which numbers they own.
   - *What it does not cover.* **A Ledger that names its own key** is no copy, whoever pushed it: one push of another
     repository's Ledger under the key that it names still stops commands, whether the Default branch declares that key
     now, before or never. While it holds an active row under a key not declared, every side effect is refused, as for a
-    withdrawn Registry's: whether it is another repository's, only a person knows, and `tessr ledger purge` ends it.
+    withdrawn Registry's. Whether it is another repository's, only a person knows. The refusal prints no deletion, which
+    would end the Ledger of a Registry of this repository. ADR-13.2, *Deleting a Ledger by hand*, says what it costs.
     Under a declared key with no Ledger, it is that Registry's, as a colleague's would be, and what is refused of its
     prefix, its kind or its Horizon refuses every side effect. **A forced push of a copy over a Ledger** is the loss of
     that Ledger: a clone that saw it refuses, its `next:` the way out above, and any other judges it missing. If it was
@@ -105,6 +115,10 @@ about which registries exist, and so about which numbers they own.
   one that it records, and no other table is accepted. A Ledger that gave any number guards every prefix that it
   records; a Ledger that gave none guards nothing, and records the declared prefix alone. A Registry that has given no
   number is refused a guarded prefix. Both are refused `E-CONVERGE-PREFIX`.
+  - *What gives a number* is a `mint <n>` or `adopt <n>…` line of the `op` file of a commit of the Ledger's
+    first-parent chain, unless the act released that number, told to nobody.
+  - *Two Ledgers that each gave a number under one prefix* are what a command killed between its push and its release can
+    leave. The Registry that declares the prefix keeps it.
   - *`check` and convergence read the same facts*, the judged configuration and each Ledger as the clone holds it. So
     a configuration that one refuses the other refuses, at the same key with the same message, but for a copy, which
     convergence alone refuses (above). `check` runs these refusals on every Judged tree, the default branch's included.
@@ -120,9 +134,8 @@ about which registries exist, and so about which numbers they own.
     Registry's Ledger, or `[registries.<key>]` that of the Global registry's, `check` and convergence refuse
     `E-CONVERGE-REMOVED`, whether or not a row is active, and write nothing. The `next:` is another key for the new
     table; while a row is active, it first restores the declaration. Where that Ledger already records the new table's
-    prefix, another key alone is refused `E-CONVERGE-PREFIX`: the table takes another prefix too, or the Ledger is
-    purged. A directory Registry and a File registry are one kind. A purge frees the key, and its floor keeps the
-    numbers taken (ADR-13.2). **What breaks if this is wrong:** a Registry `dec` is withdrawn with every Entry retired,
+    prefix, another key alone is refused `E-CONVERGE-PREFIX`: the table takes another prefix too. A directory
+    Registry and a File registry are one kind. **What breaks if this is wrong:** a Registry `dec` is withdrawn with every Entry retired,
     and `[global]` takes its key under the prefix `TERM`. `tessr resolve DEC-1` then gives `TERM-1` as its rewrite, a
     name nobody declared. The other way round, `tessr check` finds nothing, and the retired name `TERM-1` reads as
     `DEC-1`.
@@ -138,7 +151,7 @@ about which registries exist, and so about which numbers they own.
   commit at `refs/remotes/<remote>/<branch>` as last fetched, `<branch>` the remote's HEAD as the clone records it
   (in Local mode, `refs/heads/<branch>`, `<branch>` the `project.default_branch` the file names). A working-tree or
   feature-branch edit takes effect when it lands there; `tessr setup validate --worktree` checks a
-  candidate without converging it. A purge, a clear and a reset read it as the branch stands on the remote (ADR-13.2).
+  candidate without converging it. A reset reads it as the branch stands on the remote (ADR-13.2).
   `allocator.remote`, and in Local mode `project.default_branch`, are read from the
   working tree's own `.tessera/registries.toml`.
 - **A draft carries structure** (RUL-153, decision 9). A change of the configuration is part of drafting, so a tree is judged by
@@ -582,8 +595,7 @@ about which registries exist, and so about which numbers they own.
   declared and that still owns an active number blocks every side effect until the declaration is
   restored or the Entry retired.
 - **A withdrawn Registry's ids are refused** where they are left in the text (ADR-draft-bcc7b7-1.2.4).
-- **A withdrawn Ledger keeps its prefix** for good: reusing the prefix for a new Registry needs the
-  purge red button, whose floor keeps the old numbers burned.
+- **A withdrawn Ledger keeps its prefix** for good: a new Registry takes its key, or another prefix.
 - **A repository made with `git init` and `git remote add` needs `git remote set-head <remote> --auto` once per
   clone**, since without it `check`, `status` and every write refuse while the remote does not answer, and a remote with
   no default branch gets no Ledger.
@@ -599,6 +611,9 @@ about which registries exist, and so about which numbers they own.
 
 ## 5. Alternatives rejected
 
+- **Closing for good a prefix that gave no number.** A slip would cost the prefix, and the read-back sees the race.
+- **Guarding only the prefixes that a Ledger gave a number under.** A clone behind a change of prefix tells `RFC-1` of a
+  Ledger that is now `NEW`.
 - **YAML.** Significant indentation and implicit typing make a hand-written declaration easy to
   get subtly wrong; TOML was chosen (RUL-2).
 - **A storage file of its own**, `.tessera/storage.toml`, as schema 8 had it. Every declaration and every removal

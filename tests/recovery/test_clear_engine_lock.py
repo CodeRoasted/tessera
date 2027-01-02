@@ -22,6 +22,7 @@ def held(path):
         time.sleep(0.02)
     delete(path)
 runtime.remove_tree = held
+runtime.is_terminal = lambda stream: True
 from tessr.doors.cli import main
 sys.exit(main(sys.argv[1:]))
 """
@@ -36,14 +37,15 @@ def test_one_engine_runs_on_a_clone_after_a_clear_that_another_command_ran_besid
     world.git(clone, "rm", "-q", "-r", ".tessera")
     world.git(clone, "commit", "-q", "-m", "Clear Tessera")
     world.git(clone, "push", "-q", "origin", "main")
-    plan = world.tessr(clone, "setup", "clear", "--plan", "--json").json()
-    if plan["runtime"] is None:
-        raise RuntimeError(f"this clear deletes no runtime state: {plan}")
+    planned = world.tessr(clone, "setup", "clear", "--plan")
+    if ".git/tessera/" not in planned.out:
+        raise RuntimeError(f"this clear deletes no runtime state: {planned.out}{planned.err}")
     stopped, let_go = world.root / "stopped", world.root / "let-go"
     clear = subprocess.Popen(
-        [sys.executable, "-c", HELD.format(stopped=str(stopped), let_go=str(let_go)), "setup", "clear",
-         "--confirm", plan["project"], "--digest", plan["digest"]],
-        cwd=clone, env=world.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        [sys.executable, "-c", HELD.format(stopped=str(stopped), let_go=str(let_go)), "setup", "clear"],
+        cwd=clone, env=world.env, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    clear.stdin.write(b"y\n")
+    clear.stdin.close()
     try:
         deadline = time.monotonic() + WAIT_SECONDS
         while not stopped.exists():
