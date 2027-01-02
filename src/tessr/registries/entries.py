@@ -1357,8 +1357,11 @@ def _places(git: Git, registry: Registry, judgement: Judgement, index: DerivedIn
     """The row that each recorded key of `rows` names under an earlier Row form of the registry, as the tree's own form reads
     it, None where that reads none there (ADR-8.2). Left out: a key recorded under the tree's own form, which gives it to that
     row too, to one whose text the Ledger recorded with it, or to one that an earlier record of the Entry leads to."""
-    formers = reformed_declarations(git, registry, judgement.tree) if rows and judgement.data is not None else []
+    if judgement.data is None:
+        return {}
     by_key = {row.key: row for row in judgement.rows.rows}
+    formers = [] if all(key in by_key and by_key[key].number == row.number for key, row in rows.items()) \
+        else reformed_declarations(git, registry, judgement.tree)
     by_start = {row.start: row for row in judgement.rows.rows}
     places: dict[str, FileRow | None] = {}
     for former in formers:
