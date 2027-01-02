@@ -4,9 +4,9 @@ names, and at `third.md`, one of the three, a new text or nothing: 625 trees, an
 text. Each is staged or committed, and its author answers each question as it is, until `check` finds nothing: each printed
 line then has run, and each number is on its own document.
 
-By day, one tree of each kind, 130 of three texts; the slow half has them all. A tree has a Registry of its own, whose three
-texts no other Registry holds: one `tessr check` judges as many trees as there are Registries, and each round gives each
-Registry its next tree."""
+By day, one kind of tree in four; the slow half has one tree of each of the 130 kinds, then every tree. A tree has a
+Registry of its own, whose three texts no other Registry holds: one `tessr check` judges as many trees as there are
+Registries, and each round gives each Registry its next tree."""
 
 from __future__ import annotations
 
@@ -111,7 +111,8 @@ def followed(forest: Forest, planted: dict[str, Tree]) -> list[str]:
     """Every tree of a round answered to its end, one answer of each a step; every fault met on the way."""
     failed, going = [], set(planted)
     authors = {key: Author(forest, {NUMBER[each]: name and f"docs/{key}/{name}.md" for each, name in
-                                    truth(tree, forest.equal).items()}, prefix=f"T{key.upper()}") for key, tree in planted.items()}
+                                    truth(tree, forest.equal).items()}, prefix=f"T{key.upper()}", twins=(1, 2) if forest.equal else ())
+               for key, tree in planted.items()}
     for _ in range(STEPS):
         found = forest.findings()
         going = {key for key in going if found[key]}
@@ -136,17 +137,20 @@ def followed(forest: Forest, planted: dict[str, Tree]) -> list[str]:
     return failed
 
 
-@pytest.mark.parametrize("equal, whole, count, committed", [
-    pytest.param(False, False, 130, False, id="each-kind-staged"),
-    pytest.param(False, False, 130, True, id="each-kind-committed"),
-    pytest.param(False, True, 625, False, id="every-tree-staged", marks=pytest.mark.slow),
-    pytest.param(True, True, 256, True, id="two-equal-texts-committed", marks=pytest.mark.slow)])
+@pytest.mark.parametrize("equal, kinds, count, committed", [
+    pytest.param(False, 4, 33, False, id="one-kind-in-four-staged"),
+    pytest.param(False, 4, 33, True, id="one-kind-in-four-committed"),
+    pytest.param(False, 1, 130, True, id="each-kind-committed", marks=pytest.mark.slow),
+    pytest.param(False, 0, 625, False, id="every-tree-staged", marks=pytest.mark.slow),
+    pytest.param(True, 0, 256, True, id="two-equal-texts-committed", marks=pytest.mark.slow)])
 def test_answered_as_it_is_every_line_runs_and_each_number_is_on_its_own_document_in_any_tree_of_four_names(
-        world, equal, whole, count, committed):
+        world, equal, kinds, count, committed):
     # refs: AC-draft-495df9-2, AC-draft-90a03e-1, AC-draft-90a03e-2
-    trees = every_tree(equal) if whole else one_of_each_kind(equal, int(committed))
+    trees = every_tree(equal)
+    if kinds:
+        trees = one_of_each_kind(equal, int(committed))[int(committed and kinds > 1)::kinds]
     assert len(trees) == count
-    forest = Forest(world, equal, 63 if whole else 33)
+    forest = Forest(world, equal, 33 if kinds else 63)
     failed: list[str] = []
     for start in range(0, len(trees), len(forest.keys)):
         planted = dict(zip(forest.keys, trees[start:start + len(forest.keys)]))

@@ -1,17 +1,17 @@
 """Whose a document is by the record (ADR-5.2, *Whose a document is, the Ledger says*), where one source of the record alone
-says it: the title of a text recorded after the number was given, a number that a reset released, a title that `main`
-changed under the same text."""
+says it: the title of a text recorded after the number was given, and a number that a reset released."""
 
 from __future__ import annotations
 
 import pytest
 
-from support.exchanged import EXCHANGE, SUBJECTS, Names, answered, at, refused, relink
+from support.exchanged import EXCHANGE, SUBJECTS, Names, at, relink
+from support.filenames import NAME, Author, at_anothers, choice, findings, messages, right
 
 
 @pytest.mark.parametrize("tree", ["staged", "default"])
 def test_a_title_that_a_later_text_brought_says_whose_a_document_is(world, tree):
-    # refs: AC-28, ADR-5.2
+    # refs: AC-draft-90a03e-1, ADR-5.2
     """Each number was given under one title, and the texts recorded with its later moves have another."""
     names = Names(world)
     later = {5: "Warm store", 6: "Day shift"}
@@ -33,17 +33,16 @@ def test_a_title_that_a_later_text_brought_says_whose_a_document_is(world, tree)
     if tree == "default":
         names.commit("the exchange, unanswered")
         names.land("squash")
-    assert answered(names.lines(tree)) == refused("exchange")
-    names.git("checkout", "-q", "work")
-    names.run(relink(5, "other"))
-    names.run(relink(6, "old"))
-    ends = {"DEC-5": (at("other"), later[5]), "DEC-6": (at("old"), later[6])}
-    assert (names.errors(), names.ends(5, 6)) == ([], ends)
+    assert findings(names, tree) == {(NAME, at(name)): choice(name) for name in ("old", "other")}
+    names.git("checkout", "-q", *(["-B", "work", "main"] if tree == "default" else ["work"]))
+    author = Author(names, {5: "other", 6: "old"}).until_green()
+    right(names, author)
+    assert [title for _, title in names.ends(5, 6).values()] == [later[5], later[6]]
 
 
 @pytest.mark.parametrize("tree", ["staged", "default"])
 def test_after_a_reset_released_the_numbers_the_documents_are_those_of_the_new_ones(world, tree):
-    # refs: AC-28, ADR-5.2
+    # refs: AC-draft-90a03e-1, ADR-5.2
     names = Names(world)
     names.git("checkout", "-q", "main")
     reset = ("ledger", "reset", "adr")
@@ -60,24 +59,5 @@ def test_after_a_reset_released_the_numbers_the_documents_are_those_of_the_new_o
     if tree == "default":
         names.commit("the exchange, unanswered")
         names.land("squash")
-    both = (at("old"), at("other"))
-    assert answered(names.lines(tree)) == {
-        ("E-ENTRY-UNBOUND", at("old")): (relink(7, "other"), both),
-        ("E-ENTRY-UNBOUND", at("other")): (relink(8, "old"), both)}
-
-
-@pytest.mark.parametrize("tree", ["staged", "default"])
-def test_two_titles_exchanged_over_texts_that_stay_move_no_number(world, tree):
-    # refs: AC-28, ADR-5.2
-    names = Names(world)
-    names.retitle("old", SUBJECTS[6])
-    names.retitle("other", SUBJECTS[5])
-    names.git("add", "-A")
-    if tree == "default":
-        names.commit("the titles")
-        names.land("squash")
-    assert names.errors(tree) == []
-    assert names.ends(5, 6, tree=tree) == {"DEC-5": (at("old"), SUBJECTS[6]), "DEC-6": (at("other"), SUBJECTS[5])}
-    if tree == "default":
-        names.renamed([("other", "third"), ("old", "other")])
-        assert names.lines()["E-ENTRY-UNBOUND", at("old")] == relink(5, "other")
+    assert findings(names, tree) == {(NAME, at(name)): choice(name) for name in ("old", "other")}
+    assert messages(names, tree)[at("old")] == at_anothers("old", 7, 8)

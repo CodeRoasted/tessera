@@ -744,4 +744,3 @@ def test_init_writes_no_global_table(world):
     repo = world.repo("fresh")
     ok(world.tessr(repo, "init", "--defaults", "--json"))
     assert "[global" not in (repo / CONFIG).read_text(encoding="utf-8")
-

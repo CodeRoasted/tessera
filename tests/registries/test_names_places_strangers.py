@@ -60,7 +60,7 @@ def test_a_commit_whose_date_is_no_day_stops_no_command_where_names_changed_hand
     names.git("reset", "-q", "--hard", made.stdout.decode("ascii").strip())
     names.holds({"old": document(6), "other": document(5)})
     assert codes(world, names.repo, "check", "--tree", "staged") == \
-        (1, [("E-ENTRY-UNBOUND", "docs/adr/old.md"), ("E-ENTRY-UNBOUND", "docs/adr/other.md")])
+        (1, [("E-ENTRY-NAME", "docs/adr/old.md"), ("E-ENTRY-NAME", "docs/adr/other.md")])
 
 
 # -- how many documents ----------------------------------------------------------------------------------------------------

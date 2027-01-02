@@ -1,5 +1,4 @@
-"""What ADR-5.2's rule on names that change hands costs in git processes (AC-28): none where no name changed hands, none
-for an exchange whose lines are written, at most two for one whose lines are missing."""
+"""What ADR-5.2's rule on file names costs in git processes: none where no name changed, at most two where names did."""
 
 from __future__ import annotations
 
@@ -8,7 +7,7 @@ import sys
 
 import pytest
 
-from support.exchanged import Names, exchanged, relinks
+from support.exchanged import Names, exchanged
 from support.world import REPO, SRC, run_bounded
 
 SCRIPT = REPO / "tools" / "measure" / "request_census.py"
@@ -60,25 +59,21 @@ def over(counts: dict[str, int], bound: dict[str, int], more: int = 0) -> dict[s
 
 @pytest.mark.reads_repository
 def test_a_check_starts_no_git_process_for_names_that_did_not_change_hands(world):
-    # refs: AC-28
+    # refs: AC-draft-90a03e-1
     assert over(counted(world, both_edited(world, "edited")), BEFORE) == {}
 
 
 @pytest.mark.reads_repository
 def test_a_check_on_a_branch_with_commits_of_its_own_starts_as_many_git_processes_as_before_the_rule(world):
-    # refs: AC-28, ADR-5.2
+    # refs: AC-draft-90a03e-1, ADR-5.2
     assert over(counted(world, ahead(world, "ahead")), BEFORE_AHEAD) == {}
 
 
 @pytest.mark.reads_repository
-def test_an_exchange_adds_no_git_process_with_its_lines_and_at_most_two_without(world):
-    # refs: AC-28
+def test_two_files_that_exchange_their_names_add_two_git_processes_at_most(world):
+    # refs: AC-draft-90a03e-1
     """Against the same two files edited in place, a tree of as many changed paths."""
     edited = counted(world, both_edited(world, "edited"))
     names = exchanged(world, "exchange", at_root="exchange")
-    assert len(names.errors()) == 2, "the premise: both lines are missing"
+    assert len(names.errors()) == 2, "the premise: each is at the name of the other"
     assert over(counted(world, names), edited, 2) == {}
-    for line in relinks("exchange"):
-        names.run(line)
-    assert names.errors() == [], "the premise: both lines are written"
-    assert over(counted(world, names), edited) == {}

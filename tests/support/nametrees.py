@@ -9,20 +9,19 @@ import itertools
 NAMES = ("old", "other", "last", "third")
 A, B, C, NEW, NOTHING = "abcn-"
 HOME = {A: "old", B: "other", C: "last"}
-OWNER = {home: each for each, home in HOME.items()}
 Tree = tuple[str, str, str, str]
 
 
 def truth(tree: Tree, equal: bool = False) -> dict[str, str | None]:
-    """The name of each document, for an author who says what is: its home where that holds it, else the first other name that
-    does, None where none does. With `equal`, `old.md` and `other.md` have one text on `main`, and each name that holds it is
-    one document's."""
+    """The name of each document, for an author who says what is: its home where that holds it, else `third.md`, which no
+    document had, else the last other name that does, None where none does. With `equal`, `old.md` and `other.md` have one
+    text on `main`, and each name that holds it is one document's."""
     held = {name: token for name, token in zip(NAMES, tree)}
     text = {A: A, B: A if equal else B, C: C}
     found: dict[str, str | None] = {each: home for each, home in HOME.items() if held[home] == text[each]}
     for each in HOME:
         if each not in found:
-            found[each] = next((name for name in NAMES if held[name] == text[each] and name not in found.values()),
+            found[each] = next((name for name in reversed(NAMES) if held[name] == text[each] and name not in found.values()),
                                None)
     return {each: found[each] for each in HOME}
 

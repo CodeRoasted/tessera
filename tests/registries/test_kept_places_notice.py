@@ -220,39 +220,41 @@ def test_one_commit_that_writes_a_document_over_a_landed_one_is_told_as_a_new_ti
     assert b.verdict() == ([], [told(kind, 2, "Beta", "Delta", "landed")[0]])
 
 
-# -- beside the rule on names that change hands (AC-28): these need that rule too ---------------------------------------------------------
+# -- beside the rule on file names (AC-draft-90a03e-1, AC-draft-90a03e-2) ----------------------------------------------------
 
-def exchange(clone: Clone, first: str = "Alpha", second: str = "Beta") -> None:
-    """COIN-1.md and COIN-2.md hold each other's document, titled as given."""
-    old, new = clone.text(place("file", 1)), clone.text(place("file", 2))
+def exchange(clone: Clone, edits: tuple[int, ...] = (), first: str = "Alpha", second: str = "Beta") -> None:
+    """COIN-1.md and COIN-2.md hold each other's document, titled as given, that of each number of `edits` with a line more."""
+    old, new = (clone.text(place("file", number)) + ("\nOne more line.\n" if number in edits else "") for number in (1, 2))
     clone.write(place("file", 1), new.replace("Beta", second))
     clone.write(place("file", 2), old.replace("Alpha", first))
     clone.save("exchanged")
 
 
-def test_two_files_that_exchange_their_documents_are_the_exchange_alone(world):
-    # refs: AC-649, AC-28
-    b = Coins(world, "file").b
-    b.branch("work")
-    exchange(b)
-    found, notices = b.verdict()
-    assert ([code for code, _, _ in found if code.startswith("E-ENTRY")], notices) == (["E-ENTRY-UNBOUND"] * 2, [])
+def of_entries(clone: Clone) -> list[tuple[str, str]]:
+    return [(error["code"], error["location"]) for error in clone.errors() if error["code"].startswith("E-ENTRY")]
 
 
-@pytest.mark.parametrize("first, second", (("Alpha, edited", "Beta"), ("Alpha, edited", "Beta, edited")))
-def test_two_files_exchanged_and_edited_are_two_new_titles(world, first, second):
-    # refs: AC-649, AC-28
+@pytest.mark.parametrize("edits", ((), (1,), (1, 2)), ids=("neither edited", "one edited", "both edited"))
+def test_two_files_that_exchange_their_documents_are_each_at_anothers_name_and_no_notice_is_given(world, edits):
+    # refs: AC-649, AC-draft-90a03e-1
     b = Coins(world, "file").b
     b.branch("work")
-    exchange(b, first, second)
-    of = 2 if second == "Beta" else None
-    assert b.verdict() == ([], [told("file", 1, "Alpha", second, "landed", of=of)[0],
-                                told("file", 2, "Beta", first, "landed")[0]])
+    exchange(b, edits)
+    assert (of_entries(b), b.verdict()[1]) == ([("E-ENTRY-NAME", place("file", 1)), ("E-ENTRY-NAME", place("file", 2))], [])
+
+
+def test_two_files_exchanged_under_new_titles_are_two_new_titles(world):
+    # refs: AC-649
+    b = Coins(world, "file").b
+    b.branch("work")
+    exchange(b, (1, 2), "Alpha, edited", "Beta, edited")
+    assert b.verdict() == ([], [told("file", 1, "Alpha", "Beta, edited", "landed")[0],
+                                told("file", 2, "Beta", "Alpha, edited", "landed")[0]])
 
 
 @pytest.mark.parametrize("commits", (1, 2))
-def test_a_file_moved_away_with_another_written_at_its_name_is_the_choice_of_names_alone(world, commits):
-    # refs: AC-649, AC-28
+def test_a_file_moved_away_with_another_written_at_its_name_is_the_question_alone(world, commits):
+    # refs: AC-649, AC-draft-90a03e-2
     b = Coins(world, "file").b
     b.branch("work")
     b.git("mv", place("file", 2), "docs/coins/beta.md")
@@ -260,6 +262,5 @@ def test_a_file_moved_away_with_another_written_at_its_name_is_the_choice_of_nam
         b.save("moved")
     b.put(2, "Omega", HIS)
     b.save("another in its place")
-    found, notices = b.verdict()
-    assert notices == [] and found, "the choice of AC-28 stands, and no notice"
-    assert not [message for _, message, _ in found if "is another document" in message], found
+    asked_at = "docs/coins/beta.md" if commits == 1 else place("file", 2)  # in two, git follows COIN-2 to beta.md
+    assert (of_entries(b), b.verdict()[1]) == ([("E-ENTRY-UNREGISTERED", asked_at)], [])

@@ -285,16 +285,16 @@ def test_ac28_two_relink_lines_for_one_entry_conflict_and_neither_is_followed(wo
     assert files_of(a) == before, "a refused relink wrote"
 
 
-@pytest.mark.parametrize("why", ["restored", "retired", "absent"])
+@pytest.mark.parametrize("why", ["moved back", "retired", "absent"])
 def test_ac28_a_stale_relink_line_is_refused_and_ignored(world, why):
-    """A `relink` line whose Entry is bound at its recorded locator, or retired, or whose path the tree does not hold:
-    `E-MOVES-LINE` at its line, and `DEC-1` judged as without it."""
+    """A `relink` line whose Entry is retired, or whose path the tree does not hold, the file moved back to its first name
+    or never there: `E-MOVES-LINE` at its line, and `DEC-1` judged as without it."""
     _, a = landed(world)
     if why == "retired":
         assert world.tessr(a, "retire", "--now", "DEC-1", "--force", "--reason", "gone").code == 0
         world.git(a, "fetch", "-q", "origin", *VIEW)
     target = "docs/adr/nowhere.md" if why == "absent" else NEW
-    if why != "absent":
+    if why == "retired":
         write_lf(a / NEW, OLD_TEXT + EDIT)
     without = findings(world, a)
     write_lf(a / MOVES, f"relink\tDEC-1\t{target}\n")

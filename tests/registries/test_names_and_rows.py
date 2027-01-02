@@ -17,7 +17,8 @@ HOMES = {5: "old", 6: "other", 7: "last"}
 PLAN = "docs/plan.md"
 CITED = [(7, "Uses"), (5, "Limits"), (7, "Limits"), (5, "Uses"), (6, "Limits")]
 """The sections that the rows cite, in order: rows alike, but for the address."""
-EXCHANGE = {"old": "last", "last": "old"}
+MOVES = {"old": "third", "other": "fourth"}
+"""Two documents take names that none had."""
 
 
 class Rows:
@@ -76,11 +77,11 @@ class Rows:
         return [(error["code"], error["location"]) for error in self.names.errors(tree)]
 
 
-def test_after_an_exchange_that_no_sync_recorded_fix_moves_the_rows_of_each_document(world):
-    # refs: AC-28, ADR-5.2, ADR-6.2
-    """The Ledger still has each number at the name that the other document took."""
+def test_after_two_moves_that_no_sync_recorded_fix_moves_the_rows_of_each_document(world):
+    # refs: ADR-5.2, ADR-6.2
+    """The Ledger still has each number at the name that its document left."""
     rows = Rows(world)
-    rows.rename({"old": "other", "other": "old"})
+    rows.rename(MOVES)
     for number in (5, 6):
         rows.opens_with(number, "Scope")
         assert (rows.plan(), rows.found("staged")) == (rows.right(), []), number
@@ -88,9 +89,9 @@ def test_after_an_exchange_that_no_sync_recorded_fix_moves_the_rows_of_each_docu
         assert rows.found() == [], number
 
 
-def test_an_exchange_recorded_after_a_merge_asks_nothing_of_the_rows_that_its_branch_repaired(world):
-    # refs: AC-28, ADR-5.2, ADR-6.2
-    """A side branch moved sections and repaired its rows; `main` merged it, then two other documents exchanged names."""
+def test_two_moves_recorded_after_a_merge_ask_nothing_of_the_rows_that_its_branch_repaired(world):
+    # refs: ADR-5.2, ADR-6.2
+    """A side branch moved sections and repaired its rows; `main` merged it, then two documents took new names."""
     rows = Rows(world)
     rows.names.branch("side")
     rows.opens_with(6, "Scope")
@@ -100,7 +101,7 @@ def test_an_exchange_recorded_after_a_merge_asks_nothing_of_the_rows_that_its_br
     rows.names.commit("two rows more")
     rows.git("checkout", "-q", "main")
     rows.git("merge", "-q", "--no-ff", "-m", "side, merged", "side")
-    rows.rename({"old": "other", "other": "old"})
+    rows.rename(MOVES)
     assert rows.found() == []
     rows.recorded()
     assert rows.found() == [], "nobody changed a row or a section"
@@ -110,15 +111,13 @@ def test_an_exchange_recorded_after_a_merge_asks_nothing_of_the_rows_that_its_br
     assert (rows.plan(), rows.found("staged")) == (rows.right(), [])
 
 
-@pytest.mark.parametrize("renames", [({"last": "third"}, {"third": "last"}), (EXCHANGE, EXCHANGE)], ids=["one-file", "exchange"])
-def test_a_document_back_at_its_first_name_keeps_its_rows(world, renames):
-    # refs: AC-28, ADR-5.2, ADR-6.2
+def test_a_document_back_at_its_first_name_keeps_its_rows(world):
+    # refs: ADR-5.2, ADR-6.2
     """The Ledger records the name in between, and the document has left it since."""
     rows = Rows(world)
-    there, back = renames
-    rows.rename(there)
+    rows.rename({"last": "third"})
     rows.recorded()
-    rows.rename(back)
+    rows.rename({"third": "last"})
     rows.opens_with(7, "Scope")
     assert (rows.plan(), rows.found("staged")) == (rows.right(), [])
     rows.names.commit("a new first section")
@@ -127,13 +126,12 @@ def test_a_document_back_at_its_first_name_keeps_its_rows(world, renames):
 
 @pytest.mark.skipif(sys.platform != "linux", reason="only Linux names a file by any bytes")
 def test_a_change_of_names_to_a_name_that_is_no_utf_8_prints_no_line_that_is_refused(world):
-    # refs: AC-28, ADR-4.2, ADR-5.2
-    """No relink line can hold such a name: the author gives a portable one, then the lines answer as ever."""
+    # refs: ADR-4.2, ADR-5.2
+    """No relink line can hold such a name: the author gives a portable one."""
     names = Names(world)
     odd = os.fsdecode(b"docs/adr/caf\xe9.md")
-    cold, night = names.text("old"), names.text("other")
+    cold = names.text("old")
     (names.repo / at("old")).rename(names.repo / odd)
-    (names.repo / at("other")).rename(names.repo / at("old"))
     names.git("add", "-A")
     printed = [error["next"] for error in names.errors()]
     assert any("portable name" in line for line in printed), printed
@@ -143,41 +141,36 @@ def test_a_change_of_names_to_a_name_that_is_no_utf_8_prints_no_line_that_is_ref
             names.service.relink(entry, *path)
         except TesseraError as refused:
             raise AssertionError(f"printed, then refused: {line!a}: {refused.diagnostics[0].code}") from None
-    names.untyped(5, 6)
+    names.untyped(5)
     (names.repo / odd).rename(names.repo / at("cafe"))
     names.git("add", "-A")
-    for _ in range(2):
-        for line in {error["next"] for error in names.errors()}:
-            names.run(line)
     assert names.errors() == []
-    assert names.ends(5, 6) == {"DEC-5": (at("cafe"), title_of(cold)), "DEC-6": (at("old"), title_of(night))}
+    assert names.ends(5) == {"DEC-5": (at("cafe"), title_of(cold))}
 
 
 # -- what the rule does not do -----------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("landing", [pytest.param("merge", marks=pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="a branch changed names, wrote rows, and changed names again: check is green "
-    "there, and asks about those rows on main once a merge commit lands it")), "squash", "rebase"])
+@pytest.mark.parametrize("landing", ["merge", "squash", "rebase"])
 def test_rows_written_between_two_changes_of_names_land_with_nothing_to_confirm(world, landing):
-    # refs: AC-28, ADR-5.2, ADR-6.2
+    # refs: ADR-5.2, ADR-6.2
     rows = Rows(world)
     rows.names.git("checkout", "-q", "-B", "work", "main")
-    rows.rename(EXCHANGE)
+    rows.rename(MOVES)
     rows.cited = [(7, "Rules"), (5, "Rules"), *rows.cited]
     rows.write()
     rows.names.commit("two rows more")
-    rows.rename(EXCHANGE)
+    rows.rename({to: name for name, to in MOVES.items()})
     assert rows.found() == [], "the premise: the branch is green"
     rows.names.land(landing)
     assert rows.plan() == rows.right()
     assert rows.found("default") == []
 
 
-def test_fix_on_a_branch_behind_an_exchange_moves_no_row_of_the_other_document(world):
-    # refs: AC-28, ADR-5.2, ADR-6.2
+def test_fix_on_a_branch_behind_two_moves_moves_no_row_of_the_other_document(world):
+    # refs: ADR-5.2, ADR-6.2
     rows = Rows(world)
     rows.names.git("checkout", "-q", "-B", "work", "main")
-    rows.names.on_main(lambda: rows.rename({"old": "other", "other": "old"}))
+    rows.names.on_main(lambda: rows.rename(MOVES))
     behind = rows.git("rev-parse", "main~2")
     rows.git("checkout", "-q", "main")
     rows.recorded()
@@ -189,9 +182,9 @@ def test_fix_on_a_branch_behind_an_exchange_moves_no_row_of_the_other_document(w
 
 
 def behind(rows: Rows) -> None:
-    """`main` exchanged the files of DEC-5 and DEC-6 and recorded it; the branch at hand forked before."""
+    """`main` gave the files of DEC-5 and DEC-6 new names and recorded it; the branch at hand forked before."""
     rows.git("branch", "-q", "behind")
-    rows.names.on_main(lambda: rows.rename({"old": "other", "other": "old"}))
+    rows.names.on_main(lambda: rows.rename(MOVES))
     rows.git("checkout", "-q", "main")
     rows.recorded()
     rows.git("checkout", "-q", "behind")
@@ -201,50 +194,28 @@ def behind(rows: Rows) -> None:
 def merged(rows: Rows) -> None:
     """`main` merged, git's conflicts settled by hand: each document, as this branch has it, at the name `main` gave it."""
     rows.names.world.git(rows.names.repo, "merge", "-q", "--no-commit", "--no-ff", "main", check=False)
-    rows.homes.update({5: "other", 6: "old"})
+    rows.homes.update({5: "third", 6: "fourth"})
+    rows.names.holds({name: None for name in MOVES if (rows.names.repo / at(name)).exists()})
     for number in (5, 6):
         rows.names.write(rows.homes[number], rows.text(number))
     rows.names.commit("main, merged")
     rows.names.service.fix(False)
     assert (rows.plan(), rows.found("worktree")) == (rows.right(), [])
     assert rows.names.ends(5, 6, tree="HEAD") == {
-        "DEC-5": (at("other"), title_of(document(5))), "DEC-6": (at("old"), title_of(document(6)))}
+        "DEC-5": (at("third"), title_of(document(5))), "DEC-6": (at("fourth"), title_of(document(6)))}
 
 
-def test_on_a_branch_behind_an_exchange_a_row_that_cites_a_new_section_waits_for_the_merge(world):
-    # refs: AC-28, ADR-5.2, ADR-6.2
-    """DEC-5 gets a fourth section. The Ledger has DEC-5 at the file that holds DEC-6's document here, which has three, so
-    the right row was refused `E-CITE-SECTION`, and its author told to correct the address."""
+def test_on_a_branch_behind_two_moves_a_row_that_cites_a_new_section_is_right_before_the_merge_and_after_it(world):
+    # refs: ADR-5.2, ADR-6.2
+    """DEC-5 gets a fourth section, here at the name that it has left on `main`."""
     rows = Rows(world)
     behind(rows)
     rows.sections[5].append("Costs")
     rows.names.write("old", rows.text(5))
     rows.cited.append((5, "Costs"))
     rows.write()
-    at_line = rows.plan().splitlines().index("- DEC-5.4") + 1
-    for tree in ("staged", "HEAD"):
-        found = rows.names.errors(tree)
-        assert [error["code"] for error in found if error["location"].startswith(f"{PLAN}:{at_line}:")] == ["E-CITE-STALE"]
-        assert {error["next"] for error in found} == {"git merge main"}, found
-        rows.names.commit("a section and its row")
-    assert rows.names.service.fix(False)["next"] == "git merge main"
-    assert rows.plan() == rows.right()
-    merged(rows)
-
-
-def test_a_branch_that_edited_every_document_of_an_exchange_of_main_is_asked_for_the_merge_alone(world):
-    # refs: AC-28, ADR-5.2
-    """No file of the branch holds a text of the fork any more: the names are still as the fork had them, and it is
-    `main` that changed them, so no relink is offered."""
-    rows = Rows(world)
-    behind(rows)
-    for number in (5, 6):
-        rows.sections[number].append("Costs")
-        rows.names.write(rows.homes[number], rows.text(number))
-    rows.names.commit("each document edited")
-    found = rows.names.errors("HEAD")
-    assert {error["code"] for error in found} >= {"E-ENTRY-UNBOUND"}, found
-    assert {error["next"] for error in found} == {"git merge main"}, found
-    assert rows.names.service.fix(False)["next"] == "git merge main"
+    assert rows.found("staged") == []
+    rows.names.commit("a section and its row")
+    assert rows.found() == []
     assert rows.plan() == rows.right()
     merged(rows)

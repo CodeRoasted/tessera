@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from support.exchanged import (ACTS, ENDS, PUT_BACK, REGISTRIES, Names, actions, at, back_in_a_round, new_text,
+from support.exchanged import (ACTS, ENDS, REGISTRIES, Names, new_text,
                                numbers)
 
 COMMAND = re.compile(r"(?:tessr|git|mv|rm) ")
@@ -45,18 +45,3 @@ def test_a_printed_line_that_starts_with_a_command_holds_no_blank(world, act, pl
     assert lines, "the premise: the change of names is refused"
     found = [line for line in lines if COMMAND.match(line) and ("<" in line or ">" in line)]
     assert found == [], "\n".join(found)
-
-
-@pytest.mark.parametrize("place", ["temporary", "retired"])
-def test_once_a_line_is_typed_the_names_are_put_back_by_a_line_that_opens_with_words(world, place):
-    # refs: AC-28, AC-39, ADR-5.2
-    """A typed line says that the files changed names, so the choice is gone; no line can hold, so the round is."""
-    names = changed(world, "exchange", place, typed=True)
-    round_back = PUT_BACK + back_in_a_round("old", "other")
-    lines = names.lines()
-    assert round_back in lines.values(), lines
-    for command in actions(round_back, at("fresh"))[0]:
-        names.run(command)
-    names.untyped(5)
-    assert names.errors() == []
-    assert {entry: end[0] for entry, end in names.ends(5).items()} == {"DEC-5": at("old")}

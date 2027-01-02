@@ -96,4 +96,3 @@ def test_the_judged_trees_own_file_that_fails_is_said_at_it_and_never_passes(wor
     names.holds({"beside": new_text("Departures")})
     done = names.world.tessr(names.repo, "adopt", at("beside"))
     assert done.code == 0, done.err
-

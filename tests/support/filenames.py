@@ -13,7 +13,6 @@ from support.world import write_lf
 
 UNBOUND, UNREGISTERED, NAME, LINE = "E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED", "E-ENTRY-NAME", "E-MOVES-LINE"
 A_NEW_NAME = "<a new name>"
-MOVES_AT = re.compile(r"\.tessera/moves:(\d+):1")
 
 
 def name_line(name: str) -> str:
@@ -95,10 +94,19 @@ class Author:
     document, or, where `pointer` names it, a page that says where one went."""
 
     def __init__(self, names: Names, truth: dict[int, str | None], pointers: tuple[str, ...] = (), each: bool = False,
-                 prefix: str = "DEC"):
+                 prefix: str = "DEC", twins: tuple[int, ...] = ()):
         self.names, self.truth, self.pointers, self.each, self.prefix = names, dict(truth), pointers, each, prefix
         self.fresh = (f"fresh-{k}" for k in range(1, 99))
         self.ran: list[str] = []
+        self.twins = twins
+        """Two Entries of one text: a file that holds it is the document of either, and he alone can say of which."""
+
+    def twin(self, path: str, offered: list[str]) -> None:
+        """The two documents taken the other way round, where the file is offered to the other of the twins alone."""
+        own, twins = self.owner(path), [f"{self.prefix}-{number}" for number in self.twins]
+        if own in twins and own not in offered and set(twins) & set(offered):
+            first, second = self.twins
+            self.truth[first], self.truth[second] = self.truth[second], self.truth[first]
 
     def until_green(self, steps: int = 12, but: Callable[[dict], bool] = lambda error: False) -> Author:
         """Every line answered, one a step, until `check` finds nothing, `but` those left aside."""
@@ -165,6 +173,7 @@ class Author:
             else:
                 self.retitled(place)
         elif code == UNREGISTERED and (offers := _RELINK.findall(line)):
+            self.twin(place, [number for number, _ in offers])
             own = self.owner(place)
             if own in [number for number, _ in offers]:
                 path = self.renamed(place) if dict(offers)[own] == A_NEW_NAME else place
@@ -175,7 +184,8 @@ class Author:
         elif code == UNREGISTERED:
             own = self.owner(place)
             if own is not None:
-                assert f"tessr relink {own} " in line, f"no line leads {own} to its document: {error}"
+                said = f"tessr relink {own} " in line or own in [f"{self.prefix}-{number}" for number in self.twins]
+                assert said, f"no line leads {own} to its document: {error}"
                 self.relinked(own, place)
             else:
                 self.a_new_document(place, line)
@@ -203,8 +213,10 @@ class Author:
         if "give it a title of its own" in line:
             self.retitled(place)
         renames = re.search(r"rename it to <a new name>", line)
-        path = self.renamed(place) if renames else place
-        self.adopted(path)
+        if renames:
+            self.renamed(place)
+        elif "tessr adopt " in line:
+            self.adopted(place)
 
 
 def right(names: Names, author: Author, tree: str = "staged") -> None:

@@ -1,13 +1,12 @@
-"""A text left beside its home (AC-28, ADR-5.2): an unregistered file holds the text that `main` holds at an Entry's
-home, and that Entry's own file holds another. A document renamed with a stub at its old path and a page rewritten with
-its old text kept leave one tree, so the finding asks. Each action is followed to the landing and past `tessr sync`."""
+"""A document moved with a new text at the name it had, or its old text kept beside it (ADR-5.2; AC-draft-90a03e-2), where
+somebody acts before he is asked: each act is followed to the landing and past `tessr sync`."""
 
 from __future__ import annotations
 
 import pytest
 
 from support.check import shim
-from support.exchanged import (REGISTRIES, SUBJECTS, Names, actions, at, beside, document, new_text, offers, own, plan,
+from support.exchanged import (REGISTRIES, SUBJECTS, Names, at, document, new_text, offers, own, plan,
                                relink, unnumbered)
 from support.world import run_bounded
 
@@ -44,45 +43,12 @@ def stubbed(world, commits: int) -> Names:
     return names
 
 
-def asks(names: Names, line: str, place: str, number: int) -> None:
-    """The one finding of the tree, staged and committed; the Entry has no move notice, and `sync` writes it no line."""
-    [error] = names.errors()
-    assert (error["code"], error["location"], error["next"]) == (UNREGISTERED, at(place), line)
-    assert error["message"].endswith("; adopting it gives it a number for good")
-    names.commit()
-    assert names.lines("HEAD") == {(UNREGISTERED, at(place)): line}
-    assert f"DEC-{number}" not in [item["id"] for item in names.answer().get("unfollowed", [])]
-    names.service.sync()
-    assert names.moves() == []
-
-
-@pytest.mark.parametrize("how", ["copied", "restored", "copied-then-edited"])
-def test_an_old_text_kept_beside_its_rewritten_page_asks_which_is_the_entry(world, how):
-    # refs: AC-28, ADR-5.2
-    asks(kept(world, how), beside(5, "old", "third"), "third", 5)
-
-
-@pytest.mark.parametrize("commits", [1, 2], ids=["one-commit", "two-commits"])
-def test_a_document_renamed_under_a_new_text_asks_which_is_the_entry(world, commits):
-    # refs: AC-28, ADR-5.2
-    asks(stubbed(world, commits), beside(6, "other", "third"), "third", 6)
-
-
-def test_a_move_of_main_not_yet_recorded_under_a_new_text_asks_at_the_moved_file(world):
-    # refs: AC-28, ADR-5.2
-    names = Names(world)
-    names.on_main(lambda: names.renamed([("old", "fourth")]))
-    names.holds({"old": new_text("Arrivals")})
-    asks(names, beside(5, "old", "fourth"), "fourth", 5)
-
-
 def test_a_document_that_main_moved_takes_its_number_once_the_new_text_has_another_name(world):
     # refs: AC-28, ADR-5.2
     names = Names(world)
     names.on_main(lambda: names.renamed([("old", "fourth")]))
     names.holds({"old": new_text("Arrivals")})
-    for line in actions(beside(5, "old", "fourth"), at("new"))[0]:
-        names.run(line)
+    names.renamed([("old", "new")])
     assert names.lines() == {(UNREGISTERED, at("new")): unnumbered("new")}
     names.run(plan("new"))
     ends = {**own(_5="fourth", _6="other"), "DEC-7": (at("new"), "Arrivals")}
@@ -91,32 +57,20 @@ def test_a_document_that_main_moved_takes_its_number_once_the_new_text_has_anoth
     names.lands("squash", ends)
 
 
-@pytest.mark.parametrize("how", ["merge", "squash"])
-def test_a_page_rewritten_keeps_its_number_and_its_old_text_takes_the_next(world, how):
-    # refs: AC-28, ADR-5.2
-    names = kept(world, "copied")
-    for line in actions(beside(5, "old", "third"), "")[1]:
-        names.run(line)
-    ends = {"DEC-5": (at("old"), "Arrivals"), **own(_6="other"), "DEC-7": (at("third"), SUBJECTS[5])}
-    assert (names.errors(), names.ends(5, 6, 7)) == ([], ends)
-    names.commit("adopted")
-    names.lands(how, ends)
-
-
 @pytest.mark.parametrize("when", ["same-commit", "later-commit"])
 @pytest.mark.parametrize("act", ["renamed", "deleted"])
 def test_a_document_moved_takes_its_number_once_the_new_text_is_out_of_its_name(world, act, when):
     # refs: AC-28, ADR-5.2
-    """In a later commit git follows DEC-6 from `other.md` to the renamed text, and the choice opens with the relink."""
+    """In a later commit git follows DEC-6 from `other.md` to the renamed text."""
     names = stubbed(world, 1)
     if when == "later-commit":
         names.commit("the move and the new text")
     if act == "renamed":
-        names.run(actions(beside(6, "other", "third"), at("fourth"))[0][0])
+        names.renamed([("other", "fourth")])
     else:
         names.git("rm", "-q", "-f", at("other"))
     if (act, when) == ("renamed", "later-commit"):
-        assert names.lines().get((UNREGISTERED, at("third"))) == beside(6, None, "third")
+        assert relink(6, "third") in names.lines()[UNREGISTERED, at("third")]
     names.run(relink(6, "third"))
     ends = own(_5="old", _6="third")
     if act == "renamed":
@@ -134,7 +88,7 @@ def test_beside_a_deleted_page_the_text_is_offered_to_its_own_entry_alone(world)
     names = kept(world, "copied", numbers=(5, 6, 7))
     names.git("rm", "-q", at("last"))
     lines = names.lines()
-    assert lines.get((UNREGISTERED, at("third"))) == beside(5, "old", "third")
+    assert relink(5, "third") in lines[UNREGISTERED, at("third")] and "DEC-7" not in lines[UNREGISTERED, at("third")]
     for line in (lines.get((UNBOUND, at("last"))), names.ends(7)["DEC-7"][1]):
         assert offers(line) == set() and "tessr relink DEC-7 <its file>" in line, line
 

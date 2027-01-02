@@ -187,3 +187,39 @@ def test_the_same_name_given_back_to_its_own_entry_is_no_finding(world):
     landed(names, lambda: moved(names), recorded=True)
     names.renamed([("fresh", "old")])
     assert (names.errors(), names.ends(5, 6)) == ([], own(_5="old", _6="other"))
+
+
+def test_a_document_rewritten_at_a_new_name_is_relinked_once_the_page_at_its_old_one_is_out_of_the_folder(world):
+    # refs: AC-28
+    """Nothing but the author knows that `new.md` is DEC-5's: no title and no text of it is recorded."""
+    names = Names(world)
+    names.holds({"old": PAGE, "new": new_text("Warm store")})
+    names.commit("a page at old.md, the document at new.md")
+    refusal = names.refusal(lambda: names.service.relink("DEC-5", at("new")))
+    assert (refusal["code"], refusal["next"]) == (
+        "E-RELINK-STATE", f"if {at('old')} is not DEC-5's document: take it out of docs/adr, then: {relink(5, 'new')}")
+    assert names.moves() == []
+    names.git("mv", at("old"), "docs/arrivals.md")
+    names.run(relink(5, "new"))
+    assert names.ends(5)["DEC-5"][0] == at("new")
+    names.git("mv", "docs/arrivals.md", at("arrivals"))
+    assert names.ends(5)["DEC-5"][0] == at("new")
+    assert {key for key in findings(names)} == {(UNREGISTERED, at("arrivals"))}
+    names.run(f"tessr adopt {at('arrivals')}")
+    assert names.errors() == []
+
+
+@pytest.mark.parametrize("fresh", [True, False], ids=["the document at its line", "no document"])
+def test_a_page_at_the_old_name_of_an_unrecorded_line_is_judged_by_whether_the_document_stands(world, fresh):
+    # refs: AC-675, AC-draft-90a03e-1
+    """With its document at `fresh.md` DEC-5 stays there, and the page needs a name; with no such file it is asked for."""
+    names = Names(world)
+    landed(names, lambda: moved(names))
+    names.holds({"old": PAGE, **({} if fresh else {"fresh": None})})
+    found = findings(names)
+    if fresh:
+        assert found == {(UNREGISTERED, at("old")): name_line("old")}
+        assert names.ends(5)["DEC-5"][0] == at("fresh")
+    else:
+        assert relink(5, "old") in found[UNREGISTERED, at("old")]
+        assert names.refusal(lambda: names.service.adopt([at("old")], False))["code"] == "E-ADOPT-KNOWN"

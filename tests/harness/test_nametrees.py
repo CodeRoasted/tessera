@@ -18,7 +18,7 @@ WORDS = [
     ("a document put over another's", "-ac-", "other - last"),
     ("a page rewritten, its old text kept", "nbca", "third other last"),
     ("a copy", "abca", "old other last"),
-    ("a copy whose original was rewritten", "nbaa", "last other -"),
+    ("a copy whose original was rewritten", "nbaa", "third other -"),
     ("every page rewritten", "nnn-", "- - -"),
 ]
 

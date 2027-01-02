@@ -182,13 +182,16 @@ EIGHTEEN = "ADR-" + "18"
 """The id the noticed file is adopted as, written in two pieces: written whole in this file, it would cite an entry the
 public cut leaves out; so are the other ids of this file's fixtures."""
 ONE, THREE = "ADR-" + "1", "ADR-" + "3"
-NOTICE_NEXT = "git mv 0018-use-redis.md adr-018-use-redis.md && tessr adopt adr-018-use-redis.md --plan"
+NOTICE_NEXT = ("if it is a record of adr: rename it to adr-018-use-redis.md, then: tessr adopt adr-018-use-redis.md --plan; "
+               f"if it is not: {exclusion('adr', NOTICED)}")
+NOTICE_ROUTE = "git mv 0018-use-redis.md adr-018-use-redis.md && tessr adopt adr-018-use-redis.md --plan"
+"""The first action of `NOTICE_NEXT`, as an author types it."""
 NOTICE_LINES = ("tessr: notice[name]: 0018-use-redis.md starts with a number but adr-{n:03}-{title}.md does not name "
-                f"it; if it is a record\n  next: {NOTICE_NEXT}\n")
-HELD_NEXT = ("rename it as adr-{n:03}-{title}.md names a record, then adopt it: git mv 01-intro.md <new path> && tessr "
-             "adopt <new path> --plan")
+                f"it\n  next: {NOTICE_NEXT}\n")
+HELD_NEXT = ("if it is a record of adr: rename it to <new path>, as adr-{n:03}-{title}.md names a record, then: tessr adopt "
+             f"<new path> --plan; if it is not: {exclusion('adr', '01-intro.md')}")
 HELD_LINES = (f"tessr: notice[name]: 01-intro.md starts with a number but adr-{{n:03}}-{{title}}.md does not name it, "
-              f"and {ONE} is adr-001-use-adrs.md, so adopting it takes another number; if it is a record\n"
+              f"and {ONE} is adr-001-use-adrs.md, so adopting it takes another number\n"
               f"  next: {HELD_NEXT}\n")
 
 
@@ -229,7 +232,7 @@ def test_ac465_a_name_starting_with_a_number_off_the_template_is_noticed_never_r
     assert [(notice["path"], notice["holder"]) for notice in world.tessr(repo, "status", "--json").json()["notices"]
             if notice["kind"] == "name"] == [(NOTICED, None), ("01-intro.md", {"id": ONE, "path": "adr-001-use-adrs.md"})], \
         shown(status)
-    route = run_line(world, repo, NOTICE_NEXT, tmp_path)
+    route = run_line(world, repo, NOTICE_ROUTE, tmp_path)
     assert route.returncode == 0 and route.stdout.splitlines()[-1] == "next: tessr adopt adr-018-use-redis.md", \
         ran(route)
     applied = run_line(world, repo, "tessr adopt adr-018-use-redis.md", tmp_path)
@@ -263,7 +266,7 @@ def test_ac465_a_held_number_whose_file_the_tree_does_not_hold_is_named_by_its_s
         ("03-implementation.md", None, {"id": THREE, "path": None, "state": "unbound"})], shown(staged)
     printed = world.tessr(repo, "check", "--tree", "staged")
     assert (f"tessr: notice[name]: 03-implementation.md starts with a number but adr-{{n:03}}-{{title}}.md does not "
-            f"name it, and {THREE} is unbound, so adopting it takes another number; if it is a record\n") in printed.out, \
+            f"name it, and {THREE} is unbound, so adopting it takes another number\n") in printed.out, \
         shown(printed)
 
 
