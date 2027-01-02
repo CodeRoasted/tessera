@@ -849,8 +849,8 @@ class Runtime:
     def held_read(self) -> dict[str, dict[str, Any]]:
         """What this clone's runs found of the Ledger heads git holds, by the ref of the view (ADR-2.2): `log`, the text of
         the entry written in git's log of that view before the last search, `at`, the date of that search in seconds,
-        and `heads`, each `{"head", "counter", "numbers"}`. An entry in any other form is left out, and a file that does not read holds none: the next run that
-        gives a number searches again."""
+        and `heads`, each `{"head", "counter", "numbers"}`. An entry in any other form is left out, and a file that
+        does not read holds none: the next run that gives a number searches again."""
         try:
             return _held_in(_read_or_none(self.dir / HELD_FILE))
         except OSError:
