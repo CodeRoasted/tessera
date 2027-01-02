@@ -197,7 +197,7 @@ class _Rule:
             and bool(held.title) and held.title == newest.title
 
     def anothers(self, number: int, name: str) -> bool:
-        return bool(self.by(name)) and number not in self.by(name)
+        return bool(self.by(name)) and number not in self.by(name) and self.tree.files[name].text not in self.tree.blank
 
     # -- the place of an Entry -------------------------------------------------------------------------------------------
 
