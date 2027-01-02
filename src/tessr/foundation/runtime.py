@@ -435,38 +435,6 @@ def _created_new(path: Path, mode: int) -> int:
         return os.open(at.name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode, dir_fd=at.folder)
 
 
-def move(source: Path, target: Path, prefix: str) -> None:
-    """The file `source` renamed to `target`; from another disk, copied first beside `target`, under a name that starts with
-    `prefix`. Post: `target` is whole; or `Unwritten`, no file at `target` and none beside it."""
-    try:
-        try:
-            rename(source, target)
-        except OSError as refusal:
-            if refusal.errno != errno.EXDEV:
-                raise
-            beside = target.with_name(f"{prefix}{target.name}.{os.getpid()}.{threading.get_ident()}")
-            try:
-                _copied(source, beside)
-                rename(beside, target)
-            except BaseException:
-                discard(Scratch(beside))
-                raise
-    except OSError as refusal:
-        raise unwritten(target, refusal) from refusal
-
-
-def _copied(source: Path, target: Path) -> None:
-    """The file `source`, its bytes and its mode, at `target`; for root, each named from the folder that it opened."""
-    import shutil  # as in `remove_tree`
-
-    if not opened.is_root():
-        shutil.copy(source, target)
-        return
-    with opened.stream(source) as held, open(_created_new(target, 0o600), "wb") as made:
-        shutil.copyfileobj(held, made)
-        os.fchmod(made.fileno(), os.fstat(held.fileno()).st_mode & 0o777)
-
-
 def write_new(path: Path, data: bytes) -> bool:
     """A file created at `path` with `data`, its missing parent directories too; False, and nothing written, when `path`
     exists or lies under a file. `path` is taken by an empty file, which the whole one then replaces, so a process killed
@@ -881,8 +849,7 @@ class Runtime:
     def held_read(self) -> dict[str, dict[str, Any]]:
         """What this clone's runs found of the Ledger heads git holds, by the ref of the view (ADR-2.2): `log`, the text of
         the entry written in git's log of that view before the last search, `at`, the date of that search in seconds,
-        `heads`, each `{"head", "counter", "numbers"}`, and `unread`, the heads whose files a partial clone lacks and the remote
-        no longer gives. An entry in any other form is left out, and a file that does not read holds none: the next run that
+        and `heads`, each `{"head", "counter", "numbers"}`. An entry in any other form is left out, and a file that does not read holds none: the next run that
         gives a number searches again."""
         try:
             return _held_in(_read_or_none(self.dir / HELD_FILE))

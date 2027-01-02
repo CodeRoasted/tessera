@@ -1049,6 +1049,14 @@ def _refuse_blank(root: _Parser) -> None:
                    f"write what {named} stands for, then run it again")
 
 
+def _refuse_partial(command: str, git: Git) -> None:
+    """Refuse a command that writes, in a partial clone (RUL-62). The engine answers so for `check`, in that command's own
+    form, which each door of it prints."""
+    refusal = None if command == "check" else git.unfit()
+    if refusal is not None:
+        raise TesseraError(refusal)
+
+
 NEAREST_COMMANDS = 3
 NEAREST_EDITS = 2
 
@@ -4595,8 +4603,8 @@ def _check_summary(payload: dict[str, Any], verbose: bool, debt: str | None = No
         lines.append(f"not run: {', '.join(skipped)} (tessr check says why)")
     elif skipped:
         skipped = [f"{arm} {word}" for arm, word in CHECK_ARMS if arm in skipped]
-        codes = {error["code"] for error in payload["errors"]}
-        why = ("this clone is shallow" if "E-CHECK-SHALLOW" in codes
+        codes = {error["code"]: error["message"] for error in payload["errors"]}
+        why = (codes["E-CHECK-SHALLOW"].partition(",")[0] if "E-CHECK-SHALLOW" in codes
                else "a schema bump changes what locates the default branch" if "E-CHECK-BUMP" in codes
                else "the configuration cannot be read, or a ledger is absent")
         lines.append(f"not run: {', '.join(skipped)} ({why})")
@@ -5827,6 +5835,8 @@ def _run(argv: list[str] | None, clients: list[tuple[str, Client]]) -> int:
 
         top = _elsewhere(located.worktree) if located.kb is None else None
         colour = colour.read_from(top)
+        if located.kb is None and not found[0].reads:
+            _refuse_partial(command, Git(located.worktree))
         if located.clone is not None and not args.json:
             print(f"clone: {in_next(located.clone, literal(located.clone))}, below this folder", flush=True)
         if command == "system post-merge":

@@ -10,17 +10,15 @@ every command from moving a mark by what it read (`foreign`)."""
 
 from __future__ import annotations
 
-import re
 from dataclasses import dataclass, field
 from typing import Any
 
 from ..foundation import opened
-from ..foundation.gitio import PROMISING, Git, forget, remembered
+from ..foundation.gitio import Git, forget, remembered
 from ..foundation.wire import VIEW_PREFIXES, names_view_of, refspec_destination
 from . import ledger
 
 _KEY_START, _KEY_END = "remote.", ".fetch"
-_PARTIAL = re.compile(PROMISING, re.DOTALL)
 
 
 @dataclass(frozen=True)
@@ -62,42 +60,24 @@ def is_tesseras(value: str) -> bool:
     return refspec_destination(value).startswith(VIEW_PREFIXES)
 
 
-@dataclass(frozen=True)
-class _Read:
-    """What one read of the clone's configuration says: its fetch lines, and whether the clone is a partial one."""
-
-    lines: tuple[Line, ...]
-    partial: bool
-
-
 def _read_key(git: Git) -> tuple:
     return git.reader_key, "fetch-lines"
 
 
-def _read(git: Git) -> _Read:
-    """The clone's configuration, read once a request and again once the request changed a line (`apply`, `remove`)."""
+def lines(git: Git) -> tuple[Line, ...]:
+    """Every value of every `remote.<name>.fetch` of the clone's configuration, in git's order, read once a request and again
+    once the request changed one (`apply`, `remove`)."""
     return remembered(_read_key(git), lambda: _listed(git))
 
 
-def lines(git: Git) -> tuple[Line, ...]:
-    """Every value of every `remote.<name>.fetch` of the clone's configuration, in git's order."""
-    return _read(git).lines
-
-
-def partial(git: Git) -> bool:
-    """Whether the clone may lack files that a remote promised to give it (`git clone --filter`)."""
-    return _read(git).partial
-
-
-def _listed(git: Git) -> _Read:
-    listed = git.run("config", "--null", "--get-regexp", rf"^remote\..*\.fetch$|{PROMISING}")
-    out, promised = [], False
+def _listed(git: Git) -> tuple[Line, ...]:
+    listed = git.run("config", "--null", "--get-regexp", r"^remote\..*\.fetch$")
+    out = []
     for record in listed.stdout.split(b"\0"):
         key, newline, value = record.decode("utf-8", "surrogateescape").partition("\n")
         if newline and key.startswith(_KEY_START) and key.endswith(_KEY_END):
             out.append(Line(key[len(_KEY_START):-len(_KEY_END)], value))
-        promised = promised or _PARTIAL.search(key) is not None
-    return _Read(tuple(out), promised)
+    return tuple(out)
 
 
 def tesseras(git: Git) -> list[Line]:

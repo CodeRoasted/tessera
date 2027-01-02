@@ -5,7 +5,6 @@ counter stays the Ledger's own: only the numbers they record are passed over."""
 from __future__ import annotations
 
 import os
-import re
 import secrets
 import stat
 import time
@@ -25,9 +24,6 @@ LOG_TRUSTED_SECONDS = 30 * 24 * 60 * 60
 """How long git's log of a view is read alone after a search: by default, git can drop an entry once it is 30 days old."""
 _READ_AT_ONCE = 4096
 _COMMITTED = b"\ncommitter " + ledger.IDENTITY + b"\n"
-_TREE_AND_ITS_FILES = "--filter=tree:2"
-_LACKED = re.compile(rb"\bnot our ref ([0-9a-f]{40,64})\b")
-"""What a remote answers a fetch that asks for an object it does not have."""
 
 
 @dataclass(frozen=True)
@@ -44,11 +40,10 @@ class Said:
 class Known:
     """What an engine knows of the Ledger commits of its clone: what each says of itself, which never changes and serves every
     environment; and, for one environment alone (ADR-3.2.2), `listed`, those its last search found, with the state of the
-    object store it read (`_store`), and `unserved`, the heads that the remote told it that it lacks a file of."""
+    object store it read (`_store`)."""
 
     said: gitio.Memo[str, Said | None] = field(default_factory=gitio.Memo)
     listed: gitio.Memo[str, tuple[tuple, tuple[str, ...]]] = field(default_factory=gitio.Memo)
-    unserved: gitio.Memo[str, bool] = field(default_factory=gitio.Memo)
 
 
 @dataclass(frozen=True)
@@ -300,48 +295,6 @@ def _lines_of(read: bytes) -> list[str]:
     return [os.fsdecode(line) for line in read.split(b"\n") if line and not line.startswith(b"#")]
 
 
-def _lacking(git: Git, commits: Collection[str]) -> dict[str, frozenset[str]]:
-    """The files each of `commits` has and this clone lacks, its tree alone where that is what lacks: asked of the clone, and of
-    no remote. The clone holds each of these commits."""
-    order = sorted(commits)
-    listed = git.check("rev-list", "--no-walk", "--objects", "--no-object-names", "--missing=print", "--stdin",
-                       input_bytes="".join(f"{commit}\n" for commit in order).encode("ascii")).lines if order else []
-    absent = {line[1:] for line in listed if line.startswith("?")}
-    if not absent:
-        return dict.fromkeys(order, frozenset())
-    trees = {commit: found[2].split(b"\n", 1)[0].removeprefix(b"tree ").decode("ascii")
-             for commit, found in zip(order, git.objects(order)) if found is not None}
-    held = [tree for tree in dict.fromkeys(trees.values()) if tree not in absent]
-    files = {tree: _files_of(found[2], len(tree) // 2) for tree, found in zip(held, git.objects(held)) if found is not None}
-    return {commit: frozenset(files.get(tree, {tree}) & absent) for commit, tree in trees.items()}
-
-
-def _files_of(tree: bytes, width: int) -> set[str]:
-    """The ids that the bytes of a tree name, each of `width` bytes after the name's end."""
-    out, at = set(), 0
-    while at < len(tree):
-        start = tree.index(b"\0", at) + 1
-        at = start + width
-        out.add(tree[start:at].hex())
-    return out
-
-
-@dataclass(frozen=True)
-class _Fetch:
-    """How one fetch by id ended: `whole`, it brought every file, and `lacked`, the files that the remote says it does not
-    have, none where the fetch broke."""
-
-    whole: bool
-    lacked: frozenset[str]
-
-
-def _fetch(git: Git, remote: str, files: Collection[str]) -> _Fetch:
-    """One fetch of `files` by id: the remote refuses it whole for one it no longer has."""
-    done = git.fetch_apart(gitio.Repository(remote), sorted(files), _TREE_AND_ITS_FILES)
-    named = {one.decode("ascii") for one in _LACKED.findall(done.stderr)} if done.returncode != 0 else set()
-    return _Fetch(done.returncode == 0, frozenset(named.intersection(files)))
-
-
 @dataclass(frozen=True)
 class _Logged:
     """git's log of a view: the commits it names, less those that git was asked for and holds no more, and the text of each
@@ -395,12 +348,9 @@ class _Apart:
 
 
 def _gave(git: Git, commit: str) -> bool:
-    """Whether `commit` gave a number, or a Ledger's earlier one did; read from the commit alone where a partial clone lacks its
-    files, as one that does not start a Ledger."""
+    """Whether `commit` gave a number, or a Ledger's earlier one did."""
     if ledger.first_parent(git, commit) is None:
         return False
-    if fetchlines.partial(git) and _lacking(git, (commit,)).get(commit) != frozenset():
-        return True
     head = ledger.read_head(git, commit)
     return head is not None and bool(head.rows)
 
@@ -506,14 +456,11 @@ class Holder:
         return gitio.remembered((self.git.reader_key, "ledger-search", self.remote), made)
 
     def _ledger_commits(self) -> tuple[str, ...]:
-        """The Ledger commits among the clone's objects whose files it holds, listed again once it gained an object."""
+        """The Ledger commits among the clone's objects, listed again once it gained an object."""
         store = _store(self.git)
         listed = self.known.listed.get("clone")
         if listed is None or listed[0] != store:
-            commits = _ledger_commits(self.git)
-            if fetchlines.partial(self.git):
-                commits = [commit for commit, files in _lacking(self.git, commits).items() if not files]
-            listed = self.known.listed.keep("clone", (store, tuple(commits)))
+            listed = self.known.listed.keep("clone", (store, tuple(_ledger_commits(self.git))))
         return listed[1]
 
     def _judged(self, asked: Asked, above: int | None, search: _Search | None = None) -> Held:
@@ -528,42 +475,17 @@ class Holder:
         found = named | (kept.keys() - {head["head"] for head in gone})
         if search is not None:
             found |= self._of_others(asked.registry, search.commits)
-        unread = frozenset(saved.get("unread", ()))
-        readable, unserved = self._readable(base, found, unread)
         searches = self.writes and search is not None
-        heads = [*self._counted(asked, base, readable, None if searches else above), *self._thrown_away(asked, gone)]
+        heads = [*self._counted(asked, base, found, None if searches else above), *self._thrown_away(asked, gone)]
         held = Held().beside(heads)
-        if self.writes and (searches or unserved - unread or any(head.commit not in kept for head in held.heads)):
+        if self.writes and (searches or any(head.commit not in kept for head in held.heads)):
             record = {head.commit: {"head": head.commit, "counter": head.counter, "numbers": sorted(head.numbers)}
                       for head in held.heads}
             self.runtime.held_write(asked.ref, {
                 **({"log": search.entries.get(asked.registry), "at": int(time.time())} if searches and search is not None else
                    {"log": saved.get("log"), "at": saved.get("at", 0)}),
-                "heads": [*(record if searches else {**record, **kept}).values()],
-                "unread": sorted(unserved | unread & named)})
+                "heads": [*(record if searches else {**record, **kept}).values()]})
         return held
-
-    def _readable(self, base: str, commits: set[str], unread: Collection[str]) -> tuple[set[str], frozenset[str]]:
-        """Those of `commits` whose files can be read, and those whose files the remote no longer gives. In a partial clone, only
-        a commit that `base` does not descend from is read, and the files that the newest of them lack are asked of the remote: an
-        older one gave nothing that they do not record. None of `unread` is asked for, which the remote told an earlier run it
-        lacks; a head whose fetch broke is in neither set, and the next run asks for it."""
-        if not commits or not fetchlines.partial(self.git):
-            return commits, frozenset()
-        histories = _apart(self.git, base, commits)
-        lacking = _lacking(self.git, {commit for one in histories for commit in one.parents if commit in commits})
-        asked = {commit: lacking[commit] for one in histories for commit in one.newest()
-                 if lacking.get(commit) and commit not in unread and commit not in self.known.unserved}
-        if asked:
-            files = frozenset().union(*asked.values())
-            fetched = _fetch(self.git, self.remote, files)
-            for commit, its in asked.items():
-                alone = fetched if fetched.whole or its == files or its & fetched.lacked else _fetch(self.git, self.remote, its)
-                if alone.lacked:
-                    self.known.unserved.keep(commit, True)
-            lacking.update(_lacking(self.git, asked))
-        return ({commit for commit, files in lacking.items() if not files},
-                frozenset(commit for commit, files in lacking.items() if files and commit in self.known.unserved))
 
     def _counted(self, asked: Asked, base: str, commits: set[str], above: int | None) -> list[Head]:
         said = said_by(self.git, commits, self.known.said)

@@ -55,7 +55,7 @@ class RecordedDocuments:
         document is."""
         self._whole = self
         self._read: dict[str, str] = {}
-        self._obtained: dict[str, bool] = {}
+        self._held: dict[str, bool] = {}
         self._unread: dict[tuple[Callable[[bytes], Any], str], leftout.Unread] = {}
 
     def leaving(self, numbers: frozenset[int]) -> RecordedDocuments:
@@ -228,12 +228,12 @@ class RecordedDocuments:
         return {blob: data for blob, data in read.items() if data is not None}
 
     def _stored(self, blobs: list[str]) -> list[str]:
-        """Those of `blobs` that this clone holds, once those that a partial clone left out are fetched."""
-        unasked = [blob for blob in blobs if blob not in self._obtained]
+        """Those of `blobs` that this clone holds."""
+        unasked = [blob for blob in blobs if blob not in self._held]
         if unasked:
-            obtained = self.git.recorded(unasked)
-            self._obtained.update((blob, blob in obtained) for blob in unasked)
-        return [blob for blob in blobs if self._obtained[blob]]
+            held = self.git.recorded(unasked)
+            self._held.update((blob, blob in held) for blob in unasked)
+        return [blob for blob in blobs if self._held[blob]]
 
     def has_title(self, number: int, title: str) -> bool:
         """Whether `title` is one that the entry was given under, or the title of a text recorded for it."""

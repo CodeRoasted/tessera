@@ -108,8 +108,7 @@ class Released:
         if not blob:
             return "no blob recorded"
         if blob not in self._blobs:
-            found = self.git.read_objects([blob])[blob] if self.git.obtained([blob]) else None
-            self._blobs[blob] = found[1] if found is not None else None
+            self._blobs[blob] = self.git.read_paths([blob])[blob] if self.git.recorded([blob]) else None
         return f"blob {blob}, not in this clone" if self._blobs[blob] is None else None
 
     def released_node(self, registry: Registry, entry: EntryState, address: str) -> NodeFacts | None:

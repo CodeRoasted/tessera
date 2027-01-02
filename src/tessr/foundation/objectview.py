@@ -11,16 +11,15 @@ import os
 import re
 import stat
 import threading
-from collections.abc import Callable, Iterator, Mapping
-from contextlib import contextmanager
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import NamedTuple
 
 from . import clonefiles
 from .errors import fail
-from .gitio import ALTERNATES_ENV, ELSEWHERE, read_private
-from .opened import beyond, is_root, make_folder, spot, stream
-from .runtime import Scratch, discard, extended, move, remove, remove_tree, rename, unseal_mark, unwritten, write_atomic
+from .gitio import ALTERNATES_ENV, read_private
+from .opened import is_root, make_folder, spot
+from .runtime import Scratch, discard, extended, remove, remove_tree, rename, unwritten, write_atomic
 
 FOLDER = ("tessera", "view")
 """Where a repository's views lie, under its git directory."""
@@ -31,9 +30,6 @@ _NAMED = 5
 a path of 260 characters, so the path of a view adds as few as it can to its store's."""
 _KEPT = (ALTERNATES_ENV, "GIT_TRACE")
 _HEAD = b"ref: refs/heads/none\n"
-_PACKS = ("objects", "objects/pack")
-TEMPORARY = "tmp_"
-"""What the name of a file that git's own upkeep deletes starts with, in a folder of packs."""
 _CONFIG = """[core]
 \trepositoryformatversion = 1
 \tbare = true
@@ -220,118 +216,6 @@ def environment(inherited: Mapping[str, str], view: View, objects: str, top: Pat
     if ALTERNATES_ENV in env:
         env[ALTERNATES_ENV] = _counted(env[ALTERNATES_ENV], os.path.abspath(top))
     return env
-
-
-def named_from(folder: Path, path: Path) -> tuple[Path, str]:
-    """`folder`, and the name of the repository at `path` for a git that starts there: git for Windows refuses a `GIT_DIR`
-    of more than 220 characters, so a relative one, or in full where that is shorter. `folder` is given free of links
-    where the name leaves it, since `..` goes up from where a link leads."""
-    if path.is_relative_to(folder):
-        return folder, str(path.relative_to(folder))
-    real = Path(os.path.realpath(folder))
-    try:
-        name = os.path.relpath(os.path.realpath(path), real)
-    except ValueError:  # another drive of Windows
-        return folder, str(path)
-    return (real, name) if len(name) < len(str(path)) else (folder, str(path))
-
-
-# -- a fetch apart (ADR-29.2.5) ------------------------------------------------------------------------------------
-
-class Origin(NamedTuple):
-    """What a fetch apart is told of the clone: the `config` that all its worktrees share, and, for root, the whole path of
-    each remote whose URL is a relative one, by that URL."""
-
-    config: Path
-    whole: Mapping[str, str]
-
-
-@contextmanager
-def fetching(store: Store, view: View, origin: Origin) -> Iterator[Path]:
-    """An empty repository beside the views, cut where `view` is, for one `git fetch` of objects that `store` lacks: nothing
-    damaged is in its reach. It is gone when the block ends; an engine that starts deletes one that was left.
-
-    Root's lies in the git directory that its process opened, a client's too, whose `view` does not, and its own `config`
-    leads to the clone's (`_leading`)."""
-    folder = _views_of(store) if is_root() else view.path.parent
-    made = _apart(folder, "fetch")
-    try:
-        try:
-            files = _files(store.object_format, view.shallow, None)
-            if is_root():
-                files["config"] = _leading(made, origin) + files["config"]
-            _lay(made, files, ("refs", *_PACKS))
-        except OSError as refusal:
-            raise unwritten(folder / made.name, refusal) from refusal
-        yield folder / made.name
-    finally:
-        discard(Scratch(made))
-
-
-def _leading(made: Path, origin: Origin) -> bytes:
-    """The lines by which the `config` of root's repository `made` gives git the clone's settings, by a path from its own
-    folder (ADR-29.2.5): from the root of the disk, a clone put at the path since could name a program that root would run.
-    The remotes come first, since git takes the first of two rewrites that are as long."""
-    config = Path(os.path.realpath(origin.config))
-    if beyond(config):
-        from . import cloneowner  # a refusal's alone
-
-        raise cloneowner.disowned(str(config.parent))
-    lines = [f"[url {_quoted(whole)}]\n\tinsteadOf = {_quoted(url)}\n" for url, whole in origin.whole.items()]
-    return os.fsencode("".join([*lines, f"[include]\n\tpath = {_quoted(os.path.relpath(config, made))}\n"]))
-
-
-def _quoted(text: str) -> str:
-    """`text` between double quotes, as a file of git's settings holds it. Pre: no line feed is in it."""
-    return '"' + text.replace("\\", "\\\\").replace('"', '\\"') + '"'
-
-
-def fetch_environment(inherited: Mapping[str, str], named: str) -> dict[str, str]:
-    """What a `git fetch` into the repository `named` starts in: `inherited`, with its login, and no way to another."""
-    return {**{name: value for name, value in inherited.items() if name.upper() not in ELSEWHERE}, "GIT_DIR": named}
-
-
-def take(made: Path, objects: Path, object_format: str) -> None:
-    """The packs fetched into `made` moved into the store `objects`, each index last, so that git never finds half a
-    pack there. No file of the store is replaced: a pack whose name is taken goes by the checksum at its own end, and one
-    that an earlier move left without its index is completed."""
-    made, objects = extended(made), extended(objects)
-    digest_bytes = hashlib.new(object_format).digest_size
-    fetched = made.joinpath(_PACKS[-1])
-    listed = sorted(clonefiles.names(fetched))
-    for stem in (name.removesuffix(".pack") for name in listed if name.startswith("pack-") and name.endswith(".pack")):
-        name = stem
-        if _taken(objects, name, fetched / f"{stem}.pack"):
-            with stream(fetched / f"{stem}.pack") as file:
-                file.seek(-digest_bytes, os.SEEK_END)
-                name = f"pack-{file.read().hex()}"
-            if _taken(objects, name, fetched / f"{stem}.pack"):
-                continue
-        for file in sorted((one for one in listed if one.startswith(f"{stem}.")), key=lambda one: one.endswith(".idx")):
-            target = objects / "pack" / f"{name}{file.removeprefix(stem)}"
-            if clonefiles.stands(target):
-                continue
-            if is_root() and file.endswith(".promisor"):
-                unseal_mark(fetched / file)
-            move(fetched / file, target, TEMPORARY)
-
-
-def _taken(objects: Path, name: str, pack: Path) -> bool:
-    """Whether the store holds a pack `name` that is not the first half of `pack`: the same bytes, and no index."""
-    held = objects / "pack" / f"{name}.pack"
-    if clonefiles.stands(held.with_suffix(".idx")):
-        return True
-    return clonefiles.stands(held) and not (clonefiles.is_file(held) and _same(held, pack))
-
-
-def _same(one: Path, other: Path) -> bool:
-    with stream(one) as left, stream(other) as right:
-        if os.fstat(left.fileno()).st_size != os.fstat(right.fileno()).st_size:
-            return False
-        while read := left.read(1 << 20):
-            if read != right.read(len(read)):
-                return False
-    return True
 
 
 def alternate(path: str) -> str:

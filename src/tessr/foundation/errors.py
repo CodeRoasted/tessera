@@ -846,8 +846,9 @@ CATALOG: dict[str, Code] = {
     "E-CHECK-SHALLOW": Code(
         EXIT_ENVIRONMENT,
         (
-         "This clone is shallow, so the identity of cited sections cannot be judged. Fetch the full "
-         "history."),
+         "This clone is shallow, so the identity of cited sections cannot be judged: fetch the full "
+         "history. Or it is a partial clone, which git's --filter makes and which lacks objects: start "
+         "again in a new one."),
         "docs/user-guide/007-a-commit-refused.md#1-reading-a-finding"),
     "E-CHECK-BUMP": Code(
         EXIT_REFUSED,

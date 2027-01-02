@@ -1387,8 +1387,8 @@ def _stamped(result: Any, coordinate: Callable[[], str | None]) -> Any:
 
 def _side_effect(run: Callable[[], Any], progress: Progress) -> Any:
     """`run`, a side effect and its stamp, served as one request (`gitio.serve`, ADR-29.2.1): a reader failure is its
-    answer, `found` naming the phase it happened in and `next` to read the state before sending it again
-    (ADR-29.2.2), as `E-ENGINE-INTERNAL` does in those phases."""
+    answer, `found` naming the phase it happened in and `next` to read the state before sending it again, then the
+    store's own (ADR-29.2.2), as `E-ENGINE-INTERNAL` does in those phases."""
     try:
         with gitio.remembering(progress.memory), gitio.requesting(progress.request):
             return gitio.serve(run, lambda: progress.phase)
@@ -1401,7 +1401,8 @@ def _side_effect(run: Callable[[], Any], progress: Progress) -> Any:
             "E-GIT", "git cat-file", "a git cat-file --batch read failed",
             "every question answered in protocol, then exit status 0 within 1 s of its input being closed",
             f"a failure {phase}: {failure.found}",
-            f"{progress.verb} is not idempotent, so read the state before sending it again: tessr status && git status"
+            f"{progress.verb} is not idempotent, so read the state before sending it again: tessr status && git status; "
+            f"then {failure.diagnostics[0].next}"
         )) from None
 
 

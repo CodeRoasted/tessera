@@ -3,7 +3,7 @@ one verdict per citation, never a warning.
 
 - **C1 configuration**: the judged tree's `.tessera/` files, which are what the other arms judge it with (ADR-8.2):
   any defect stops the run after C1.
-- **Full history is required**: in a shallow repository (git's own test) the run exits 2
+- **A whole clone is required**: in a shallow repository (git's own test) or a partial clone the run exits 2
   (`E-CHECK-SHALLOW`) before any arm, for every tree, so the verdict never depends on which citations need history.
   A repository that is not shallow but holds `info/grafts` is judged, and C2 and C4 refuse what the grafts hide.
 - **The ledger is required**: every declared registry's ledger as last fetched; an absent ref exits 2
@@ -75,7 +75,7 @@ from ..foundation import clonefiles, deal, leftout, ownfiles, toml
 from ..foundation.errors import (EXIT_ENVIRONMENT, EXIT_OK, EXIT_REFUSED, NOWHERE, AfterFetch, Blank, Diagnostic,
                                  Rewrite, TesseraError, adoption, branch_in_next, command, fail, file_in_next, in_next, is_utf8, literal, name_in_next, operand,
                                  place_in_next, quoted, renaming, title_in_next)
-from ..foundation.gitio import Git, failed, kept_property
+from ..foundation.gitio import Git, failed, kept_property, shallow_clone
 from ..foundation.landing import changes as index_changes, land, stage
 from ..foundation.runtime import held_clone_id
 from ..foundation.wire import FETCH_NEXT, build_digest, count_next, above_view as above_view_words, moved_file, wrapped_finding
@@ -2091,11 +2091,13 @@ def shallow_refusal(git: Git, tree_label: str, overlay: dict[str, bytes] | None)
     """The run in a shallow repository: no arm, one `E-CHECK-SHALLOW`, stamped with the tree it refused."""
     coordinate = ({"tree": "commit", "commit": None} if tree_label == DEFAULT
                   else stamp(git, open_tree(git, tree_label, "", overlay), None))
-    refusal = Diagnostic("E-CHECK-SHALLOW", ".git/shallow",
-                         "this clone is shallow, so the identity of cited sections cannot be judged",
-                         "full history", "a shallow clone", "git fetch --unshallow; in CI, check out with fetch-depth 0",
-                         path=NOWHERE)
-    return Outcome(coordinate, {}, [refusal], [])
+    return Outcome(coordinate, {}, [shallow_clone()], [])
+
+
+def partial_refusal(git: Git) -> Outcome | None:
+    """The run in a partial clone: no arm, and no tree read to stamp it (RUL-62); None in any other clone."""
+    refusal = git.unfit()
+    return None if refusal is None else Outcome({"tree": "commit", "commit": None}, {}, [refusal], [])
 
 
 # -- C2 and C3 -----------------------------------------------------------------------------------------------

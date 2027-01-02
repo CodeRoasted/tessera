@@ -69,7 +69,7 @@ from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, NOWHERE, 
 from ..foundation.errors import adoption as adopting, command as suggested
 from ..foundation import clonefiles, cloneowner, denied, gitio, hooksfolder, leftout, objectview, ownfiles, toml, wire
 from ..foundation import landing as landings
-from ..foundation.gitio import Git, Memo, failed
+from ..foundation.gitio import Git, Memo, failed, shallow_clone
 from ..foundation.numbers import number_of
 from ..foundation.opened import Misplaced, beyond, is_root, make_folder, refuse_misplaced, repair, spot
 from ..foundation.runtime import Answer, Runtime, Unwritten, no_room, said, temporary_name, write_atomic
@@ -2323,8 +2323,7 @@ class Service:
         self.retry_seconds = retry_seconds
         self.ledger_commits: Memo[str, Said | None] = Memo() if beside is None else beside.ledger_commits
         self.ledger_search: Memo[str, tuple[tuple, tuple[str, ...]]] = Memo()
-        self.unserved_heads: Memo[str, bool] = Memo()
-        """With the two above, what `_known_heads` hands to each command (ADR-2.2)."""
+        """With the one above, what `_known_heads` hands to each command (ADR-2.2)."""
         if beside is None:
             self.pauses = Pauses()
             """Until when no lazy fetch is attempted, on `clock` (`pause_lazy_fetch`), in memory alone."""
@@ -2536,7 +2535,7 @@ class Service:
                          known=self._known_heads())
 
     def _known_heads(self) -> Known:
-        return Known(self.ledger_commits, self.ledger_search, self.unserved_heads)
+        return Known(self.ledger_commits, self.ledger_search)
 
     def _write_seconds(self) -> float:
         """How long a Ledger write tries again: as the command that asks sets it, never as its engine was started."""
@@ -3222,10 +3221,9 @@ class Service:
         lazy = (refresh is not None and not fetched and propose is None and not overlay
                 and (index_file is None or tree_label == STAGED))
         run = LazyFetch(refresh if lazy else None)
-        judged = run.reading(lambda: checking.run(git, self.index, tree_label, changed, self._cache,
-                                                  self._answered_view, buffers, proposed, fetched, first=first, history=history,
-                                                  editor=editor, looked=fetched and self.runtime.has_fetched(),
-                                                  was=told))
+        judged = run.reading(lambda: checking.partial_refusal(git) or checking.run(
+            git, self.index, tree_label, changed, self._cache, self._answered_view, buffers, proposed, fetched, first=first,
+            history=history, editor=editor, looked=fetched and self.runtime.has_fetched(), was=told))
         asked = judged.errors
         wants = (checking.only_asks_fetch(judged.errors) if tree_label == STAGED else
                  checking.asks_fetch(judged.errors) or judged.foreign is not None and judged.foreign.wants_fetch
@@ -3916,7 +3914,7 @@ class Service:
         if reach.stop is not None:
             raise TesseraError(outcome.errors)
         if self.git.is_shallow():
-            raise TesseraError(checking.shallow_refusal(self.git, tree_label, None).errors)
+            raise TesseraError(shallow_clone())
         if reach.counted is not None:
             raise TesseraError(reach.counted.refusal(self._drafting() is not None))
         tree, state, configuration = self._configured(reach)
@@ -5384,7 +5382,7 @@ class Service:
         """The fingerprint where it lives, read now: with a remote, fetched into this clone's view, pruning the view
         of one the remote no longer holds; in Local mode, the clone's own ref. None where there is none."""
         if not state.local_mode:
-            fetched = self.git.run("fetch", "--prune", "--no-tags", "--no-write-fetch-head", "--no-auto-maintenance",
+            fetched = self.git.run("fetch", "--prune", "--no-tags", "--no-write-fetch-head", "--no-filter", "--no-auto-maintenance",
                                    state.remote, ledger.identity_refspec(state.remote))
             if fetched.returncode != 0:
                 raise _unreached(state.remote, "fetching the repository's fingerprint failed", fetched, again)
