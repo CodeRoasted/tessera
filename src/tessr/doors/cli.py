@@ -5519,15 +5519,17 @@ def _unhooked(command: str, args: argparse.Namespace, payload: dict[str, Any], w
 
 def _notice_unread(payload: dict[str, Any], colour: _Colour) -> None:
     """`notice[unread]` on standard error, after standard output is flushed (ADR-40.2.5): one for each file
-    the answer leaves out because a reader failed on it, then for the first `UNREAD_NAMED` older versions of one, and the
-    count of the others."""
-    files = payload.get("unread_files", [])
-    if files and not sys.stdout.closed:
+    the answer leaves out because a reader failed on it, then for the first `UNREAD_NAMED` older versions of one and recorded
+    texts that the clone lacks (ADR-29.2.5), and the count of the others."""
+    files, texts = payload.get("unread_files", []), payload.get("unread_texts", [])
+    if (files or texts) and not sys.stdout.closed:
         sys.stdout.flush()
     said = [f"{visible(item['path'])}: {visible(item['reason'])}; this answer leaves it out"
             for item in files if item["commit"] is None]
     older = [f"{visible(item['path'])} at {item['commit'][:12]}: {visible(item['reason'])}; what it would have shown is "
              "not checked" for item in files if item["commit"] is not None]
+    older += [f"{entry_id}: a text that its ledger recorded is not in this clone, so its title was not compared"
+              for entry_id in texts]
     said += older[:UNREAD_NAMED]
     if len(older) > UNREAD_NAMED:
         said.append(f"and {len(older) - UNREAD_NAMED} more (--json lists every one)")

@@ -107,6 +107,15 @@ class RecordedDocuments:
         return {blob: self._shown(title) for blob, title in kept.items()}
 
     @cached_property
+    def _untitled(self) -> frozenset[int]:
+        """The entries recorded with a text that this clone lacks, whose title nothing tells: that of an entry's first text is
+        one it was given under."""
+        known = self._recorded_titles
+        return frozenset(number for number, records in self._records.items()
+                         if any(blob not in known and not self.held(blob) and not self.title(blob)
+                                for _, blob in records[1:] if blob))
+
+    @cached_property
     def empty(self) -> str:
         """The blob of an empty document."""
         return self.git.object_oid("blob", b"")
@@ -248,6 +257,19 @@ class RecordedDocuments:
     def _with_title(self, title: str) -> frozenset[int]:
         return self._whole._by_title.get(title, frozenset()) - self.elsewhere
 
+    @cached_property
+    def _at(self) -> dict[str | None, int]:
+        """The entry that the Ledger has at each place."""
+        return {self.registry.repo_path(row.locator): row.number for row in self.head.rows if row.locator}
+
+    def _titled(self, title: str, apart: int | None) -> frozenset[int]:
+        """`_with_title`; where it finds none, each entry that the title could be of is said (`leftout.untold`), but `apart`,
+        whose place the document is at: it is that one's all the same."""
+        known = self._with_title(title)
+        if not known:
+            leftout.untold(self.registry.entry_id(number) for number in self._whole._untitled - self.elsewhere - {apart})
+        return known
+
     def holders(self, blob: str | None) -> frozenset[int]:
         """The entries that the text is recorded for, wherever their numbers were given."""
         return self._whole._by_text.get(blob, frozenset())
@@ -262,7 +284,7 @@ class RecordedDocuments:
 
     def knows_title(self, title: str) -> bool:
         """Whether an entry was given under the title, or a text of that title is recorded for one."""
-        return bool(self._with_title(title))
+        return bool(self._titled(title, None))
 
     def of_text(self, blob: str) -> int | None:
         """The one entry that the text is recorded for; None for none, or for two."""
@@ -273,7 +295,7 @@ class RecordedDocuments:
         if self.knows(blob):
             return self.of_text(blob)
         title = self.title(blob, read, path)
-        return _alone(self._with_title(title)) if title else None
+        return _alone(self._titled(title, self._at.get(path))) if title else None
 
     def of_another(self, number: int, blob: str, read: Bytes | None = None, path: str | None = None) -> bool:
         """Whether the document is recorded for others, one or more, and not for entry `number`. The entry's own title is
@@ -281,7 +303,7 @@ class RecordedDocuments:
         if self.knows(blob):
             return not self.holds(number, blob)
         title = self.title(blob, read, path)
-        return bool(title) and not self.has_title(number, title) and self.knows_title(title)
+        return bool(title) and not self.has_title(number, title) and bool(self._titled(title, number))
 
     def untold(self, blob: str, read: Bytes | None = None, path: str | None = None) -> bool:
         """Whether nothing says whose the document is: its text is recorded for no entry, and it has no title."""

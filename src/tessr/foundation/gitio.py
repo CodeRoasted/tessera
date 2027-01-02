@@ -1028,7 +1028,11 @@ class Git:
     def _treeless(self, commits: list[str]) -> list[str]:
         """The trees of `commits` that the store lacks: git names the commit, or nothing. Asked of a reader of its own: the
         request's may not read what lies beside this store."""
-        return sorted(serve(lambda: self._proved([f"{commit}^{{tree}}" for commit in commits])))
+        def lacking() -> list[str]:
+            trees = sorted(self._proved([f"{commit}^{{tree}}" for commit in commits]))
+            held = self.stored(trees)
+            return [tree for tree in trees if tree not in held]
+        return serve(lacking)
 
     def left_history(self, *args: str, input_bytes: bytes | None = None) -> Completed | None:
         """`git rev-list` of commits that nothing need name any more; None where the store lacks one on the way: git may have
@@ -1636,7 +1640,8 @@ class Git:
 
     def _proved(self, questions: list[str]) -> set[str]:
         """The proof of each absence (ADR-29.2.5): of `questions`, which git answers `missing`, the first id that the store
-        lacks on the way of each whose object must be there. None where each names nothing."""
+        lacks on the way of each whose object must be there, or the one that it names, where the store holds it by now. None
+        where each names nothing."""
         if not questions:
             return set()
         scope = _SCOPE.get()

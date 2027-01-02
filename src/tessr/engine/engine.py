@@ -116,6 +116,8 @@ CHECKED = "POST /v1/check"
 """The read that says itself which file of the judged tree a reader failed on, as a finding (ADR-40.2.5)."""
 REFUSED_UNREAD = frozenset({"POST /v1/rename"})
 """The read whose answer an editor writes to files, refused as a command that rewrites them is."""
+UNREAD_TEXTS = "unread_texts"
+"""The entries of whose recorded texts a check lacks one, and so compared no title of it (ADR-29.2.5)."""
 UNREAD_FILES = "unread_files"
 """The key of the files an answer leaves out because Tessera failed to read them (ADR-40.2.5)."""
 COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
@@ -659,6 +661,7 @@ class Engine:
         said = self._unread_files(left)
         if progress.request == CHECKED:
             said = [item for item in said if item["commit"] is not None]
+            result = {**result, UNREAD_TEXTS: left.untitled} if left.untitled else result
         return {**result, UNREAD_FILES: said} if said else result
 
     def _unread_files(self, left: leftout.Left) -> list[dict[str, Any]]:

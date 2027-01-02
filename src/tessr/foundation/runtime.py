@@ -209,7 +209,7 @@ def remove_tree(path: Path | str, quiet: bool = False) -> None:
 
 _SCRATCH_NAME = re.compile(
     r"\.(?:.*\.)?tmp"  # a file written whole (`temporary_name`)
-    r"|(?:\.|tmp_).+\.[0-9]+\.[0-9]+"  # what one thread makes beside its place (`move`, `objectview`)
+    r"|\..+\.[0-9]+\.[0-9]+"  # what one thread makes beside its place (`objectview`)
     r"|tessr-(?:objects|scan)-.+"  # under the temporary folder
     r"|\.prune-.*|\.view\.[0-9]+"  # put aside to be deleted
     r"|.*\.git\.failed",  # a record of an earlier build, which none reads
