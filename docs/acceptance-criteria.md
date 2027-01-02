@@ -1620,8 +1620,9 @@ entry or item that judged the base and that the change removes, or whose count i
   `RUL-7.2`;
 - an item of `.tessera/ignore.toml` accepts the `E-CITE-STALE` of a Citation of `REC-1.1`, moved to `REC-1.2`, and the
   change rewrites or removes `REC-1.2` alone: `E-CITE-IDENTITY` at the citing file, and `E-IGNORE-STALE`. With an entry
-  of `citations.debt` in place of the item, both checks exit 0, the new finding being debt. Both exit 0 too where a
-  `section` line of `.tessera/moves` moved `REC-1.1` to `REC-2.2`, and the change rewrites or removes `REC-2.2`;
+  of `citations.debt` in place of the item, both checks exit 0, the new finding being debt. Where a `section` line of
+  `.tessera/moves` moved `REC-1.1` to `REC-2.2`, a change that rewrites `REC-2.2` gives `E-CITE-DROPPED` and
+  `E-IGNORE-STALE`, and both checks exit 0 on one that removes it;
 - one list accepts a finding, and the change, to another list alone, takes it over: an item of `.tessera/ignore.toml` is
   added for the finding of a file that `citations.debt` lists, `E-DEBT-STALE`; or a pattern of `citations.exclude`, or
   of `citations.history`, is added for a file that an item of `.tessera/ignore.toml` names, `E-IGNORE-STALE`;
@@ -19777,6 +19778,8 @@ In a repository with `adr` declared, a Global registry, and no engine running, a
   DEC-3.1` that its `next:` names makes `check` exit 0. A later section above it is `E-CITE-STALE`.
 - **A name is no proof.** The same history, where another file that no Ledger knows stood at a name that `DEC-3` had, its
   first section titled as the present `3.1`: the answer is the same.
+- **A number in the name is.** The same history, `DEC-3` adopted at `DEC-3.md`, and moved from there: the page is found, for
+  `check` and for `check --was`.
 - **It cannot be written.** Building the verdict `OUTSIDE` without an `Absent` raises an error, and so does the truth value
   of a page absent or not told.
 
