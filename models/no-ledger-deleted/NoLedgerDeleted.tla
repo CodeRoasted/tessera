@@ -2,8 +2,8 @@
 (* No Ledger is deleted by Tessera (ADR-13.2), and a prefix has one Registry (ADR-1.2). What a build before this one left is
    still there: a floor for each purge, and the clear's witness. First come the acts of the old build: purge, clear, and a
    Horizon that frees the counts behind it. Then the repository is upgraded, and the new build acts. Each of its writes is
-   three steps: a fetch, a push that lands only on the head which that fetch brought, and a read-back. One more step releases a
-   number that the read-back refused. Other clones act between them, and the Default branch changes.
+   three steps: a fetch, a push that lands only on the head which that fetch brought, and a read-back. One more step undoes
+   what the read-back refused: it releases the number, or takes the prefix out. Other clones act between them, and the Default branch changes.
    The property: no number that the new build tells is the number of two documents, as far as anybody can know. What can be
    known is what the clone has seen, what the remote's Ledgers record, and what a Ledger that the old build deleted recorded.
    A number reads under the prefix it was given in, and under each that its Ledger recorded later.
@@ -14,6 +14,7 @@
 EXTENDS Naturals, Sequences, FiniteSets, TLC
 
 CONSTANTS Clones, Keys, Prefixes, MaxN, MaxT,
+          Begin,      \* whether the repository starts upgraded, with nothing of the old build
           Losses,     \* how many times the remote loses a Ledger, or its end, or a run is killed
           Without     \* the rules taken out, by name
 On(rule) == rule \notin Without
@@ -21,7 +22,7 @@ On(rule) == rule \notin Without
 VARIABLES new,     \* the repository is upgraded
           cfg,     \* per key, the prefix that the Default branch declares, or "-"
           led,     \* the remote's Ledger of each key: a sequence of [p, n, g, t], where g says that the commit gives n
-                   \* A later entry of the same t releases it.
+                   \* A later entry of the same t undoes it.
           line,    \* per prefix and key, the floor's `purged` line: `all`, its counter; `live`, what the old build still reads
           count,   \* per prefix, the counter of the clear's witness, in the same two parts
           cut,     \* per key, the heads that the floors list as purged
@@ -43,12 +44,16 @@ Last(s) == s[Len(s)]
 Count(s) == IF s = None THEN 0 ELSE Last(s).n
 IsPrefix(a, b) == Len(a) <= Len(b) /\ a = SubSeq(b, 1, Len(a))
 Max(S) == CHOOSE x \in S : \A y \in S : y <= x
-Recorded(s) == {s[i].p : i \in DOMAIN s}
-Gives(s) == {i \in DOMAIN s : s[i].g /\ \A j \in DOMAIN s : j > i => s[j].t # s[i].t}
-\* The prefixes under which a Ledger holds a number that was not released, and its numbers under each.
-Owned(s) == IF ~On("a number is held under each later prefix") THEN {s[i].p : i \in Gives(s)} ELSE
-  UNION {{s[j].p : j \in i..Len(s)} : i \in Gives(s)}
-Numbers(s) == UNION {{[p |-> s[j].p, n |-> s[i].n, t |-> s[i].t] : j \in i..Len(s)} : i \in Gives(s)}
+Void(s, i) == \E j \in DOMAIN s : j > i /\ s[j].t = s[i].t
+Gives(s) == {i \in DOMAIN s : s[i].g /\ ~Void(s, i)}
+\* The prefixes that a Ledger records: while it holds no number, the last alone; then each one since its first number, but one
+\* that was taken out. So they are the prefixes under which it holds a number, once it holds one.
+Recorded(s) == IF s = None THEN {} ELSE {Last(s).p} \cup UNION {{s[j].p : j \in {x \in i..Len(s) : ~Void(s, x)}} : i \in Gives(s)}
+\* The broken guard reads the last line of the file alone, which a grant under an earlier line does not move.
+LastLine(s, i) == LET firsts == {j \in 1..i : \A x \in 1..(j - 1) : s[x].p # s[j].p} IN s[Max(firsts)].p
+Owned(s) == IF ~On("a Ledger guards every prefix that it records") THEN {LastLine(s, i) : i \in Gives(s)}
+            ELSE IF Gives(s) = {} THEN {} ELSE Recorded(s)
+Numbers(s) == UNION {{[p |-> s[j].p, n |-> s[i].n, t |-> s[i].t] : j \in {x \in i..Len(s) : ~Void(s, x)}} : i \in Gives(s)}
 OnRemote == UNION {Numbers(led[k]) : k \in Keys}
 Known(c) == {x \in saw[c] \cup OnRemote \cup gone : x.t \in told}
 Clash(c, mine) == \E x \in mine, y \in Known(c) : x.p = y.p /\ x.n = y.n /\ x.t # y.t
@@ -78,7 +83,7 @@ Reads(c) == \A k \in Keys : Sound(c, k)
 (* ---- one prefix, one Registry: L the Ledgers read ---- *)
 Free(L, k, p) == ~On("a prefix has one Registry") \/ \A o \in Keys \ {k} : p \notin Owned(L[o])
 
-Init == /\ new = FALSE /\ cfg = [k \in Keys |-> "-"] /\ led = [k \in Keys |-> None]
+Init == /\ new = Begin /\ cfg = [k \in Keys |-> "-"] /\ led = [k \in Keys |-> None]
         /\ line = [p \in Prefixes |-> [k \in Keys |-> [all |-> 0, live |-> 0]]]
         /\ count = [p \in Prefixes |-> [all |-> 0, live |-> 0]] /\ cut = [k \in Keys |-> {}] /\ ended = [k \in Keys |-> None]
         /\ view = [c \in Clones |-> [k \in Keys |-> "-"]] /\ mark = [c \in Clones |-> [k \in Keys |-> None]]
@@ -119,9 +124,10 @@ ReadBack(c) ==
       at == {i \in DOMAIN led[a.k] : led[a.k][i].t = a.t}
       gives == \E i \in at : led[a.k][i].g        \* else it records a prefix, under which each earlier number now reads
       mine == {x \in Numbers(led[a.k]) : x.p = a.p /\ IF gives THEN x.t = a.t ELSE x.t \in told}
-      tells == at # {} /\ (On("the read-back judges the prefix") => Free(led, a.k, a.p))
+      judged == On("the read-back judges the prefix") /\ (gives \/ On("a prefix recorded is judged"))
+      tells == at # {} /\ (judged => Free(led, a.k, a.p))
   IN  /\ a # Nobody /\ ~a.out
-      /\ pend' = [pend EXCEPT ![c] = IF gives /\ ~tells /\ On("a refused number is released") THEN [a EXCEPT !.out = TRUE] ELSE Nobody]
+      /\ pend' = [pend EXCEPT ![c] = IF at # {} /\ ~tells /\ On("a refused push is undone") THEN [a EXCEPT !.out = TRUE] ELSE Nobody]
       /\ told' = IF tells THEN told \cup {a.t} ELSE told
       /\ bad' = (bad \/ (tells /\ Clash(c, mine)))
       /\ IF Reads(c) THEN /\ mark' = [mark EXCEPT ![c] = led] /\ view' = [view EXCEPT ![c] = cfg]
@@ -131,10 +137,11 @@ ReadBack(c) ==
 
 Release(c) ==
   LET a == pend[c]
-      at == {i \in Gives(led[a.k]) : led[a.k][i].t = a.t}
+      at == {i \in DOMAIN led[a.k] : led[a.k][i].t = a.t}
+      back(s, i) == IF s[i].g \/ i = 1 \/ i < Len(s) THEN Last(s).p ELSE s[i - 1].p
   IN  /\ a # Nobody /\ a.out /\ pend' = [pend EXCEPT ![c] = Nobody]
       /\ led' = IF at = {} THEN led ELSE
-                  [led EXCEPT ![a.k] = Append(@, [p |-> Last(@).p, n |-> Count(@), g |-> FALSE, t |-> a.t])]
+                  [led EXCEPT ![a.k] = Append(@, [p |-> back(@, CHOOSE i \in at : TRUE), n |-> Count(@), g |-> FALSE, t |-> a.t])]
       /\ UNCHANGED <<new, cfg, old, view, mark, saw, told, lost, t, bad>>
 Killed(c) == /\ pend[c] # Nobody /\ lost < Losses /\ lost' = lost + 1 /\ pend' = [pend EXCEPT ![c] = Nobody]
              /\ UNCHANGED <<new, cfg, led, old, view, mark, saw, told, t, bad>>
@@ -202,6 +209,10 @@ Spec == Init /\ [][Next]_vars
 Same == Permutations(Clones) \cup Permutations(Keys) \cup Permutations(Prefixes)
 
 NoNumberTwice == ~bad
+\* False once a prefix that one Ledger recorded for nothing serves another, each of them giving numbers: a slip costs nothing.
+SlipCosts == ~\E k, o \in Keys : k # o /\ \E i \in DOMAIN led[k], x \in Gives(led[k]), y \in Gives(led[o]) :
+               /\ led[k][i].p \notin Recorded(led[k]) /\ led[o][y].p = led[k][i].p
+               /\ led[o][y].t > led[k][x].t /\ {led[k][x].t, led[o][y].t} \subseteq told
 \* Nobody is left with a prefix of two Ledgers, for which a Registry that did nothing wrong would have to change its own.
 OnePrefix == (lost = 0 /\ \A c \in Clones : pend[c] = Nobody) =>
                \A p \in Prefixes : Cardinality({k \in Keys : p \in Owned(led[k])}) <= 1

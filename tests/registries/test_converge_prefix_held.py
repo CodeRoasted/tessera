@@ -102,6 +102,7 @@ def test_a_prefix_recorded_after_a_reset_is_held_too(scene):
 def test_a_prefix_left_before_the_first_number_is_free(scene):
     # refs: AC-129, ADR-1.2
     scene.becomes("NEW")
+    assert scene.world.ledger_file(scene.remote, ALLOC + "adr", "prefixes") == "NEW\n", "the last prefix alone"
     assert scene.give("adr") == "NEW-1"
     scene.withdrawn("NEW-1")
     scene.guarded("NEW")
@@ -160,6 +161,34 @@ def test_a_prefix_taken_while_another_ledger_gives_its_first_number_under_it_is_
     assert ran.acted, f"the premise: it pushed: {ran.network}"
     assert ran.result.code == 1 and GUARDED in ran.result.err, \
         f"NEW-1 is the document of other and that of adr: {ran.result.out}{ran.result.err}"
+    assert scene.world.ledger_file(scene.remote, ALLOC + "adr", "prefixes") == "RFC\n", "adr holds no NEW-1"
+    assert scene.world.git(scene.remote, "merge-base", "--is-ancestor", before[ALLOC + "adr"], ALLOC + "adr") == ""
+    scene.a = late  # the clone `a` saw the record of NEW that this test took back
+    scene.land(adr="RFC", other="NEW")
+    scene.ok("setup", "converge")
+    assert [scene.give("adr"), scene.give("other")] == ["RFC-2", "NEW-2"]
+
+
+def test_two_registries_that_gave_nothing_record_one_prefix_at_once_and_one_alone_gives_its_first_number(scene):
+    # refs: AC-129, AC-130, ADR-1.2
+    """`slow` reads a `main` where `adr` takes NEW, and gives its first number. Just before its push, `other` recorded NEW too,
+    gave nothing, and then gave NEW-1."""
+    scene.land(adr="NEW")
+    slow = scene.world.clone(scene.remote, "slow")
+    names = ("refs/heads/main", ALLOC + "other")
+    main = scene.world.git(scene.remote, "rev-parse", "main")
+    scene.land(other="NEW")
+    scene.world.first_ledgers(scene.a, "other")
+    assert scene.give("other") == "NEW-1"
+    after = {name: scene.world.git(scene.remote, "rev-parse", name) for name in names}
+    scene.world.git(scene.remote, "update-ref", "refs/heads/main", main)
+    scene.world.git(scene.remote, "update-ref", "-d", ALLOC + "other")
+    ran = raced(scene.world, slow, scene.remote, "mint", "adr", "Another document", at="push", steps=put(after))
+    assert ran.acted, f"the premise: it pushed: {ran.network}"
+    assert "NEW-1" not in ran.result.out, f"NEW-1 is two documents: {ran.result.out}"
+    assert ran.result.code == 1 and GUARDED in ran.result.err, ran.result.err
+    assert scene.world.ledger_file(scene.remote, ALLOC + "adr", "prefixes") == "RFC\n", "its own prefix stands"
+    assert scene.give("other") == "NEW-2"
 
 
 def test_a_prefix_of_a_history_that_a_reset_joined_is_held_too(scene):
@@ -195,3 +224,106 @@ def test_a_prefix_under_which_a_clone_behind_the_change_tells_a_number_is_held_t
     if told == "RFC-1":
         scene.guarded("RFC")
     scene.guarded("NEW")
+
+
+def test_a_ledger_whose_every_number_a_reset_wrote_holds_its_prefix_against_one_that_recorded_it_before(scene):
+    # refs: AC-129, ADR-1.2
+    """`other` recorded NEW and gave nothing. `adr` lost its Ledger, gave NEW-1 on another and was joined by a reset, which
+    releases NEW-1, for two documents have it, and keeps NEW-2. `other`, declared again, does not take NEW back."""
+    assert [scene.give("adr"), scene.give("adr")] == ["RFC-1", "RFC-2"]
+    scene.land(adr="RFC", other="NEW")
+    scene.world.first_ledgers(scene.a, "other")
+    scene.world.git(scene.remote, "update-ref", "-d", ALLOC + "adr")
+    scene.land(adr="NEW")
+    fresh = scene.world.clone(scene.remote, "fresh")
+    scene.world.first_ledgers(fresh, "adr")
+    assert scene.give("adr", at=fresh) == "NEW-1"
+    plan = scene.ok("ledger", "reset", "adr", "--plan", "--json").json()
+    assert (plan["kept"], [item["id"] for item in plan["released"]]) == (["NEW-2"], ["NEW-1"]), f"the premise: {plan}"
+    scene.ok("ledger", "reset", "adr", "--confirm", "adr", "--digest", plan["digest"])
+    scene.withdrawn("NEW-2")
+    scene.guarded("NEW")
+
+
+@pytest.mark.xfail(strict=True, reason="the grant of a first number keeps the prefix that a slip recorded")
+def test_a_first_number_records_the_prefix_it_is_told_under_alone(scene):
+    # refs: AC-129, ADR-1.2
+    """NEW is a slip that `adr`'s empty Ledger records just before a clone that read RFC pushes RFC-1. The slip corrected,
+    NEW serves `other`: no number of `adr` was ever told under it."""
+    slow = scene.world.clone(scene.remote, "slow")
+    names = ("refs/heads/main", ALLOC + "adr")
+    before = {name: scene.world.git(scene.remote, "rev-parse", name) for name in names}
+    scene.becomes("NEW")
+    after = {name: scene.world.git(scene.remote, "rev-parse", name) for name in names}
+    for name, commit in before.items():
+        scene.world.git(scene.remote, "update-ref", name, commit)
+    ran = raced(scene.world, slow, scene.remote, "mint", "adr", "A document", "--json", at="push", steps=put(after))
+    assert ran.acted and ran.result.code == 0 and ran.result.json()["id"] == "RFC-1", f"the premise: {ran.result}"
+    recorded = scene.world.ledger_file(scene.remote, ALLOC + "adr", "prefixes")
+    scene.land(adr="RFC", other="NEW")
+    scene.world.first_ledgers(scene.a, "other")
+    taken = scene.world.tessr(scene.a, "mint", "other", "Another document")
+    assert (recorded, taken.code) == ("RFC\n", 0), taken.err
+
+
+@pytest.mark.xfail(strict=True, reason="a reset records the declared prefix, and no rule judges it")
+def test_a_reset_records_no_prefix_that_another_ledger_owns(scene):
+    # refs: AC-129, ADR-1.2
+    """`other` gave NEW-1 and is declared no more, and `main` then gives NEW to `adr`. Convergence refuses it; a reset of
+    `adr`, which would name RFC-1 as NEW-1, refuses it too."""
+    scene.land(adr="RFC", other="NEW")
+    scene.world.first_ledgers(scene.a, "other")
+    assert [scene.give("adr"), scene.give("other")] == ["RFC-1", "NEW-1"]
+    scene.ok("retire", "--now", "NEW-1", "--force", "--reason", "done")
+    scene.land(adr="NEW")
+    before = scene.world.remote_refs(scene.remote)
+    plan = scene.world.tessr(scene.a, "ledger", "reset", "adr", "--floor", "3", "--plan", "--json")
+    refused = plan if plan.code else scene.world.tessr(
+        scene.a, "ledger", "reset", "adr", "--floor", "3", "--confirm", "adr", "--digest", plan.json()["digest"], "--json")
+    assert refused.code == 1 and refused.error()["code"] == GUARDED, f"NEW-1 is two documents: {refused.out}"
+    assert scene.world.remote_refs(scene.remote) == before, "a refusal writes nothing"
+
+
+def test_a_number_told_by_a_clone_that_the_change_of_prefix_overtook_holds_the_prefix_it_was_told_under(scene):
+    # refs: AC-129, ADR-1.2
+    """`adr` gave nothing. NEW lands, and its Ledger records it, just before a clone that read RFC pushes its first number."""
+    slow = scene.world.clone(scene.remote, "slow")
+    names = ("refs/heads/main", ALLOC + "adr")
+    before = {name: scene.world.git(scene.remote, "rev-parse", name) for name in names}
+    scene.becomes("NEW")
+    after = {name: scene.world.git(scene.remote, "rev-parse", name) for name in names}
+    for name, commit in before.items():
+        scene.world.git(scene.remote, "update-ref", name, commit)
+    ran = raced(scene.world, slow, scene.remote, "mint", "adr", "A document", "--json", at="push", steps=put(after))
+    assert ran.acted and ran.result.code == 0, f"the premise: it gives a number after the change: {ran.result}"
+    told = ran.result.json()["id"]
+    scene.withdrawn("NEW-1")
+    scene.guarded(told.rpartition("-")[0], "NEW")
+
+
+def test_a_first_ledger_refused_its_prefix_leaves_by_the_lines_that_are_printed(scene):
+    # refs: AC-129, ADR-1.2
+    """`fresh` starts under NEW just after `other` gave NEW-1, so its Ledger records no prefix. Dropped at once, it is
+    refused as AC-129 says; declared again, it is told to take another prefix, and then it leaves."""
+    scene.land(adr="RFC", other="NEW")
+    scene.ok("setup", "converge")
+    empty = scene.world.git(scene.remote, "rev-parse", ALLOC + "other")
+    assert scene.give("other") == "NEW-1"
+    gave = scene.world.git(scene.remote, "rev-parse", ALLOC + "other")
+    scene.land(adr="RFC", fresh="NEW")
+    late = scene.world.clone(scene.remote, "late")
+    scene.world.git(scene.remote, "update-ref", ALLOC + "other", empty)
+    ran = raced(scene.world, late, scene.remote, "setup", "converge", "--new-ledger", "fresh", at="push",
+                steps=put({ALLOC + "other": gave}))
+    assert ran.acted and ran.result.code == 1 and GUARDED in ran.result.err, f"the premise: {ran.result}"
+    assert ALLOC + "fresh" in scene.world.remote_refs(scene.remote), "the premise: its first Ledger stands"
+    scene.a = late
+    scene.land(adr="RFC", other="NEW")
+    dropped = scene.world.tessr(late, "setup", "converge")
+    assert dropped.code == 1 and "error[E-CONVERGE-REMOVED]" in dropped.err, dropped.err
+    assert "next: restore [registries.fresh]" in dropped.err, dropped.err
+    scene.land(adr="RFC", other="NEW", fresh="FRS")
+    scene.ok("setup", "converge")
+    scene.land(adr="RFC", other="NEW")
+    scene.ok("setup", "converge")
+    assert [scene.give("other"), scene.give("adr")] == ["NEW-2", "RFC-1"]
