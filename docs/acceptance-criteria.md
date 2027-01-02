@@ -17326,7 +17326,7 @@ an older commit. The wanted ones come from a whole clone.
   `check` gives the wanted answers, after a `git show` of an unknown id too. Stopped after any command, it leaves the
   refusal, and can run again. A shallow clone is told `git fetch --unshallow` first. With git 2.34.1, or
   `extensions.partialClone` set, `next:` is `start again in a new clone, with no filter: <guide>`.
-- **Each command that writes** (ADR-26.2.24.2) is refused so there, its `--plan` included. No Ledger ref and no file
+- **Each command that refuses a blank** (AC-678) is refused so there, its `--plan` included. No Ledger ref and no file
   changes. `tessr system fetch` and `tessr system identity` are served.
 - **A command that only reads**, `brief`, `find` or `status`, answers as in a whole clone, or is `E-GIT` with that same
   line. With a damaged pack, its `next:` is that of a damaged store.
