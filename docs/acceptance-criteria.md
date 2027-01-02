@@ -20130,22 +20130,3 @@ DEC-1.2 here.`, which means `Beta` (ADR-6.2). All is committed and green.
   where the section stands again at the Address that `HEAD` cites, as above, or where its author wrote an Address of
   the other document by hand, with no `section` line that gives it. The same run with any one of the three clauses
   above taken out of the rule ends with a line that is green and wrong.
-
-## AC-draft-bcc7b7-8 — A change of Row form that gives a number to another row is refused at the row
-
-The File registry `coins` is the table `| Id | Name |` of `docs/coins.md`, keyed by the text of `Name`. Its Ledger
-gave `COIN-1` to `Alpha` and `COIN-2` to `Beta`. The column `Id` holds other ids: `COIN-2` for `Alpha`, `COIN-1` for
-`Beta`.
-
-- **The change.** `column = "Id"` and `key = "id"` are written in `registries.coins.rows`. `tessr check` exits 1 with
-  one `E-ENTRY-UNBOUND` for each of the two rows, at the row's own line. The first is `docs/coins.md:5:3: this row is
-  COIN-1, as its Ledger records it (#alpha), and states COIN-2 under the Row form this tree declares`, its `next:` is
-  `write COIN-1 in this row`, and the second says the same of `COIN-2`. No line that it prints names `tessr relink`,
-  and no `E-ENTRY-UNREGISTERED` names these rows. The commit hook refuses the commit.
-- **The way out.** With each `next:` followed, `tessr check` exits 0 and the commit passes. Once it has landed, `tessr
-  sync` records `COIN-1` at `#COIN-1` and `COIN-2` at `#COIN-2`, and `tessr brief COIN-1` prints `Alpha`.
-- **Ids that agree.** With `COIN-1` for `Alpha` and `COIN-2` for `Beta` from the start, the same change of key exits 0
-  with no edit of a row. A new row `COIN-3`, which the former key did not give a number, is no finding of this rule.
-- **Every small table.** For the two rows in either order, with each id of `COIN-1`, `COIN-2`, `COIN-3` or none in
-  each, no table where `COIN-1` or `COIN-2` names another row than its Ledger's exits 0, and no `next:` followed leads
-  to one.

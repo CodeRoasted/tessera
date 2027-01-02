@@ -581,8 +581,8 @@ CATALOG: dict[str, Code] = {
     "E-ENTRY-UNBOUND": Code(
         EXIT_REFUSED,
         (
-         "The Judged tree holds an Entry whose recorded file is gone and no move explains it, or whose recorded row states "
-         "another number. Restore the file, tie it to its new place with tessr relink, or write the Entry's id in its row."),
+         "The Judged tree holds an Entry whose recorded file is gone and no move explains it. Restore the "
+         "file, or tie it to its new place with tessr relink."),
         "docs/user-guide-depth/020-errors-by-code.md"),
     "E-FORM-ANCHOR": Code(
         EXIT_REFUSED,

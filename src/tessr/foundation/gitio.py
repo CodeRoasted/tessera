@@ -1492,18 +1492,18 @@ class Git:
             return self._remotes()
         return list(scope.remembered((self._key, "remotes"), self._remotes))
 
-    def first_parent_changes(self, commit: str, *paths: str) -> list[str]:
-        """The commits of the first-parent history of `commit`, a full object id, that change one of `paths`, newest first
-        (`git log --first-parent --format=%H <commit> -- <path>…`): its answer depends on the object view alone, so a
+    def first_parent_changes(self, commit: str, path: str) -> list[str]:
+        """The commits of the first-parent history of `commit`, a full object id, that change `path`, newest first
+        (`git log --first-parent --format=%H <commit> -- <path>`): its answer depends on the object view alone, so a
         request asks git once (`Scope.remembered`): every Registry judged at one commit reads the history of its
         configuration, once per judgement."""
         def logged() -> list[str]:
-            return self.check("log", "--first-parent", "--format=%H", commit, "--", *paths).text.split()
+            return self.check("log", "--first-parent", "--format=%H", commit, "--", path).text.split()
 
         scope = _SCOPE.get()
         if scope is None:
             return logged()
-        return list(scope.remembered((self.reader_key, "first-parent-changes", commit, *paths), logged))
+        return list(scope.remembered((self.reader_key, "first-parent-changes", commit, path), logged))
 
     def git_path(self, name: str) -> Path:
         """The path of `$GIT_DIR/<name>` as git resolves it (`git rev-parse --git-path`: a linked worktree's own file

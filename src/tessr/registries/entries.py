@@ -62,9 +62,8 @@ DOCUMENT_ENDINGS = (".md", ".mdx", ".markdown", ".rst", ".adoc", ".txt", ".media
 class EntryState:
     """One ledger row's state in a judged tree: `path` is the file it resolves to (for a file registry, the
     registry's file), `key` the row key of a file registry's entry, and `followed_from` the path a followed entry
-    was followed from: its locator below the declaration whose history holds it, a former one across a move. `restated`: the row
-    of an unbound one that an earlier Row form keyed, where it states another number now. A draft `brief` answers (state
-    `DRAFT`) has no ledger row: its `row` is None."""
+    was followed from: its locator below the declaration whose history holds it, a former one across a move. A draft
+    `brief` answers (state `DRAFT`) has no ledger row: its `row` is None."""
 
     row: Row | None
     entry_id: str
@@ -72,7 +71,6 @@ class EntryState:
     path: str | None
     key: str | None = None
     followed_from: str | None = None
-    restated: FileRow | None = None
 
     @property
     def resolves(self) -> bool:
@@ -1213,8 +1211,6 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
                             if row_draft(registry, row) is None]
     rows = tuple(row for row in head.rows if row.state not in VACATED) if head is not None else ()
     _vacated(git, registry, head, judgement, index)
-    places = _places(git, registry, judgement, index, {
-        row.locator[len(LOCATOR_MARK):]: row for row in rows if row.locator.startswith(LOCATOR_MARK) and row.state != RETIRED})
     absent: list[tuple[Row, str]] = []
     directory: list[Registry | None] = []
     for row in rows:
@@ -1239,10 +1235,7 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
                                                        written)
             continue
         key = row.locator[len(LOCATOR_MARK):]
-        written, place = keys.get(key) if key not in places else None, places.get(key)
-        if place is not None and place.number == row.number:
-            judgement.entries[row.number] = EntryState(row, entry_id, OTHER_KIND, registry.path, place.key)
-            continue
+        written = keys.get(key)
         present = registry.path if written is not None else None
         if row.state == RETIRED:
             judgement.entries[row.number] = EntryState(row, entry_id, RETIRED, present, written or key)
@@ -1250,6 +1243,7 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
             judgement.entries[row.number] = EntryState(row, entry_id, BOUND, present, written)
         else:
             absent.append((row, key))
+    reformed = _rekeyed(git, registry, tree, judgement, index, absent) if absent else set()
     lines = relinks(git, index, registry, head, tree)
     relinked, judgement.old_lines = lines.paths, lines.old
     if relinked and absent:
@@ -1285,14 +1279,11 @@ def _judge_file(git: Git, registry: Registry, head: LedgerHead | None, tree: Tre
                 judgement.shallow_reason = reason
                 judgement.entries[row.number] = EntryState(row, entry_id, SHALLOW, None, key)
             else:
-                was = key in seen or key in places or any(alias in seen for alias in _id_forms(registry, key))
-                place = places.get(key)
-                judgement.entries[row.number] = EntryState(row, entry_id, gone if was else PENDING, None, key, restated=(
-                    place if place is not None and place.number is not None else None))
+                was = key in seen or key in reformed or any(alias in seen for alias in _id_forms(registry, key))
+                judgement.entries[row.number] = EntryState(row, entry_id, gone if was else PENDING, None, key)
     keep(git, index, judgement, default, _keys_reader(git, index))
-    told = {entry.member for entry in judgement.entries.values() if entry.member is not None}
-    told |= {registry.repo_path(entry.restated.locator) for entry in judgement.entries.values() if entry.restated is not None}
-    judgement.unregistered = [member for member in judgement.candidates if member not in told]
+    resolved = {entry.member for entry in judgement.entries.values() if entry.member is not None}
+    judgement.unregistered = [member for member in judgement.candidates if member not in resolved]
     return judgement
 
 
@@ -1352,46 +1343,31 @@ def version_keys(git: Git, registry: Registry) -> VersionKeys:
     return read
 
 
-VERSIONS_READ = 16
-"""How many commits are read at once, newest first, for the version whose text the Ledger recorded."""
-
-
-def _places(git: Git, registry: Registry, judgement: Judgement, index: DerivedIndex, rows: dict[str, Row]
-            ) -> dict[str, FileRow | None]:
-    """The row that each recorded key of `rows` names under an earlier Row form of the registry, as the tree's own form reads
-    it, None where that reads none there (ADR-8.2). Left out: a key that the tree's form gives to that row too, to one that states
-    the number or has the recorded text, or under which it was recorded."""
-    if judgement.data is None:
-        return {}
-    by_key = {row.key: row for row in judgement.rows.rows}
-    by_start = {row.start: row for row in judgement.rows.rows}
-    unsettled = {key: row for key, row in rows.items() if (held := by_key.get(key)) is None
-                 or held.number != row.number and _blob(git, judgement.data, held) != row.blob
-                 and not _recorded_as_declared(git, registry, judgement.tree, index, key, row)}
-    places: dict[str, FileRow | None] = {}
-    for former in reformed_declarations(git, registry, judgement.tree) if unsettled else ():
-        for row in index.rows(judgement.data, former).rows:
-            if row.key in unsettled:
-                places.setdefault(row.key, by_start.get(row.start))
-    return {key: place for key, place in places.items() if key not in by_key or by_key[key] is not place}
-
-
-def _blob(git: Git, data: bytes, row: FileRow) -> str:
-    return git.object_oid("blob", data[row.start:row.end])
-
-
-def _recorded_as_declared(git: Git, registry: Registry, tree: Tree, index: DerivedIndex, key: str, row: Row) -> bool:
-    """Whether the newest commit whose own Row form gives `key` to the text that the Ledger recorded declares the tree's."""
-    commits = git.first_parent_changes(tree.commit, registry.path, REGISTRIES_FILE) if tree.commit is not None else []
-    for start in range(0, len(commits), VERSIONS_READ):
-        some = commits[start:start + VERSIONS_READ]
-        held = git.read_paths([f"{commit}:{registry.path}" for commit in some])
-        for commit, declared in registries_at_many(git, some).items():
-            data, form = held[f"{commit}:{registry.path}"], (declared or {}).get(registry.key)
-            if data is not None and form is not None and form.is_file and any(
-                    found.key == key and _blob(git, data, found) == row.blob for found in index.rows(data, form).rows):
-                return form.rows == registry.rows
-    return False
+def _rekeyed(git: Git, registry: Registry, tree: Tree, judgement: Judgement, index: DerivedIndex,
+             absent: list[tuple[Row, str]]) -> set[str]:
+    """The absent row locators' keys a former Row form of the registry gives a row of the judged file (ADR-8.2): a row
+    the new form keys differently. Each binds by the number it states, as a locator of the other storage kind does
+    (`OTHER_KIND`), and leaves `absent`; the keys of those that state none are returned, unbound until relinked."""
+    formers = reformed_declarations(git, registry, tree)
+    if not formers or judgement.data is None:
+        return set()
+    keyed = {row.key for former in formers for row in index.rows(judgement.data, former).rows}
+    stating = {row.number: row.key for row in judgement.rows.rows
+               if row.number is not None and row_draft(registry, row) is None}
+    taken = {entry.key for entry in judgement.entries.values() if entry.key is not None and entry.path is not None}
+    out = set()
+    for row, key in list(absent):
+        if key not in keyed:
+            continue
+        written = stating.get(row.number)
+        if written is None or written in taken:
+            out.add(key)
+            continue
+        judgement.entries[row.number] = EntryState(row, registry.entry_id(row.number), OTHER_KIND, registry.path,
+                                                   written)
+        taken.add(written)
+        absent.remove((row, key))
+    return out
 
 
 def _row_keys_seen(git: Git, registry: Registry, tree: Tree, index: DerivedIndex) -> set[str]:
@@ -1985,11 +1961,6 @@ def unbound_error(git: Git, registry: Registry, entry: EntryState, tree_label: s
                     f"bind it to its {'row' if registry.is_file else 'file'}: tessr relink {entry.entry_id} "
                     f"<its {'row' if registry.is_file else 'file'}>", path=registry.path)
     path = registry.repo_path(entry.row.locator)
-    if entry.restated is not None:
-        row, stated = entry.restated, registry.entry_id(entry.restated.number)
-        return fail("E-ENTRY-UNBOUND", f"{registry.path}:{row.key_line}:{row.key_column}",
-                    f"this row is {entry.entry_id}, as its Ledger records it ({entry.row.locator}), and states {stated} under the "
-                    "Row form this tree declares", entry.entry_id, stated, f"write {entry.entry_id} in this row", path=registry.path)
     if registry.is_file:
         return fail("E-ENTRY-UNBOUND", path,
                     f"{entry.entry_id} is unbound in the {tree_label} tree: its row key is gone from {registry.path} "
