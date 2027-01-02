@@ -35,9 +35,9 @@ about which registries exist, and so about which numbers they own.
   every way of reaching it: a new Registry, one with no number that changes its prefix, a Registry declared again, or a
   lost Ledger put back beside one that took its prefix meanwhile. The way past a withdrawn Ledger is its own key, or another prefix:
   `next: if it is that registry: declare it again in [registries.plan]; if not: choose another prefix`.
-  - **A Ledger that gave no number guards nothing.** Its prefix is free to any other key, and it stays inert for it (*One prefix, one Registry*, below). `ADR` declared on the wrong folder costs nothing until a number is given: declare it on
-    the right one. A Ledger whose commits tell of no grant, and that was reset or has a row not released, may have given
-    some. It guards what it records from a Ledger that does not record it yet.
+  - **A Ledger that gave no number guards nothing.** Its prefix is free to any other key, and it stays inert for it
+    (*One prefix, one Registry*, below). `ADR` declared on the wrong folder costs nothing until a number is given:
+    declare it on the right one.
   - **The read-back judges the prefix again.** A clone that has not fetched can give the first number of such a Ledger
     while another key takes its prefix. So each push that gives a number or records a prefix is judged again, on every
     Ledger that its read-back brings. Where another guards the prefix, no number of that push is told, its next commit
@@ -111,14 +111,16 @@ about which registries exist, and so about which numbers they own.
     Registry dropped with active entries.
   - **What breaks if this is wrong.** Too strict, one push stops a team. Too lax, a Ledger is started over numbers that
     only a copy still records, and they are given twice.
-- **One prefix, one Registry** (ADR-draft-bcc7b7-1.2.2). Once a Ledger gave a number, its Registry's prefix is the last
-  one that it records, and no other table is accepted. A Ledger that gave any number guards every prefix that it
-  records; a Ledger that gave none guards nothing, and records the declared prefix alone. A Registry that has given no
-  number is refused a guarded prefix. Both are refused `E-CONVERGE-PREFIX`.
-  - *What gives a number* is a `mint <n>` or `adopt <n>…` line of the `op` file of a commit of the Ledger's
-    first-parent chain, unless the act released that number, told to nobody.
-  - *Two Ledgers that each gave a number under one prefix* are what a command killed between its push and its release can
-    leave. The Registry that declares the prefix keeps it.
+- **One prefix, one Registry** (ADR-draft-bcc7b7-1.2.2). Once a Ledger gave a number, its Registry declares a prefix
+  that it records, and no other is accepted. A Ledger that gave any number guards every prefix that it records; a Ledger
+  that gave none guards nothing, and records the declared prefix alone. A Registry that has given no number is refused a
+  guarded prefix. Both are refused `E-CONVERGE-PREFIX`.
+  - *A Ledger gave a number* where its head holds a row that is not released, or where it was reset. Its history is not
+    read.
+  - *Two Ledgers that each gave a number under one prefix* are what a command killed between its push and its release
+    can leave. The prefix is that of the Registry whose table declares it, and the other Ledger's record of it counts
+    for no rule. With no prefix left, that Ledger guards nothing, its active rows stop no command, and its Registry may
+    take any free prefix.
   - *`check` and convergence read the same facts*, the judged configuration and each Ledger as the clone holds it. So
     a configuration that one refuses the other refuses, at the same key with the same message, but for a copy, which
     convergence alone refuses (above). `check` runs these refusals on every Judged tree, the default branch's included.

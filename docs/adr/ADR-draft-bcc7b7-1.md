@@ -36,21 +36,23 @@ What cannot be told is asked, and nothing is guessed (RUL-26). The rules for eac
 
 ### 2.2. A prefix is fixed by the first number
 
-- **Once a Registry has given a number, its prefix never changes. Before that, it is free.** The fixed prefix is the
-  last one that its Ledger records. A table that declares another is refused `E-CONVERGE-PREFIX` at its `prefix` key,
-  the Global registry's too, by `check` and by convergence. That is the one finding: no id is judged while it stands.
-- **Its `next:` names both ways out**: `write prefix = "DEC" under registries.dec; for ids under LAW: declare a new
-  registry, and move the documents to it`. UG-16.4 gives the steps of the second. The documents keep their numbers, and
-  the author rewrites the citations.
+- **Once a Registry has given a number, its prefix never changes. Before that, it is free.** The fixed prefix is the one
+  that its Ledger records. A table that declares another is refused `E-CONVERGE-PREFIX` at its `prefix` key, the Global
+  registry's too, by `check` and by convergence, its `next:` `write prefix = "DEC" under registries.dec`. That is the
+  one finding: no id is judged while it stands.
+- **For ids under another prefix**, the documents move to another Registry, by the steps of UG-16.4. They keep their
+  numbers, and the author rewrites the citations.
 - **A prefix has one Registry.** A Registry that has given no number is refused a prefix that another Ledger guards
   (ADR-1.2), its `next:` `if it is that registry: declare it again in [registries.<key>]; if not: choose another
   prefix`.
 - **So an id has one spelling of its prefix.** No command rewrites a prefix, and no id is read under two.
 - **A Registry declared for the first time** takes in no older word unseen: an id that no Ledger gave is
   `E-CITE-UNKNOWN` at its line.
-- **A Ledger that records several prefixes** was written by a build that let a prefix change. Its repository needs
-  nothing. Where that Ledger or the Moves file names an id or a place under an earlier one, it is read under the last.
-  An id under an earlier one in the text is left behind (section 2.4).
+- **A Ledger that records several prefixes** was written by a build that let a prefix change, or by a reset that joined
+  two Ledgers. All of them are its Registry's: the table declares any one of them, and no other. So no rule asks which
+  was the last, and a repository that was green needs nothing. Where that Ledger or the Moves file names an id or a
+  place under one of them, it is read under the one declared. In the text, an id under another is left behind (section
+  2.4).
 
 ### 2.3. What a change is compared with
 
@@ -71,12 +73,20 @@ citations. Where documents stand, and their names, are still read on the Default
 
 - **It leaves as before** (RUL-103): each of its entries ended, its table is taken out. Its Ledger stays, and keeps its
   prefix and its numbers. The Horizon does not move.
-- **An id left behind is refused**, `E-CITE-UNKNOWN`: `PLN-2 is an id of registry plan, which this configuration no
-  longer declares`, its `next:` `take it out, write it as code, or declare [registries.plan] again`. An id is left
-  behind where the tree declares its prefix for no Registry, and a commit compared declares it, or a Ledger that gave a
-  number records it, unless the Default branch alone declares it now. Outcomes by path hold as for any finding
-  (ADR-7.2): history is never refused, and Debt never blocks.
-- **Under an earlier prefix** of a Registry that the tree declares, the `next:` is `write LAW-2, or write it as code`.
+- **An id left behind is refused**, `E-CITE-UNKNOWN`. An id is left behind where the tree declares its prefix for no
+  Registry, and a commit compared declares it, or a Ledger that gave a number records it, unless the Default branch
+  alone declares it now. Outcomes by path hold as for any finding (ADR-7.2): history is never refused, and Debt never
+  blocks. It has one of two messages, by what the tree says of its Registry:
+
+  | The tree | The message | Its `next:` |
+  |---|---|---|
+  | does not declare it | `PLN-2 is an id of registry plan, which this configuration no longer declares` | `take it out, write it as code, or declare [registries.plan] again` |
+  | declares it under another prefix, an empty Registry's included | `RUN-9 is an id of registry run, whose prefix is GO` | `write GO-9, or write it as code` |
+- **Where several Registries had the prefix**, the one named is the first by key among those whose Ledger gave a number,
+  else among those that a commit compared declares.
+- **Asked about by hand**, it has the same message. `tessr resolve` and `tessr brief` refuse it `E-RESOLVE-ADDRESS`,
+  their `next:` `declare [registries.plan] again`, or the command with `GO-9` in place of `RUN-9`. The Prompt hint lists
+  it `unresolved`, with that message (ADR-22.2).
 - **A later Registry on its prefix takes its key**, with any title, folder and form of the same kind (ADR-1.2). It
   counts above every number given, and the old ids answer as retired, never as new documents.
 
@@ -96,6 +106,11 @@ an Entry, or of an id that no Ledger gave, stops nothing: it means the same on b
 - **A refused line accepted as Debt** in the change that writes it, or at a merge whose two sides mean two sections by
   it. It means from there on what its Address holds.
 - **Two sections with one title**, as ADR-6.2 states.
+- **A Row form changed so that two rows exchange their ids.** Each number then names the other row's document, and
+  nothing is asked.
+- **A second Ledger under a prefix**, which a command killed between its push and its release leaves. It gives nothing
+  and stops nothing while the Registry of that prefix is declared. Where that one is taken out, and the other declared
+  under the prefix in its place, the second counts its own numbers, and gives some twice.
 - **A line of bare ids reworded, or its list changed, after a `tessr fix`.** It reads as its author's new line.
 
 ## 3. Why
@@ -107,6 +122,9 @@ an Entry, or of an id that no Ledger gave, stops nothing: it means the same on b
 - **Who pays.** The person who changes a prefix after a number was given. In the file names of 48 public
   repositories with numbered documents, over their whole history, no prefix had changed.
 - **Why the Ledger, and not the commit compared.** One fact decides, the same on every branch, and no history is read.
+- **Why any prefix that it records, and not the last.** The Ledger does not know the last: after `DEC`, `LAW` and `DEC`
+  again, it records `DEC` and `LAW`. All of them are guarded, so going back to one gives no id another meaning. Each id
+  under the other is refused, with the prefix to write.
 - **Why refuse an id left behind.** Read as text, it is green, leads nowhere, and comes back to life with the next
   Registry of that prefix. It is refused at the one moment when its author can still say what it was for.
 - **Why not compare with the Default branch.** Its tip moves while a branch is written. A branch would turn red for what
@@ -120,6 +138,8 @@ an Entry, or of an id that no Ledger gave, stops nothing: it means the same on b
   move to another Registry.
 - A repository that withdrew a Registry and left its ids as text turns red once, with each id named. `citations.debt`
   takes the files that are not worth the edit.
+- A prefix that an earlier build let change, that has landed, and that no command has recorded yet, is refused: the
+  Ledger holds the one before. `tessr sync` by that earlier build, before the upgrade, records it.
 - A prefix that passed to another Registry after its Ledger was deleted, by a build that could delete one, stays that
   other Registry's: its Ledger records it, and it counts above the floor left behind (ADR-13.2).
 

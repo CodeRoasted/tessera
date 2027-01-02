@@ -22,8 +22,8 @@
 (*   at most of what is printed lead to a tree that passes, where each line *)
 (*   that is left means what it meant.                                      *)
 (*                                                                          *)
-(* THE LIMITS, let in by their names in Limits. Each found-*.cfg leaves one *)
-(* out and shows it.                                                        *)
+(* THE LIMITS, let in by their names in Limits. Each found-*.cfg shows one: *)
+(* it leaves the name out, or takes the act "rows".                         *)
 (* - "a line accepted before it lands". A refused line is accepted as debt  *)
 (*   in the change that writes it, or at a merge whose two sides mean two   *)
 (*   sections by it. The commit then ends the question.                     *)
@@ -44,11 +44,14 @@
 (* - Two registries never give their first number under one prefix at once.  *)
 (*   ADR-2 says what the read-back of a push refuses to a clone that is     *)
 (*   behind.                                                                *)
-(* - The ledger of registry a holds an earlier prefix, S, as a repository   *)
-(*   that changed it once under an earlier build: the last one is fixed.    *)
+(* - The ledger of registry a records two prefixes, S and P, as a           *)
+(*   repository that changed it once under an earlier build: its table may  *)
+(*   declare either, and no other.                                          *)
 (*                                                                          *)
 (* WHAT IT DOES NOT CHECK.                                                  *)
 (* - The code. A test puts small inputs to the function that `check` calls. *)
+(* - Two rows that exchange their ids when a Row form changes: the act      *)
+(*   "rows", which found-rows-exchanged.cfg alone takes.                    *)
 (* - File names and glossary names, documents that move without a number in *)
 (*   their name, retired names, drafts, scopes, cite policies.              *)
 (* - A merge in which both sides changed one page line by line: here one    *)
@@ -122,7 +125,7 @@ Place(T, d, t) == Min(Places(T, d, t))
 
 Guarded(k) == Range(led[k].own)    \* what its Ledger recorded; nothing while it gave no number
 Numbered(k) == DOMAIN led[k].row # {}
-Fixed(k) == led[k].own[Len(led[k].own)]    \* the last one, where k gave a number
+Keeps(k, p) == p \in Guarded(k)    \* a prefix that k may declare, once it gave a number: any that its Ledger records
 \* The Registry of the prefix; "ended", of one that this tree does not declare, or not under it; "none", a word.
 Reads(T, p, from) ==
   IF \E k \in Keys : T.cfg[k].on /\ T.cfg[k].p = p
@@ -142,7 +145,7 @@ Reads(T, p, from) ==
 Clash(T) ==
   {k \in Keys : T.cfg[k].on /\
      \/ \E j \in Keys \ {k} : T.cfg[j].on /\ T.cfg[j].p = T.cfg[k].p
-     \/ On("a prefix never changes once a number was given") /\ Numbered(k) /\ T.cfg[k].p # Fixed(k)
+     \/ On("a prefix never changes once a number was given") /\ Numbered(k) /\ ~Keeps(k, T.cfg[k].p)
      \/ On("a prefix has one registry") /\ ~Numbered(k) /\ \E j \in Keys \ {k} : T.cfg[k].p \in Guarded(j)}
 Active(k) == \E n \in DOMAIN led[k].row : led[k].row[n].st = "active"
 Removed(T, from) ==
@@ -267,13 +270,13 @@ AnswerLine(T, i, pars, from) ==
   IN  IF l = None \/ Fine(v) \/ Accepted(T, i, pars, from) THEN l
       ELSE IF give.line[i] # None /\ l.s > 0 /\ Bytes(give.line[i]) = Bytes(l) THEN [give.line[i] EXCEPT !.w = "yes"]
       ELSE give.line[i]
-\* The answer to a refused configuration: the table back, the fixed prefix, or a free one.
+\* The answer to a refused configuration: the table back, a prefix that its Ledger records, or a free one.
 Config(T, from) ==
   LET free(k) == {p \in Prefixes : \A j \in Keys \ {k} : p \notin Guarded(j) /\ T.cfg[j].p # p}
   IN  [T EXCEPT !.swap = FALSE, !.cfg = TLCEval([k \in Keys |->
         IF k \in Removed(T, from) THEN (CHOOSE C \in from \cup {main} : C.cfg[k].on).cfg[k]
         ELSE IF k \notin Clash(T) THEN T.cfg[k]
-        ELSE IF Numbered(k) THEN [T.cfg[k] EXCEPT !.p = Fixed(k)]
+        ELSE IF Numbered(k) THEN [T.cfg[k] EXCEPT !.p = CHOOSE p \in Prefixes : Keeps(k, p)]
         ELSE IF free(k) = {} THEN Gone ELSE [T.cfg[k] EXCEPT !.p = CHOOSE p \in free(k) : TRUE]])]
 Lines1(T, pars, from) == LET A == [T EXCEPT !.line = TLCEval([i \in Lines |-> AnswerLine(T, i, pars, from)])]
                          IN  [A EXCEPT !.debt = {i \in @ : A.line[i] = T.line[i]}]
@@ -339,7 +342,7 @@ Edits(T, from) ==
   \cup (IF "form" \in Acts /\ T.cfg["a"].on THEN {[T EXCEPT !.cfg["a"].f = ~@]} ELSE {})
   \cup (IF "rows" \in Acts /\ T.cfg["b"].on /\ ~T.swap THEN {[T EXCEPT !.swap = TRUE]} ELSE {})
   \cup (IF "prefix" \in Acts
-        THEN {[T EXCEPT !.cfg[k].p = p] : k \in {j \in {"a", "c"} : T.cfg[j].on}, p \in {"P", "R", "T"}} \ {T} ELSE {})
+        THEN {[T EXCEPT !.cfg[k].p = p] : k \in {j \in {"a", "c"} : T.cfg[j].on}, p \in {"P", "R", "S", "T"}} \ {T} ELSE {})
   \cup (IF "remove" \in Acts /\ T.cfg["a"].on /\ ~Active("a") THEN {[T EXCEPT !.cfg["a"] = Gone]} ELSE {})
   \cup (IF "again" \in Acts /\ ~T.cfg["a"].on
         THEN {[T EXCEPT !.cfg["a"] = [on |-> TRUE, p |-> p, f |-> FALSE]] : p \in {"P", "R"}} ELSE {})
@@ -477,7 +480,7 @@ RightRepair ==
     LET v == Verdict(i, work, Parents, From)
     IN  v.kind = "moved" /\ ~Excused(i, work, From) => IdAt(work, v.to[1], v.to[2]) = work.line[i].t[2]
 \* A branch is refused for what it changed, or for the prefix of a registry that had no number when the branch left.
-Late(k) == base.cfg[k].on /\ head.cfg[k] = base.cfg[k] /\ Numbered(k) /\ base.cfg[k].p # Fixed(k)
+Late(k) == base.cfg[k].on /\ head.cfg[k] = base.cfg[k] /\ Numbered(k) /\ ~Keeps(k, base.cfg[k].p)
 LateBranch == Refused(head, {base, head}) => \E k \in Keys : head.cfg[k] # base.cfg[k] \/ Late(k)
 \* From each refused state, the printed lines lead to a clean one, where each line that is left means what it meant.
 WayOut ==

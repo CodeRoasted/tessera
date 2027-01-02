@@ -335,15 +335,16 @@ with, including on the commits that change the configuration itself.
     included (`section ADR-1.D4 Decision ADR-1.D4 Decision <body>`). A form
     no migration supports is changed by hand in the same kind of commit, its citations
     corrected from the `E-CITE-STALE` findings.
-  - Ledger locators are not touched. A row the new Row form keys differently stays the Entry that its recorded key names
-    under the earlier Row form of that storage. It binds where it states that Entry's number, and `sync` records its new
-    locator once landed. Where it states another number, it is `E-ENTRY-UNBOUND` at the row, its `next:` the number to
-    write there, never a relink. A row that states none is unbound until relinked.
+  - Ledger locators are not touched. A row the new Row form keys differently binds by the number it states, as a locator
+    of the other storage kind does, when an earlier Row form of the same storage gave that row its recorded key, and
+    `sync` records its new locator once landed; any other row, one that states no number among them, is unbound until it
+    is relinked.
   - A commit that relocates a Registry and changes its Document form gives each Citation the verdict that the same change
     gives in two commits, in history too.
   - Under `--changed`, as in the commit hook, the full check judges a form change (`--changed`, below): the Citations a
     form moves sit in files the commit need not touch.
-  - A heading row a Row form re-keys is followed when it binds, and its sections by their titles.
+  - A heading row a Row form re-keys is followed when it binds by the number it states, and its sections by their
+    titles.
 - **A candidate above the view keeps its verdict.** A candidate stating a number above its Registry's Ledger as
   last fetched is still `E-ENTRY-UNREGISTERED`, its `next:` the fetch, never a pass:
   - passing it would be silent, since `check` gives no warning, so a hand-written number would cross the commit
@@ -1107,4 +1108,3 @@ with, including on the commits that change the configuration itself.
 - AC-524 — A directive that takes nothing out is refused E-IGNORE-UNUSED and one with no reason E-IGNORE-REASON; check counts every directive, which composes with exclusion, history, debt and the ignore list
 - AC-533 — A directive on a line that holds a foreign name takes out that one name, and the count counts it once
 - AC-518 — A link left dead by an Entry's file that git shows moved has one rewrite, the file's present path, which tessr fix applies
-- AC-draft-bcc7b7-8 — A change of Row form that gives a number to another row is refused at the row

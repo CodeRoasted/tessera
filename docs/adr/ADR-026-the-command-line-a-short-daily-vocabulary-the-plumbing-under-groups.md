@@ -3084,7 +3084,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
   | Code | The two actions | Why two |
   |---|---|---|
   | `E-CITE-IDENTITY` | `tessr fix renumber --plan <from>=<to>`, `tessr fix confirm <address>` | whether a section moved or was renamed is the writer's knowledge, and each wrong answer is recorded: a false confirmation, or citations rewritten to another section (ADR-6.2) |
-  | `E-CONVERGE-PREFIX`, for a prefix changed after the first number | the fixed prefix written back; another Registry declared, the documents moved to it | which of the two the person wants is his knowledge (ADR-draft-bcc7b7-1.2.2) |
+  | `E-CONVERGE-PREFIX`, for a Ledger that records several prefixes | each of them written back: `write prefix = "DEC" or "LAW"` | which one the documents carry is the writer's knowledge, and a wrong one is refused at each id (ADR-draft-bcc7b7-1.2.2) |
   | `E-RETIRE-STATE`, for an Entry the Moves file relinks | the retirement now, the move kept and landed first | section 2.24.2 (RUL-167.2): the refusal stands between two commands the user gave |
   | `E-INIT-ASK` and `E-AGENTS-ASK` | the answer at a terminal, the answer in writing | section 2.24.2 and section 2.24.4: who answers is the owner's choice |
   | `E-RETIRE-BY`, for a successor that a `retire` line ends | the Entry that replaced it, the deletion of its `retire` line | whether the successor was replaced or stays is the writer's knowledge, and each wrong answer is recorded: a chain to the wrong document, or a retirement lost |
