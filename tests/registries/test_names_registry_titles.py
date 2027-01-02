@@ -194,3 +194,4 @@ def test_ac259_a_names_array_over_several_lines_locates_the_entry_at_its_primary
     entries = world.tessr(repo, "status", "global", "--json").json()["entries"]
     assert [(entry["address"], entry["path"], entry["line"]) for entry in entries] == [
         ("GLOBAL-1", CONFIG, line_of(repo, '    "Decisions",'))], entries
+

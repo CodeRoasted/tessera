@@ -186,7 +186,7 @@ class Author:
             if own is not None:
                 said = f"tessr relink {own} " in line or own in [f"{self.prefix}-{number}" for number in self.twins]
                 assert said, f"no line leads {own} to its document: {error}"
-                self.relinked(own, place)
+                self.relinked(own, self.renamed(place) if "rename it to <a new name>" in line else place)
             else:
                 self.a_new_document(place, line)
         elif code == UNBOUND and (found := _NOT_READ.fullmatch(line)):

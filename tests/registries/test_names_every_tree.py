@@ -132,7 +132,12 @@ def followed(forest: Forest, planted: dict[str, Tree]) -> list[str]:
             path, document = ends[f"T{key.upper()}-{number}"], title_of(forest.text(key, each))
             here = path and title_of((forest.repo / path).read_text("utf-8"))
             # with no file, its text was written over in its own; of two files with one text, either is its document
-            if authors[key].truth[number] and shown(tree) not in stopped and here != document:
+            if not authors[key].truth[number] or shown(tree) in stopped or here == document:
+                continue
+            # a text that `main` holds at two paths says nothing: its entry stays where it was rewritten, or
+            # where a copy of a document that stands at its own home was put, which is told
+            over = [title_of(forest.text(key, NEW, HOME[each])), *([title_of(forest.text(key, C))] if tree[2] == C else [])]
+            if not (forest.equal and each in (A, B) and path == f"docs/{key}/{HOME[each]}.md" and here in over):
                 failed.append(f"{shown(tree)}: number {number} ends at {path}, \"{here}\", and its document is \"{document}\"")
     return failed
 

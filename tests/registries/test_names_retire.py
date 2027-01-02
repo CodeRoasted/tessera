@@ -430,6 +430,7 @@ def test_status_shows_a_retired_names_row_and_every_name_of_an_entry_that_is_not
         f'the primary name is the one the row\'s locator records, not the first the names record binds, "Parked": {gone}'
 
 
+
 def test_a_retired_registrys_entry_no_configuration_declares_prints_no_name_and_lists_its_names_under_it(world):
     """A registry's row in the global ledger is located at the registry's key (ADR-23.2.6), which records no name, and
     the names record keeps its names in byte order, "DR" before "Decisions": once the registry is no longer declared,
