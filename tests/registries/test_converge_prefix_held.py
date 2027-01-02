@@ -224,3 +224,25 @@ def test_a_prefix_under_which_a_clone_behind_the_change_tells_a_number_is_held_t
     if told == "RFC-1":
         scene.guarded("RFC")
     scene.guarded("NEW")
+
+
+def test_a_first_ledger_refused_its_prefix_lets_its_registry_leave(scene):
+    # refs: AC-129, ADR-1.2
+    """`fresh` starts under NEW just after `other` gave NEW-1, so its Ledger records no prefix and gave no number. It guards
+    nothing: the configuration may drop `fresh`, and nobody is refused."""
+    scene.land(adr="RFC", other="NEW")
+    scene.ok("setup", "converge")
+    empty = scene.world.git(scene.remote, "rev-parse", ALLOC + "other")
+    assert scene.give("other") == "NEW-1"
+    gave = scene.world.git(scene.remote, "rev-parse", ALLOC + "other")
+    scene.land(adr="RFC", fresh="NEW")
+    late = scene.world.clone(scene.remote, "late")
+    scene.world.git(scene.remote, "update-ref", ALLOC + "other", empty)
+    ran = raced(scene.world, late, scene.remote, "setup", "converge", "--new-ledger", "fresh", at="push",
+                steps=put({ALLOC + "other": gave}))
+    assert ran.acted and ran.result.code == 1 and GUARDED in ran.result.err, f"the premise: {ran.result}"
+    assert ALLOC + "fresh" in scene.world.remote_refs(scene.remote), "the premise: its first Ledger stands"
+    scene.a = late
+    scene.land(adr="RFC", other="NEW")
+    scene.ok("setup", "converge")
+    assert [scene.give("other"), scene.give("adr")] == ["NEW-2", "RFC-1"]
