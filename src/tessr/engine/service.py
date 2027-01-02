@@ -8942,6 +8942,9 @@ class Service:
                        "an absolute index path", index_file, "run it from the commit hook, which names the index by absolute path: tessr system pre-commit")
         if self._unjudged(index_file):
             return {"plan": False, "policy": False, "registries": [], "unjudged": True}
+        partial_clone = self.git.unfit()
+        if partial_clone is not None:
+            raise TesseraError(partial_clone)
         if bump_in_flight(self.git) is not None:
             return {"plan": False, "policy": False, "registries": []}
         try:

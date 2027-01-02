@@ -46,7 +46,7 @@ from ..foundation.runtime import no_room, no_room_refusal, pid_space, remove, wr
 from ..foundation.settings import Settings, answer_seconds, engine_settings
 from ..registries.allocator import Fetched
 from ..registries.index import deriving
-from ..foundation.wire import (OF_NO_ENVIRONMENT, BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER,
+from ..foundation.wire import (NOT_COMPARED, OF_NO_ENVIRONMENT, BUILD_HEADER, CLIENT_HEADER, CLONE_HEADER, CLOSED, DOOR_HEADER, ENDPOINTS, GIT_DIR_HEADER,
                                HINT_DOOR, KEPT_STATE_READS, KEY_BYTES, MCP_DOOR, NATIVE_PARTS, NONCE_BYTES,
                                NONCE_HEADER, OPEN, PLAN, PROOF_HEADER,
                                PROOF_SCHEME, STOPPING_MESSAGE, Endpoint, build_digest, canonical_json, client_proof,
@@ -116,8 +116,6 @@ CHECKED = "POST /v1/check"
 """The read that says itself which file of the judged tree a reader failed on, as a finding (ADR-40.2.5)."""
 REFUSED_UNREAD = frozenset({"POST /v1/rename"})
 """The read whose answer an editor writes to files, refused as a command that rewrites them is."""
-UNREAD_TEXTS = "unread_texts"
-"""The entries of whose recorded texts a check lacks one, and so compared no title of it (ADR-29.2.5)."""
 UNREAD_FILES = "unread_files"
 """The key of the files an answer leaves out because Tessera failed to read them (ADR-40.2.5)."""
 COMMIT = re.compile(r"[0-9a-f]{40}(?:[0-9a-f]{24})?")
@@ -652,7 +650,8 @@ class Engine:
 
     def _with_unread(self, run: Callable[[], Any], left: leftout.Left, progress: "Progress") -> Any:
         """What `run` answers or refuses, with `unread_files`, each file it leaves out (ADR-40.2.5): of a
-        check the older versions alone, a finding standing at each file of the judged tree."""
+        check the older versions, a finding standing at each file of the judged tree, and each entry whose recorded text
+        the clone lacks (ADR-29.2.5)."""
         try:
             result = run()
         except TesseraError as exc:
@@ -661,7 +660,7 @@ class Engine:
         said = self._unread_files(left)
         if progress.request == CHECKED:
             said = [item for item in said if item["commit"] is not None]
-            result = {**result, UNREAD_TEXTS: left.untitled} if left.untitled else result
+            said += [{"path": entry_id, "commit": None, "reason": NOT_COMPARED} for entry_id in left.untitled]
         return {**result, UNREAD_FILES: said} if said else result
 
     def _unread_files(self, left: leftout.Left) -> list[dict[str, Any]]:

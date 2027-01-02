@@ -25,7 +25,7 @@ from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
 from ..foundation.opened import beyond
 from ..foundation.runtime import current_folder, is_terminal, pid_space
-from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
+from ..foundation.wire import (ABOVE_VIEW_PLAN_AFTER, AGENTS_NEXT, DOOR_HEADER, FETCH_NEXT, HINT_DOOR, NAME_NOTICE, NATIVE_PARTS, NOT_COMPARED, POLICY_FILE, REGISTRIES_FILE, name_holder, above_view, build_digest, canonical_json, coordinate_text,
                                agents_ask_refusal, answered_yes, horizon_text, init_ask_refusal, ledger_digest, level_next, marked, shown_span,
                                unread_line, withheld_reason, yes_no)
 
@@ -5521,15 +5521,15 @@ def _notice_unread(payload: dict[str, Any], colour: _Colour) -> None:
     """`notice[unread]` on standard error, after standard output is flushed (ADR-40.2.5): one for each file
     the answer leaves out because a reader failed on it, then for the first `UNREAD_NAMED` older versions of one and recorded
     texts that the clone lacks (ADR-29.2.5), and the count of the others."""
-    files, texts = payload.get("unread_files", []), payload.get("unread_texts", [])
-    if (files or texts) and not sys.stdout.closed:
+    files = payload.get("unread_files", [])
+    texts = [item for item in files if item["reason"] == NOT_COMPARED]
+    if files and not sys.stdout.closed:
         sys.stdout.flush()
     said = [f"{visible(item['path'])}: {visible(item['reason'])}; this answer leaves it out"
-            for item in files if item["commit"] is None]
+            for item in files if item["commit"] is None and item not in texts]
     older = [f"{visible(item['path'])} at {item['commit'][:12]}: {visible(item['reason'])}; what it would have shown is "
              "not checked" for item in files if item["commit"] is not None]
-    older += [f"{entry_id}: a text that its ledger recorded is not in this clone, so its title was not compared"
-              for entry_id in texts]
+    older += [f"{visible(item['path'])}: {item['reason']}" for item in texts]
     said += older[:UNREAD_NAMED]
     if len(older) > UNREAD_NAMED:
         said.append(f"and {len(older) - UNREAD_NAMED} more (--json lists every one)")
