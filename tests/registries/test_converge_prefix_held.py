@@ -226,10 +226,10 @@ def test_a_prefix_under_which_a_clone_behind_the_change_tells_a_number_is_held_t
     scene.guarded("NEW")
 
 
-def test_a_first_ledger_refused_its_prefix_lets_its_registry_leave(scene):
+def test_a_first_ledger_refused_its_prefix_leaves_by_the_lines_that_are_printed(scene):
     # refs: AC-129, ADR-1.2
-    """`fresh` starts under NEW just after `other` gave NEW-1, so its Ledger records no prefix and gave no number. It guards
-    nothing: the configuration may drop `fresh`, and nobody is refused."""
+    """`fresh` starts under NEW just after `other` gave NEW-1, so its Ledger records no prefix. Dropped at once, it is
+    refused as AC-129 says; declared again, it is told to take another prefix, and then it leaves."""
     scene.land(adr="RFC", other="NEW")
     scene.ok("setup", "converge")
     empty = scene.world.git(scene.remote, "rev-parse", ALLOC + "other")
@@ -243,6 +243,12 @@ def test_a_first_ledger_refused_its_prefix_lets_its_registry_leave(scene):
     assert ran.acted and ran.result.code == 1 and GUARDED in ran.result.err, f"the premise: {ran.result}"
     assert ALLOC + "fresh" in scene.world.remote_refs(scene.remote), "the premise: its first Ledger stands"
     scene.a = late
+    scene.land(adr="RFC", other="NEW")
+    dropped = scene.world.tessr(late, "setup", "converge")
+    assert dropped.code == 1 and "error[E-CONVERGE-REMOVED]" in dropped.err, dropped.err
+    assert "next: restore [registries.fresh]" in dropped.err, dropped.err
+    scene.land(adr="RFC", other="NEW", fresh="FRS")
+    scene.ok("setup", "converge")
     scene.land(adr="RFC", other="NEW")
     scene.ok("setup", "converge")
     assert [scene.give("other"), scene.give("adr")] == ["NEW-2", "RFC-1"]
