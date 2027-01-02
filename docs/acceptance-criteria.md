@@ -549,23 +549,21 @@ With `adopt_on_commit = true`, the hook adopts no candidate an existing Entry ma
 it. On AC-25's `spec`, with `SPEC-2` at `docs/spec/SPEC-2-two.md` and `SPEC-3` at `docs/spec/four.md`, both landed:
 - `git mv docs/spec/four.md docs/spec/fourth.md`, an edit of it and `git add -A`, then `git commit`: the hook's first
   line is `withheld`, a tab, `docs/spec/fourth.md`, a tab and `(spec holds unbound SPEC-3)`, and it exits 0; the
-  check exits 1 with `E-ENTRY-UNBOUND` for `SPEC-3` and `E-ENTRY-UNREGISTERED` for `docs/spec/fourth.md`, whose `next:`
-  is `if it is that entry: tessr relink SPEC-3 docs/spec/fourth.md; if it is a new document: tessr adopt
-  docs/spec/fourth.md`; the Ledger head is unchanged. After that relink, the same commit
-  passes and the hook prints `nothing to adopt`;
+  check exits 1 with `E-ENTRY-UNBOUND` for `SPEC-3` and, at `docs/spec/fourth.md`, which has its title, the question of
+  AC-draft-90a03e-2; the Ledger head is unchanged. After its relink, the same commit passes and the hook prints
+  `nothing to adopt`;
 - the same with `docs/spec/SPEC-2-two.md` moved to `docs/spec/SPEC-2-second.md` and edited: the hook prints the file
   `withheld`, never `E-ADOPT-NUMBER-TAKEN`, and the check's `next:` is `tessr relink SPEC-2 docs/spec/SPEC-2-second.md`;
 - with both moves in one commit, and a new file `docs/spec/new.md` beside them, every candidate of `spec` is withheld,
   `docs/spec/new.md` included, each line naming `(spec holds unbound SPEC-2, SPEC-3)`. The `next:` of
   `docs/spec/SPEC-2-second.md`, whose name states an unbound Entry's number, is `tessr relink SPEC-2
-  docs/spec/SPEC-2-second.md`; that of `docs/spec/fourth.md` is `if it is one of the unbound entries SPEC-2,
-  SPEC-3: tessr relink <its id> docs/spec/fourth.md; if it is a new document: tessr adopt docs/spec/fourth.md`, and `docs/spec/new.md`'s
-  reads the same with its own path. With one unbound Entry, a candidate whose name states no number reads `if it
-  is that entry: tessr relink <that id> <path>; if it is a new document: tessr adopt <path>`, its id and path written
-  in, so a new file committed beside one unbound Entry is never told to relink alone. `tessr relink <id> <path>` alone
-  is given only to a candidate whose name states that unbound Entry's number, and `next: tessr adopt <path>` alone
-  only to one whose name states a number that no unbound Entry has. A candidate of another Registry in
-  the same commit is adopted as before;
+  docs/spec/SPEC-2-second.md`; that of `docs/spec/fourth.md` is the question above, for `SPEC-3` alone; that of
+  `docs/spec/new.md`, of which the record says nothing, is `if it is one of the unbound entries SPEC-2, SPEC-3: tessr
+  relink <its id> docs/spec/new.md; if it is a new document: tessr adopt docs/spec/new.md`. With one unbound Entry it
+  reads `if it is that entry: tessr relink <that id> <path>; if it is a new document: tessr adopt <path>`, so a new file
+  committed beside one unbound Entry is never told to relink alone. `tessr relink <id> <path>` alone is given only to a
+  candidate whose name states that unbound Entry's number, and `next: tessr adopt <path>` alone only to one whose name
+  states a number that no unbound Entry has. A candidate of another Registry in the same commit is adopted as before;
 - AC-29's move of a retired Entry's file, byte-unchanged: the hook prints `withheld`, `docs/spec/old/four.md` and
   `(the file of SPEC-3, retired, moved from docs/spec/four.md)`, and the check refuses it with AC-29's finding;
   `tessr adopt docs/spec/old/four.md`, run by hand, adopts it under a new number;
@@ -597,21 +595,18 @@ it. On AC-25's `spec`, with `SPEC-2` at `docs/spec/SPEC-2-two.md` and `SPEC-3` a
   reasons are `(it may be <id>, whose file <its file> holds another text)` and `(<default branch> changed it since this
   branch forked)` (AC-draft-90a03e-2).
 
-A file that holds the text the default branch holds at an Entry's home, and a file the branch did not create, have the
-`next:` of AC-draft-90a03e-2, with an unbound Entry beside them or with none. The act its branch drafted, and the
-finding of another Entry's name (AC-draft-90a03e-1), come first. The relink or the choice of a pending Entry, or
-of a number whose document landed at another place, comes before the choice of AC-draft-90a03e-2. Any other candidate
-that states no number, in a Registry that holds no unbound Entry, has the question of AC-685.
+A file that is an Entry's by the record, and one the branch did not create, have the `next:` of AC-draft-90a03e-2,
+whether that Entry has a file or none. The act its branch drafted, and the finding of another Entry's name
+(AC-draft-90a03e-1), come first. The relink or the choice of a pending Entry, or of a number whose document landed at
+another place, comes before the choice of AC-draft-90a03e-2. Any other candidate that states no number, in a Registry
+that holds no unbound Entry, has the question of AC-685.
 
 The `next:` of `E-ENTRY-UNBOUND` names a file after `tessr relink SPEC-3` only where exactly one candidate can be that
 Entry: its name states the number 3, or states none while `SPEC-3` is the one unbound Entry of `spec`. With no such
 candidate, or with two, that clause reads `tessr relink SPEC-3 <its file>`.
 
-Each `next:` of this criterion that offers the relink or the adoption reads `if it is that entry:
-tessr relink <id> <path>; if it is a new document: tessr adopt <path>` (`if it is one of the unbound entries <ids>:
-tessr relink <its id> <path>; if it is a new document: tessr adopt <path>` with several), each action after
-`if`. For a file that states no number, a third follows: `if it is no record of spec: ` and the exclusion, as
-AC-685 words it.
+Where a `next:` of this criterion offers both, and the file states no number, a third action follows: `if it is no
+record of spec: ` and the exclusion, as AC-685 words it.
 
 The message of an `E-ENTRY-UNREGISTERED` whose `next:` names `tessr adopt`, alone or as the second
 action of the choice, ends `; adopting it gives it a number for good` before `; expected`: for `docs/spec/notes.md`,
@@ -1293,8 +1288,8 @@ entry or item that judged the base and that the change removes, or whose count i
 `check --tree staged --changed` gives the full check's errors, byte for byte, and `tessr system pre-commit` exits 1:
 - the file of an Entry that an earlier commit moved is removed, or is moved again and rewritten: `E-ENTRY-UNBOUND` at
   the path the Ledger records;
-- a `relink` line or a `confirm` line of `.tessera/moves` is taken back: `E-ENTRY-UNBOUND`, or `E-CITE-IDENTITY` at the
-  citing file;
+- an unlanded `relink` line or a `confirm` line is taken back: `E-ENTRY-UNBOUND`, or `E-CITE-IDENTITY` at the citing
+  file;
 - an item of `.tessera/ignore.toml` is removed, or its count lowered, while its finding stands: the finding;
 - a Registry's `prefix` changes, or a Registry is declared whose prefix a file already uses: `E-CITE-STALE`, or
   `E-CITE-UNKNOWN`, at the citing file;
@@ -15807,10 +15802,6 @@ size at the baseline, and passing with its text put back.
   `NOTE-1` is old at 600 on the branch that makes the move, once it has landed, and once it is recorded. A merge or a
   squash needs the relink line that `tessr sync` writes on that branch (AC-28). An Entry adopted after B at `n.md`, then
   moved to `loose.md` instead, is new until that move is recorded, and old at 500 after.
-- **A place used twice before the baseline.** Before P, `NOTE-1` is moved to `b.md` and recorded, then a second document
-  of 500 bytes stands at `a.md`. `NOTE-1` is held to 500, before that document is adopted after B, and after. That
-  document, adopted as `NOTE-2` before P or after B and edited, is old at 500. With `NOTE-1` never edited, it is old at
-  600 and `NOTE-2` at 500.
 - **A draft that waits.** On a branch, `loose.md` is edited and drafted. It is old at 500, before the validation and
   after it. So it is when another clone has adopted, on the Default branch, a copy of the text that P holds there.
 - **Two files that state one number.** Under `file_name = "{PREFIX}-{n}-{title}.md"`, by which `NOTE-1-x.md` states 1:
@@ -16225,14 +16216,13 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   `tessr adopt docs/adr/loose.md` gives it `ADR-6`. After the refused mint, the same line and one more mint give
   `ADR-6`. The relink is refused `E-RELINK-STATE` where `main` does not state `ADR-5` in the file it names, or states it
   in `loose.md` too. In a tree that drafts it is refused `E-DRAFT-SHARED`, with `next: tessr draft stop --plan`.
-- **Where the adopted file had landed.** The same, with `loose.md` on `main` before the adoption, listed in
-  `citations.debt` for a broken link it holds, or not listed. `tessr check`, in the worktree and `--tree default`,
-  refuses `005-by-hand.md` with
+- **Where the adopted file had landed.** The same, with `loose.md` on `main` before the adoption, in `citations.debt` or
+  not. `tessr check`, in the worktree and `--tree default`, refuses `005-by-hand.md` with
   `next: if ADR-5 is this file: tessr relink ADR-5 docs/adr/005-by-hand.md --now; if ADR-5 is docs/adr/loose.md: take ADR-5 out of this file's name and first line, then adopt it: tessr adopt <its path> --plan`.
-  The first action, run as printed, exits 0; `tessr adopt docs/adr/loose.md` gives `ADR-6`, `tessr check --tree default`
-  exits 0 in every clone that fetched, and `tessr sync` records nothing. Where `loose.md` was `ADR-5` before, and
-  `005-by-hand.md` landed after it, the line is the same, and its second action leaves `ADR-5` on `loose.md` and gives
-  the other `ADR-6`.
+  The first action exits 0. `loose.md`, a name that `ADR-5` has had, then has the name line of AC-draft-90a03e-1.
+  Renamed, it is adopted as `ADR-6`, `tessr check --tree default` exits 0 in every clone that fetched, and `tessr sync`
+  records nothing. Where `loose.md` was `ADR-5` before, and `005-by-hand.md` landed after it, the line is the same, and
+  its second action leaves `ADR-5` on `loose.md` and gives the other `ADR-6`.
 - **In another clone.** With `loose.md` on no other clone, or after a refused mint, `tessr check` in a clone that
   fetched prints AC-30's choice at `005-by-hand.md`, and no `--now`. Its first action, run as printed, leaves
   `tessr check` at exit 0.
@@ -19759,10 +19749,10 @@ about both files, `E-CITE-IDENTITY`: `old.md` from the first commit, `new.md` fr
 `main` binds `DEC-5` at `docs/adr/old.md` ("Cold store") and `DEC-6` at `docs/adr/other.md` ("Night shift").
 
 - **A line holds whatever is written later.** `old.md` is renamed `fresh.md`, edited, and `tessr relink DEC-5
-  docs/adr/fresh.md` run, landed or not. A new page is then written at `old.md`. `DEC-5` stays at `fresh.md`, retitled
-  or not, and no `E-MOVES-LINE` names its line. `old.md` alone has a finding, the name line of AC-draft-90a03e-1. `tessr
-  adopt docs/adr/fresh.md` exits 1, and gives no number. With the line deleted by hand once it has landed, the answers
-  are the same.
+  docs/adr/fresh.md` run, landed or not. A new page is then written at `old.md`. `DEC-5` stays at `fresh.md`, and no
+  `E-MOVES-LINE` names its line. `old.md` alone has a finding, the name line of AC-draft-90a03e-1, or the question of
+  AC-draft-90a03e-2 where `fresh.md` is retitled and has not landed. `tessr adopt docs/adr/fresh.md` exits 1, and gives
+  no number. With the line deleted by hand once it has landed, the answers are the same.
 - **An old copy closes no question.** `DEC-5`'s newest title on `main` is "Cold room". A branch renames `old.md` to
   `fresh.md`, edits it with no line, and puts at `old.md` its first version, "Cold store". `fresh.md` has the question of
   AC-draft-90a03e-2. A copy of that version at `copy.md` changes no finding of another file, there or in any tree of
@@ -19772,7 +19762,9 @@ about both files, `E-CITE-IDENTITY`: `old.md` from the first commit, `new.md` fr
   - Renamed `fresh.md` and edited, with a new page, or the old copy, at `old.md`: `E-ENTRY-UNBOUND` at `old.md`, its
     message ending `the version of DEC-5 at <commit12> was not read`, with `next: if docs/adr/old.md is DEC-5's document:
     tessr relink DEC-5 docs/adr/old.md; if it is not: tessr relink DEC-5 <its file>`. After the second action, at
-    `fresh.md`, `old.md` alone has a finding, the name line.
+    `fresh.md`, `old.md` alone has a finding, the question of AC-draft-90a03e-2.
+  - The same with a copy of `DEC-6`'s document at `old.md`: `next: if DEC-5's document is in another file: tessr relink
+    DEC-5 <its file>; if it is in none: put docs/adr/old.md back as <commit12> holds it`.
   - Edited where it stands beside a new page: the same question. After its first action `check` asks no more of
     `old.md`, and once the line is landed `tessr sync` deletes it.
 - **A reader that fails on the judged tree's own file** gives what AC-654 says: `check` exits 2, `E-ENGINE-INTERNAL` at
@@ -19788,6 +19780,8 @@ about both files, `E-CITE-IDENTITY`: `old.md` from the first commit, `new.md` fr
   with `E-MOVES-LINE` at the line, and `next: if docs/adr/fresh.md is DEC-5's document: rename it to <a new name>, then:
   tessr relink DEC-5 <a new name>; if it is not: delete the line`. After the first action `DEC-5` is at its document, and
   `DEC-6` alone has a finding, `E-ENTRY-UNBOUND`.
+- **An exclusion changes no Entry.** With `old.md` under `exclude`, in the tree or landed, `DEC-5` has the answers that
+  it has without it, staged and committed, whatever text `old.md` holds, and no command fails.
 - **A line takes no other's document.** `DEC-5` is relinked to `fresh.md`, then `DEC-6`'s document stands there. The line
   binds nothing. `tessr relink DEC-5` to a file that has `DEC-6`'s title, and not one of its own, exits 1 with
   `E-RELINK-TARGET`.
@@ -19808,8 +19802,8 @@ none. It reads no git.
   - a file that a reader fails on is a value of its own type, never an absent file, and never passes;
   - with an old copy added at a free name, the answer at each other file is the same, save the question that a version
     not read asks beside any change;
-  - each action, applied to the tree, changes the answer at that file; an excluded file has
-    none, unless it is an Entry's place.
+  - each action, applied to the tree, changes the answer at that file, and `relink` accepts each one printed; an
+    excluded file has no answer, unless it is an Entry's place.
 - **Every history.** The model `models/names-left/NamesLeft.tla` holds `Number`, `Link` and `Named` in each
   `pass-*.cfg`, and `Arrives` in each `live-*.cfg`, whose first line gives its bounds. Each `broken-*.cfg`, one rule
   taken out, ends in the violation that its first line names. Each tree that the smallest `pass-*.cfg` reaches, given to
@@ -19849,7 +19843,7 @@ add exclude = ["old.md"] under [registries.adr.storage] in .tessera/registries.t
   is refused `E-ENTRY-NAME`, `docs/adr/other.md is the name of DEC-6 and holds the document of DEC-5: a name that an
   entry had is given to no other one`, with `next: if docs/adr/other.md was renamed: rename it to <a new name>; if its
   text was written there: give it a title of its own`. The line is the same whether `DEC-6`'s document stands elsewhere
-  or nowhere, and whether an old copy of either does. `third.md` gets `next: tessr relink DEC-6 docs/adr/third.md`.
+  or nowhere, and whether an old copy of either does. `third.md` has the question of AC-draft-90a03e-2.
 - **To its end.** Answered as it is, each number is on its own document, before the landing and after it, by a merge, a
   squash, a rebase and a fast-forward, before `tessr sync` and after it. So it is for two files that exchange names and
   for three that turn, and for each of these with a document edited, its title kept. After the second action, true of
@@ -19903,6 +19897,8 @@ the name line of AC-draft-90a03e-1.
   folder and the hook's give no number: the first two exit 1 with `E-ADOPT-KNOWN` and the question's line. The hook
   withholds the file, `(it may be DEC-5, whose file <the other file> holds another text)`.
 - **While it stands,** no notice names `DEC-5`, and no `tessr sync` run in that working tree records a place for it.
+- **An Entry whose file is gone** is asked about the same, at a file that is its by the record, edited or not. The
+  message then ends `, and its file is gone`. A file whose name states its number has `tessr relink` alone (AC-30).
 - **A document with no title** reads `DEC-5 began "<its first line>"`, cut after 60 characters with `…`.
 - **What asks nothing.** An empty file; a text that `main` holds at two paths, filled in and copied again at `third.md`,
   whose `next:` is the question of AC-685; a copy, while `old.md` holds its newest text or title. Where `old.md` holds
@@ -19929,7 +19925,7 @@ later commit of `main` cites both sections again. Each clause is on that history
   `old.md`. `check` finds nothing, each id resolves there, and no Citation is a finding, from before the exchange or
   after it. It is the same after a second exchange that landed so.
 - **Landed with a new title in each file, and no line.** Each number stayed at its name. Each Citation from before the
-  exchange is `E-CITE-IDENTITY`, and none of the later ones is a finding. Once `tessr fix confirm DEC-5.1 DEC-6.1` has
+  new titles is `E-CITE-IDENTITY`, and none of the later ones is a finding. Once `tessr fix confirm DEC-5.1 DEC-6.1` has
   landed, `check` finds nothing, before `tessr sync` and after it.
 - **Landed with its lines, and not recorded.** `check` of `main` refuses the two files `E-ENTRY-NAME`, and `tessr sync`
   records neither line. After the answers of AC-draft-90a03e-1, each number is on its own document, and no Citation from

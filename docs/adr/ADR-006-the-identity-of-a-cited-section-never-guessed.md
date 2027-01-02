@@ -739,8 +739,7 @@ stopped for editing a section nobody cites.
     declaration (a relocation, ADR-8.2): at that step it continues at the Entry's path under the declaration before
     the step, found as binding finds it (an exact move from the former storage, ADR-5.2), and walks on there. The
     relocation's step is a step like any other: its sections are followed by their titles.
-  - At a step of an earlier build where names changed hands, it continues at the path that ADR-5.2 gives (*Its sections
-    follow it, where the number does*).
+  - At a step of an earlier build where names changed hands, the chain ends (ADR-5.2).
   - **The page of an old commit is found, absent by a proof, or not told** (AC-679). The meaning of a Citation
     is read at its introducing commit, in the configuration that commit declares. Where the chain does not hold that
     commit, the Ledger's record comes first: its texts, its titles and its grants of drafts
