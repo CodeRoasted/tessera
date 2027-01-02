@@ -1034,7 +1034,7 @@ def gated(git: Git, index: DerivedIndex, tree: Tree, cache: dict, view: Callable
         git, index, judging, seen.heads, seen.refs, seen.view, was, now, _source_text(own.source), tree,
         lambda: None if bumps else _changed_beside(git, tree),
         lambda parts: split_next(where(), HORIZON_AFTER_BUMP if bumps else parts, documents),
-        lambda commit: None if bumps else lineage_at(git, index, commit, cache, view))
+        lambda commit: [] if bumps else stops_horizon(git, index, commit, cache, view))
     if refused:
         raise TesseraError(refused)
     unverified = baseline_refusal(git, index, cache, view, judging, desired, documents, tree) if not bumps else \
@@ -1138,29 +1138,27 @@ def _changed_beside(git: Git, tree: Tree) -> set[str] | None:
     return changed_paths(git, tree, tree.commit) if tree.commit is not None else None
 
 
-def lineage_at(git: Git, index: DerivedIndex, commit: str, cache: dict,
-                view: Callable[[DesiredState], LedgerView]) -> tuple[str, str] | None:
-    """The first lineage verdict (`LINEAGE_CODES`) `check --tree <commit>` gives a Citation outside the records,
-    ignored or not, as its code and location, or the finding that stops it at a configuration this build judges no tree
-    with (`unread_at`); None when it gives neither."""
-    unread = unread_at(git, commit)
-    if unread is not None:
-        return unread
+def stops_horizon(git: Git, index: DerivedIndex, commit: str, cache: dict, view: Callable[[DesiredState], LedgerView]
+                  ) -> list[Diagnostic]:
+    """Each Citation of a section that `check --tree <commit>` refuses outside the records, ignored or accepted as Debt
+    included: behind the horizon, no line says what it was written for (ADR-6.2). Else the finding that stops that check at a
+    configuration this build judges no tree with (`unread_at`)."""
+    if (unread := unread_at(git, commit)) is not None:
+        return [unread]
     judged = run(git, index, commit, False, cache, view, gate=False)
-    first = next((error for error in [*judged.errors, *(item.finding for item in judged.ignored or [])]
-                  if error.code in LINEAGE_CODES), None)
-    return (first.code, first.location) if first is not None else None
+    return _sorted(error for error in [*judged.errors, *(item.finding for item in judged.ignored or []), *(judged.debt or [])]
+                   if error.code in (*LINEAGE_CODES, "E-CITE-SECTION"))
 
 
-def unread_at(git: Git, commit: str) -> tuple[str, str] | None:
+def unread_at(git: Git, commit: str) -> Diagnostic | None:
     """The finding that stops `check --tree <commit>` at a configuration this build judges no tree with, a released
-    schema's among them (ADR-6.2), as its code and location; None when it reads one, or `commit` holds none: no
+    schema's among them (ADR-6.2); None when it reads one, or `commit` holds none: no
     Citation was judged there, so a horizon may stand on it."""
     contents, errors = _tree_config(git, CommitTree(git, commit, commit))
     if errors:
         return None
     errors = validate_documents(contents, format_context(git))[1]
-    return (errors[0].code, errors[0].location) if unreadable(errors) else None
+    return errors[0] if unreadable(errors) else None
 
 
 def with_horizon(state: DesiredState, start: str, move: tuple[str | None, str] | None) -> DesiredState:
