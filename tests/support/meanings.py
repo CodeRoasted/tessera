@@ -3,7 +3,8 @@ followed by its title*). The contract gives the rule, `Absent`, and that the fun
 The module, `tessr.citations.meaning`, and the names below are chosen here, in this one file: no test calls it another way.
 
 - `Section(address, title, text)`: `title` as the version's own form reads it, its link destinations masked, read through the
-  Ledger's `map`, without its label, `""` for none; `text` the body hash. A page is the tuple of its sections, in order.
+  Ledger's `map`, without its label, `""` for none; `text` the body hash. A page is the tuple of its headings, in order, one that
+  its form gives no Address included: its `address` is `""`.
 - `Answer(address, title, to, now, body)`: a `confirm` line, `to` its Address again, or a `section` line, `to` another
   Address of the page, the Entry's id, an Address of another Entry or `-`. `body` tells two lines apart, and no more.
 - `Version(page, answers, vouched, form, titles, beneath)`: the lines that its Moves file holds, one written twice held twice;
@@ -13,7 +14,8 @@ The module, `tessr.citations.meaning`, and the names below are chosen here, in t
 - `step(old, new, place)`: the place in `new` of the section at `place` in `old`, None where nothing tells.
 - `follow(versions, address)`: `Stands(place, moved)`, its place in the last page, and the version at which it last changed its
   Address, None if it never did; `Asks(version, place)`, the version that asks and its place there, None where the page or
-  the section is not told; `Left(to)`, where a `section` line ends it out of the page; or an `Absent`. The page of the first version alone can be an `Absent` or an `Untold`.
+  the section is not told; `Left(to, title)`, where a `section` line ends it out of the page, and the title that the line gives it
+  there; or an `Absent`. The page of the first version alone can be an `Absent` or an `Untold`.
 - `enters(written, fork, after, address)`: the place in `after`, the versions from the rewritten commit that brought an old line
   on, of the one that the version `written`, where the line was written, is first compared with. `fork`: the version where the old
   work and the new part, None where the Entry had no page there.
@@ -41,12 +43,12 @@ def core() -> Any:
     return import_module("tessr.citations.meaning")
 
 
-def address(number: int | str) -> str:
-    """The Address of the section `number` of the page; a target out of the page as it is."""
-    return f"{ENTRY}.{number}" if isinstance(number, int) else number
+def address(number: int | str | None) -> str:
+    """The Address of the section `number` of the page, `""` for a heading that has none; a target out of the page as it is."""
+    return f"{ENTRY}.{number}" if isinstance(number, int) else number or ""
 
 
-def section(number: int, title: str, text: str) -> Any:
+def section(number: int | None, title: str, text: str) -> Any:
     return core().Section(address(number), title, text)
 
 
@@ -62,7 +64,7 @@ def version(page: Any, answers: Iterable[Any] = (), vouched: Callable[[], bool] 
 
 
 def told(versions: Sequence[Any], number: int) -> tuple:
-    """`("stands", place)`, `("asks", version, place)`, `("left", to)` or `("absent",)`."""
+    """`("stands", place)`, `("asks", version, place)`, `("left", to, title)` or `("absent",)`."""
     names, found = core(), core().follow(tuple(versions), address(number))
     match found:
         case names.Stands():
@@ -70,7 +72,7 @@ def told(versions: Sequence[Any], number: int) -> tuple:
         case names.Asks():
             return "asks", found.version, found.place
         case names.Left():
-            return "left", found.to
+            return "left", found.to, getattr(found, "title", "no title")
         case names.Absent():
             return ("absent",)
     raise AssertionError(f"`follow` answers {found!r}")

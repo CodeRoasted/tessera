@@ -4821,7 +4821,7 @@ class Service:
             shared = next((verdict for verdict in asked if verdict.namesakes), None)
             if shared is not None:
                 raise fail("E-CONFIRM-STATE", address, f"another section of the page has the title {literal(shared.broken_to)} too, "
-                           "so no answer tells the two apart", "a title that one section has", ", ".join(shared.namesakes),
+                           "so no answer tells the two apart", "a title that one section has", ", ".join(address or identity.BARE for address in shared.namesakes),
                            f"{identity.another_title(shared.namesakes)}, then: tessr fix confirm {operand(address)}")
             _one_question("E-CONFIRM-STATE", address, asked)
             records: dict[movesfile.Confirmation, int] = {}
@@ -12729,7 +12729,7 @@ class Service:
             raise TesseraError(horizons.back_error(commit, start, None, state))
         refused = horizons.start_refusal(
             self.git, self.index, state, heads, judged, commit,
-            lambda at: checking.lineage_at(self.git, self.index, at, self._cache, self._ledgers_read), start) \
+            lambda at: checking.stops_horizon(self.git, self.index, at, self._cache, self._ledgers_read), start) \
             if not first and commit != start else []
         if refused:
             raise TesseraError(refused if len(refused) > 1 else refused[0])

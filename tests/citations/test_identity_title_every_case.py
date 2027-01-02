@@ -66,8 +66,16 @@ def test_every_small_history_with_answers_ends_where_the_rule_says(first):
 
 
 def test_every_small_history_that_leaves_the_page_ends_where_the_rule_says():
-    # refs: AC-680
-    assert agreed(small.leaving()) == 23_520
+    # refs: AC-680, AC-draft-bcc7b7-7
+    """What a line gives holds the title that it gives there: who reads the target can tell it from a section put there since."""
+    assert agreed(small.leaving()) == 35_280
+
+
+def test_every_small_page_with_headings_of_no_address_leads_where_the_rule_says():
+    # refs: AC-draft-bcc7b7-4, AC-680
+    """A title is counted over every heading. A section that ends at one with no Address is asked about, and one that has its
+    Address back at a later version is not."""
+    assert agreed(small.unlabelled()) == 120_288
 
 
 def test_every_small_history_whose_first_page_nothing_tells_is_asked_or_answered():
@@ -192,7 +200,7 @@ def agreed(every) -> int:
     for count, (versions, start) in enumerate(every, 1):
         known = versions[0].page is not None
         expected = small.said(versions, start if known else None, start)
-        got = meanings.told(as_code(versions), start + 1 if known else start)
+        got = meanings.told(as_code(versions), versions[0].page[start].address if known else start)
         assert got == expected, f"{versions}, from {start}: {got}, expected {expected}"
         words.add(got[0])
     assert {"stands", "asks"} <= words, words
