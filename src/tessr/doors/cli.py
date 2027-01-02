@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Any, Iterable, NoReturn
 from .. import Uninstalled, product_version, quantity
 from ..foundation import environment as environments
 from ..foundation import clonefiles, deal, wire
-from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, asked_by, branch_in_next, fail, file_operand, in_next, literal, operand, pattern_in_next, plain, quoted,
+from ..foundation.errors import (CATALOG, COMMAND_SUGGESTION, EXIT_OK, EXIT_REFUSED, Diagnostic, TesseraError, as_written, asked_by, fail, file_operand, in_next, literal, operand, pattern_in_next, quoted,
                                  rendered, shown_answer, visible, worded)
 from ..foundation.errors import command as suggested, renaming
 from ..foundation.gitio import INDEX_FILE_ENV, MOST_WORKS, Git, squash_waiting
@@ -34,7 +34,7 @@ if TYPE_CHECKING:
     from .client import Client, Located
 
 CONFIGURATION_HEX = 12
-CONFIGURED = frozenset({"adopt", "setup converge", "fix confirm", "system fetch", "ledger reset", "ledger purge",
+CONFIGURED = frozenset({"adopt", "setup converge", "fix confirm", "system fetch", "ledger reset",
                         "resolve", "registry migrate", "registry move", "setup detect", "fix renumber", "fix name",
                         "mint", "retire"})
 """The commands whose text ends with the line of the configuration they read (UGD-7.1), each by its path."""
@@ -338,7 +338,11 @@ COMMANDS = _sections((
             Command("hooks", "install the hooks: tessr check on what you commit or merge", ("Installs this clone's git hooks, which run tessr check on what a commit or a", 'merge commits, so that no commit lands a citation that leads nowhere, and the', "fetch lines that make git pull bring the ledgers. It writes in this clone's", "git directory alone. A hook it did not write, such as husky's or lefthook's,", 'is never overwritten: it is kept, and the notice names the line to add.')),
             Command("agents", "write the instructions, skills and plugin for coding agents", ('Writes what coding agents read to use Tessera: the instruction block, llms.txt,', 'the Claude Code skills, and the tessera plugin with its marketplace, each from', "the working tree's configuration. A file the project already holds is edited", 'once you agree, or as --edit and --leave say; --plan prints each file and diff', 'and writes nothing. What it writes takes effect once it lands.')),
             Command("horizon", "move the horizon forward: the commit no read looks behind", ('Moves the horizon, the commit behind which no read of Tessera looks, forward to', "a commit of the default branch's first-parent history, and says each number", "the move leaves behind. It writes the new horizon into the working tree's", 'configuration, which takes effect once it lands on the default branch, alone;', '--plan prints what the move frees and writes nothing.')),
-            Command("clear", "remove what Tessera installed, once you type the project", ('Removes what Tessera installed, in this repository and on the remote: the', 'configuration, the agent files, the hooks and every ledger. It changes no', 'document and frees no number: a reinstall reads the history again. --plan lists', 'what it would remove and its digest; it applies only with --confirm, the', "project's name typed, and that digest.")),
+            Command("clear", "remove what Tessera installed, and keep every ledger", (
+                "Removes what Tessera installed in this repository: the configuration, the agent",
+                "files and the hooks. It changes no document and keeps every ledger, so an",
+                "installation later goes on counting. It prints what it would remove, then asks;",
+                "--plan prints it and asks nothing.")),
         ), prints=False),
     )),
     ("Every day", (
@@ -389,9 +393,8 @@ COMMANDS = _sections((
             Command("move", "move a registry's files elsewhere, keeping every number", ("Moves a registry's files to a new folder or under a new file-name template,", "keeping every number, and writes the new storage into the working tree's", 'configuration, which takes effect once it lands on the default branch; --plan', 'prints the moves and the configuration diff, and writes nothing.')),
             Command("migrate", "rewrite a registry's documents into the declared form", ("Rewrites a registry's documents into the document form its declaration states,", "keeping every number and every section's address. It reads the configuration", 'of the working tree, whose change takes effect once it lands on the default', 'branch; --plan prints the diff and writes nothing.')),
         ), prints=False),
-        Command("ledger", "reset, purge or restore a ledger, once you type the registry's key", subcommands=(
+        Command("ledger", "reset or restore a ledger, once you type the registry's key", subcommands=(
             Command("reset", "start a registry's bindings over, never giving a number twice", ("Starts a registry's bindings over, from the evidence of every number it ever", 'granted, so that no number is given twice. A reset cannot be undone. --plan', 'prints the reset, its witnesses, its floor and its digest; the reset applies', "only with --confirm, the registry's key typed, and that digest. It reads the", "default branch's configuration. It keeps a retired number retired, and does not", 'take the global registry.')),
-            Command("purge", "delete a registry no longer declared, keeping its floor", ("Deletes the ledger of a registry no longer declared, the global registry's", 'included, and keeps a floor for each of its prefixes, so that no later registry', 'gives one of its numbers again. --plan prints the purge and its digest; it', "applies only with --confirm, the registry's key typed, and that digest.")),
             Command("restore", "return a retired entry, or a retired or released name", ('Returns a retired entry, or a retired or released name, to the holder the', 'ledger always recorded, never to another. --plan prints the act it undoes, the', 'successor it removes, the citations a name makes again and its digest. With', 'neither --plan nor --now it prints the plan and writes its line to', '.tessera/moves, which tessr sync records once it lands; with --now it writes', "the ledger at once, applied only with --confirm, the registry's key typed, and", 'that digest.')),
         ), prints=False),
         Command("kb", "export a knowledge base view; merge, verify, print or import files", subcommands=(
@@ -735,6 +738,7 @@ class _Parser(argparse.ArgumentParser):
             _refuse_before_action(self)
         except _Unread as unread:
             _refuse_debt_options(self)
+            _refuse_purge(self)
             _refuse_dash_led(self, self.words)
             _refuse_missing(self, self.words)
             _refuse_blank(self)
@@ -863,6 +867,15 @@ def _refuse_debt_options(root: _Parser) -> None:
                    "run it again without --debt, --fix, --history and --exclude: each file that holds a finding is kept as "
                    "debt; to leave a folder out, or to keep it as history (read, never judged), then add a pattern to "
                    f"citations.exclude or citations.history in {REGISTRIES_FILE}")
+
+
+def _refuse_purge(root: _Parser) -> None:
+    """Refuse `tessr ledger purge`, a command of an earlier build, whatever follows it (ADR-13.2)."""
+    parser, after = _levels(root, root.words)[-1]
+    if parser.location() == "tessr ledger" and next((word for word in after if not parser.dash_led(word)), None) == "purge":
+        raise fail("E-CLI-USAGE", "tessr ledger purge", "no command deletes a ledger: a registry that leaves the "
+                   "configuration keeps its numbers", "tessr ledger reset or tessr ledger restore", "ledger purge",
+                   "tessr explain E-CONVERGE-REMOVED")
 
 
 def _refuse_dash_led(root: _Parser, words: tuple[str, ...]) -> None:
@@ -1331,15 +1344,7 @@ def _parser() -> _Parser:
                           kind=NONE)
     restored.add_argument("--digest", metavar="hex", help="the digest of the plan being confirmed", kind=NONE)
     cleared = commands["setup clear"]
-    cleared.add_argument("--plan", action="store_true", help="print what the clear would remove and its digest, write "
-                                                             "nothing")
-    cleared.add_argument("--confirm", metavar="project", help="the project's name, typed: applies the clear", kind=NONE)
-    cleared.add_argument("--digest", metavar="hex", help="the digest of the plan being confirmed", kind=NONE)
-    purge = commands["ledger purge"]
-    purge.add_argument("registry", help="the key of the registry no longer declared", kind=NONE)
-    purge.add_argument("--plan", action="store_true", help="print what the purge would do and its digest, write nothing")
-    purge.add_argument("--confirm", metavar="registry", help="the registry's key, typed", kind=NONE)
-    purge.add_argument("--digest", metavar="hex", help="the digest of the plan being confirmed", kind=NONE)
+    cleared.add_argument("--plan", action="store_true", help="print what the clear would remove, write nothing")
     exported = commands["kb export"]
     exported.add_argument("view", help="the view's name, a table [views.<name>] of the policy file", kind=NONE)
     exported.add_argument("--policy", default=POLICY_FILE, metavar="file",
@@ -1794,12 +1799,10 @@ def _request(args: argparse.Namespace, command: str, worktree: Path) -> tuple[st
         return "POST", "/v1/identity", {}
     if command == "ledger reset":
         return "POST", "/v1/reset", _reset_body(args, args.plan, args.confirm, args.digest)
-    if command == "ledger purge":
-        return "POST", "/v1/purge", _purge_body(args, args.plan, args.confirm, args.digest)
     if command == "ledger restore":
         return "POST", "/v1/restore", _restore_body(args, args.plan, args.confirm, args.digest)
     if command == "setup clear":
-        return "POST", "/v1/clear", {"plan": args.plan, "confirm": args.confirm, "digest": args.digest}
+        return "POST", "/v1/clear", {"plan": args.plan}
     if command == "system mcp":
         if args.client is not None:
             raise fail("E-CLI-USAGE", f"tessr system mcp {args.action}", "--client names the client of a served door",
@@ -2057,7 +2060,7 @@ def _stdin_text(command: str, refused: str, next_action: str) -> str:
                    f"an undecodable byte at offset {exc.start}", next_action) from None
 
 
-ASKING = ("ledger reset", "ledger purge", "ledger restore", "setup clear", "kb export", "init", "setup agents",
+ASKING = ("ledger reset", "ledger restore", "setup clear", "kb export", "init", "setup agents",
           "setup declare", "setup detect", "setup converge", "draft stop")
 """The commands that may ask a person at a terminal: `_run` loads `doorlog` for them before any request, since Python
 drops an interrupt raised while it imports."""
@@ -2163,10 +2166,6 @@ def _started(client: Client, path: str, body: dict[str, Any], payload: dict[str,
     if "steps" in payload:
         return _init_printed(shown_answer(payload), colour, args.verbose, printed=len(done))
     return _print(payload, command, False, colour, getattr(args, "verbose", False))
-
-
-def _purge_body(args: argparse.Namespace, plan: bool, confirm: str | None, digest: str | None) -> dict[str, Any]:
-    return {"plan": plan, "registry": args.registry, "confirm": confirm, "digest": digest}
 
 
 def _restore_body(args: argparse.Namespace, plan: bool, confirm: str | None, digest: str | None) -> dict[str, Any]:
@@ -2295,61 +2294,6 @@ def _question(prompt: str) -> str:
     return asked[:asked.rindex(" [")] if asked.endswith("]") and " [" in asked else asked
 
 
-def _prompted_purge(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
-    """The interactive confirmation: the plan computed now, then the typed name; the engine
-    judges it and the digest."""
-    _, payload = client.request("POST", "/v1/purge", _purge_body(args, True, None, None))
-    if "error" in payload:
-        return _print(payload, "ledger purge", False, colour)
-    shown = "\n".join([_human("ledger purge", payload, colour.out), *floor_notices(shown_answer(payload), colour.out)])
-    typed = _typed_line(f"{shown}\n",
-                        colour.out.span(RED, f"type the registry's key ({args.registry}) to apply this purge: "))
-    _, payload = client.request("POST", "/v1/purge", _purge_body(args, False, typed, payload["digest"]))
-    return _print(payload, "ledger purge", False, colour)
-
-
-def _purge_mistaken(payload: dict[str, Any], paint: _Paint) -> str:
-    """The way back from a purge made by mistake, which its plan and its landing both print (ADR-34.2.6)."""
-    return from_top(f"if this purge was a mistake: declare {payload['registry']} again and land it; then, in a clone that "
-                    f"holds this Ledger: {payload['undo']}", paint.top)
-
-
-def _purge_text(payload: dict[str, Any], paint: _Paint) -> str:
-    """The plan, or the landed purge, the way back from a purge made by mistake (ADR-34.2.6), then
-    its `next:`, the route that restarts its numbers, last."""
-    name = payload["registry"]
-    if not payload["plan"]:
-        lines = [f"purge {name}: landed", *(f"deleted {ref}" for ref in payload["deleted"])]
-        lines += [f"floor {item['prefix']} at {item['counter']}: {visible(item['ref'])} at {item['commit']}"
-                  for item in payload["floors"]]
-        if payload.get("undo") is not None:
-            lines.append(_purge_mistaken(payload, paint))
-        if payload["next"] is not None:
-            lines.append(paint.next(payload["next"]))
-        return "\n".join(lines)
-    where = f"remote {payload['remote']}" if payload["mode"] == "remote" else "local mode"
-    lines = [f"purge {name} ({where})", f"reads {payload['read']} on the default branch"]
-    item, raised = payload["ledger"], payload["raises"]
-    if item is not None:
-        lines.append(f"delete {visible(item['ref'])} at {item['head']} (counter {item['counter']})")
-    else:
-        lines.append(f"no ledger held: raise the floor to this clone's mark, {raised['head']} at counter "
-                     f"{raised['counter']}")
-    lines += [f"delete {visible(item['ref'])} at {item['commit']} (counter {item['counter']})" for item in payload["resets"]]
-    if payload["granted"] is False:
-        lines.append("no number granted: no floor written")
-    for item in payload["floors"]:
-        held = f"child of {item['parent']} (at {item['was']})" if item["parent"] else "created"
-        lines.append(f"floor {item['prefix']} at {item['counter']}: {visible(item['ref'])}, {held}")
-    lines.append(f"forgets {quantity(len(payload['forgotten']), 'row', 'rows')}"
-                 + (":" if payload["forgotten"] else ""))
-    lines += [f"  {item['id']}\t{item['state']}\t{item['locator']}" for item in payload["forgotten"]]
-    if payload.get("undo") is not None:
-        lines.append(_purge_mistaken(payload, paint))
-    lines.append(f"digest {payload['digest']}")
-    return "\n".join(lines)
-
-
 def _restore_text(payload: dict[str, Any], paint: _Paint) -> str:
     """A restore's plan in ADR-34.2.3's order, or the restore it landed: what it returns and the state it gives, the
     act it undoes, the successors it removes, what returns with it, each name's citations in the working tree with
@@ -2396,48 +2340,30 @@ def _restore_text(payload: dict[str, Any], paint: _Paint) -> str:
     return "\n".join([*lines, *_drafted_lines(payload), *(paint.next(command) for command in payload["next"])])
 
 
-HORIZON_HEX = 12
-FURTHER = "to move it further: tessr setup horizon <commit>"
-
-
-def _newest_horizon(payload: dict[str, Any]) -> list[str]:
-    """A first draft's horizon line (ADR-6.2): the newest `[horizon] start` ever declared, which it wrote."""
-    start = payload.get("horizon")
-    return [] if start is None else [f"horizon: {start[:HORIZON_HEX]}, the newest ever declared on "
-                                     f"{payload['default_branch']}"]
-
-
-def _further(payload: dict[str, Any]) -> list[str]:
-    """What a first draft that wrote a horizon prints before its `next:` (ADR-6.2): how to move it further."""
-    return [] if payload.get("horizon") is None else [FURTHER]
-
-
 def _prompted_clear(client: Client, args: argparse.Namespace, colour: _Colour) -> int:
-    """The interactive confirmation (ADR-13): the plan computed now, then the project's name typed, sent with that
-    plan's digest; the engine judges both."""
-    _, payload = client.request("POST", "/v1/clear", {"plan": True})
+    """The plan computed now, then the one question; the engine judges the answer (ADR-13.2)."""
+    _, payload = client.request("POST", "/v1/clear", {"plan": True, "question": True})
     if "error" in payload or "refusal" in payload or payload["nothing"]:
         return _print(payload, "setup clear", False, colour)
-    shown = _human("setup clear", payload, colour.out)
-    typed = _typed_line(f"{shown}\n",
-                        colour.out.span(RED, f"type the project's name ({visible(payload['project'])}) to apply this clear: "))
-    _, payload = client.request("POST", "/v1/clear", {"plan": False, "confirm": typed, "digest": payload["digest"]})
+    answer = _typed_line(f"{_human('setup clear', payload, colour.out)}\n",
+                         colour.out.span(RED, "Clear Tessera from this clone? [y/N] "))
+    _, payload = client.request("POST", "/v1/clear", {"plan": False, "confirm": answer.strip() == "y"})
     return _cleared(client, payload, False, colour)
 
 
 def _cleared(client: Client, payload: dict[str, Any], as_json: bool, colour: _Colour) -> int:
     """A clear's answer printed, after the clone's last part once it applied (ADR-13): the engine stopped, then
-    `$GIT_DIR/tessera/`, which the engine held while it ran, deleted. The clear has landed by then, so where that folder
-    cannot be deleted the answer, each Ledger's way back in it, is printed all the same, its `runtime` null, and a notice
-    on standard error names the folder; the exit stays the clear's."""
+    `$GIT_DIR/tessera/`, which the engine held while it ran, deleted but for the High-water marks. Where that folder cannot
+    be deleted, the answer is printed all the same, its `runtime` null, and a notice on standard error names the folder; the
+    exit stays the clear's."""
     kept = None
     if "error" not in payload and not payload["plan"] and payload["runtime"] is not None:
-        from ..foundation.runtime import remove_tree, said
+        from ..foundation.runtime import forget_all_but_marks, said
 
         folder = payload["runtime"]
         try:
             client.request("POST", "/v1/shutdown", None, start=False)
-            remove_tree(Path(folder))
+            forget_all_but_marks(Path(folder))
         except (OSError, TesseraError) as refusal:
             why = said(refusal) if isinstance(refusal, OSError) else refusal.diagnostics[0].message
             kept = (f"tessr: {colour.err.notice('clear')}: {visible(folder)} could not be deleted: {why}\n"
@@ -2450,46 +2376,24 @@ def _cleared(client: Client, payload: dict[str, Any], as_json: bool, colour: _Co
     return code
 
 
-def _declared_again(payload: dict[str, Any]) -> list[str]:
-    """The way back of each Ledger a clear deletes, which its plan and its landing both print (ADR-34.2.6); where its
-    key holds a character that is not printable, which no Registry's key does, that no command does."""
-    return [f"if {payload['branch']} declares {visible(item['registry'])} again: "
-            + (item["command"] if plain(item["command"]) else "no command names this key as printed")
-            for item in payload.get("returns", ())]
-
-
 def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
-    """The clear's plan in ADR-13's order, its digest, then each ref the first run leaves waiting for the second
-    (ADR-13.2); or the applied clear, its way back, the move that frees the numbers the second run recorded, and its
-    `next:`."""
+    """The clear's plan, or the applied clear, its way back and its `next:` (ADR-13.2)."""
     if payload["nothing"]:
-        return payload.get("until") or "nothing to clear"
+        return "nothing to clear"
     if not payload["plan"]:
-        lines = ["clear: staged" if payload["phase"] == "tree" else "clear: landed"]
-        lines += [f"deleted {visible(ref)}" for ref in payload["deleted"]]
-        if payload["witness"] is not None:
-            lines.append(f"{payload['witness']['ref']} at {payload['witness']['commit']}")
+        lines = ["clear: staged" if payload["next"] is not None else "clear: done"]
         lines += [f"deleted {visible(ref)}" for ref in payload["refs"]]
         lines += [f"deleted {path} (staged)" for path in payload["files"]]
         lines += [f"removed the block of {path}" for path in payload["blocks"]]
-        lines += [f"deleted {path}" for path in payload["whole"]]
-        lines += [f"deleted {path}" for path in payload["hooks"]]
+        lines += [f"deleted {path}" for path in (*payload["whole"], *payload["hooks"])]
         lines += [f"removed remote.{item['remote']}.fetch {item['value']}" for item in payload["fetch"]]
         if payload["runtime"] is not None:
             lines.append("deleted the runtime state once the engine stopped")
-        lines += _declared_again(payload)
-        if payload.get("undo") is not None:
-            where = "" if payload["phase"] == "tree" else f", on an up-to-date {branch_in_next(payload['branch'])} with nothing uncommitted"
-            lines.append(from_top(f"if this clear was a mistake{where}: {payload['undo']}", paint.top))
-        lines += [f"no command puts back {visible(ref)}: none names it as printed" for ref in payload["deleted"]
-                  if not plain(ref)]
-        if payload.get("free") is not None:
-            lines.append(payload["free"])
+        if payload["undo"] is not None:
+            lines.append(from_top(f"if this clear was a mistake: {payload['undo']}", paint.top))
         return "\n".join([*lines, *([paint.next(payload["next"])] if payload["next"] is not None else [])])
     where = {"remote": f"remote {payload['remote']}", "local": "local mode"}.get(payload["mode"], "no configuration")
     lines = [f"clear {payload['project']} ({where})"]
-    if payload["read"] is not None:
-        lines.append(f"reads {payload['read']} on the default branch {payload['branch']}")
     lines += [f"delete {path}" for path in payload["files"]]
     for item in payload["blocks"]:
         if item["whole"]:
@@ -2503,26 +2407,13 @@ def _clear_text(payload: dict[str, Any], paint: _Paint) -> str:
     if payload["runtime"] is not None:
         lines.append(f"delete {payload['runtime']}, once the engine stops")
     lines += [f"delete {visible(item['ref'])} at {item['head']}" for item in payload["refs"]]
-    on = f" on {payload['remote']}" if payload["mode"] == "remote" else ""
-    lines += [f"delete {visible(item['ref'])} at {item['head']}{on}" for item in payload["remote_refs"]]
-    witness = payload["witness"]
-    if witness is not None:
-        made = f"advance {witness['ref']} from {witness['parent']}" if witness["parent"] else f"create {witness['ref']}"
-        start = f"recording the horizon {witness['start']}" if witness["start"] else "recording no horizon"
-        counted = witness.get("counters") or []
-        if counted:
-            start += (f" and the counter{'s' if len(counted) > 1 else ''} "
-                      + ", ".join(f"{item['prefix']} {item['counter']}" for item in counted))
-        lines.append(f"{made}{on} to {witness['commit']}, {start}")
-    lines += [(f"the name \"{item['name']}\" of " if "name" in item else "") + f"{item['id']} {item['state']}, "
-              f"{item['after']}" for item in payload["not_rebuilt"]]
     for item in payload["kept"]:
         lines.append(f"keep {item['path']}:{item['line']}: {item['text']}" if "line" in item
                      else f"keep {item['path']}: {item['why']}")
-    lines += _declared_again(payload)
-    lines.append(f"digest {payload['digest']}")
-    after = f"after {payload['branch']} declares no registry: delete"
-    lines += [f"{after} {visible(item['ref'])} at {item['head']}{on}" for item in payload.get("waiting", ())]
+    if payload["ledgers"]:
+        on = f" on {payload['remote']}" if payload["mode"] == "remote" else ""
+        lines.append(f"kept: the ledgers of {', '.join(map(visible, payload['ledgers']))}{on}, so an installation later goes on "
+                     "counting")
     return "\n".join(lines)
 
 
@@ -3179,12 +3070,15 @@ def _status_text(payload: dict[str, Any], paint: _Paint) -> str:
             lines.append(f"undeclared ledger {visible(ref['ref'])} at counter {ref['counter']}")
         if ref["next"] is not None:
             lines.append(paint.next(ref["next"], "  "))
-    declared_keys = {reg["registry"] for reg in payload["registries"]}
+    counters = {reg["registry"]: reg["counter"] for reg in payload["registries"]}
     for copy in payload.get("copies", ()):
         beyond = "" if copy["contained"] or not copy["of"] else (
             f" at counter {copy['counter']}, which {visible(wire.LEDGER_PREFIX + copy['of'])} does not contain")
-        lines.append(f"{'' if copy['registry'] in declared_keys else 'undeclared '}ref {visible(copy['ref'])}: it holds the "
+        lines.append(f"{'' if copy['registry'] in counters else 'undeclared '}ref {visible(copy['ref'])}: it holds the "
                      f"ledger of {visible(copy['of']) or 'no key'}{beyond}")
+        if beyond:
+            lines.append(paint.next(wire.copy_kept(copy["of"], copy["ledger"], copy["of"] in counters,
+                                                   counters.get(copy["of"]) is not None), "  "))
     if "debt" in payload:
         lines.append(status_debt_line(payload["debt"]))
     lines.extend(text for notice in payload["notices"] for text in STATUS_NOTICES[notice["kind"]](notice, paint))
@@ -3414,7 +3308,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         debt = payload.get("debt")
         unjudged_debt = debt is not None and not debt["computed"]
         lines = [*([] if unjudged_debt else _debt_lines(debt, False)), *(f"drafted {path}" for path in payload["files"]),
-                 f"default branch: {payload['default_branch']}", *_newest_horizon(payload)]
+                 f"default branch: {payload['default_branch']}"]
         for proposal in payload["proposals"]:
             if not proposal["declared"]:
                 lines.append(_undeclared_line(proposal))
@@ -3443,7 +3337,6 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         lines.extend(_debt_lines(debt, False) if unjudged_debt else ())
         lines.extend(_numbering_line(item) for item in payload.get("numbering", ()))
         if payload["next"] is not None:
-            lines.extend(_further(payload))
             lines.append(paint.next(payload["next"]))
         return "\n".join(lines)
     if command == "setup detect":
@@ -3463,9 +3356,9 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         unread = any(item["commit"] is not None for item in payload.get("unread_files", ()))
         lines = [horizon_notice(item, paint) for item in payload["frees"]]
         if unread or not lines:
-            lines.append(f"the horizon {payload['start'][:HORIZON_HEX]} " + (
-                "may free a number that a version not read states" if unread else
-                "would free no number" if payload["plan"] else "frees no number"))
+            lines.append(f"the horizon {payload['start'][:12]} " + (
+                "may leave unread a number that a version not read states" if unread else
+                f"{'would leave' if payload['plan'] else 'leaves'} no number unread"))
         lines.extend(f"{'carried' if payload['written'] else 'would carry'} debt: {item['from']} -> {item['to']}"
                      for item in payload.get("debt_renames", ()))
         lines.extend(f"{'dropped' if payload['written'] else 'would drop'} debt: {path} (no finding left)"
@@ -3478,7 +3371,7 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
     if command == "setup declare":
         declared = payload["declared"]
         lines = [f'{"would declare" if payload["plan"] else "declared"} {declared["key"]} at {declared["path"]}: '
-                 f'prefix {declared["prefix"]}, title "{declared["title"]}"', *_newest_horizon(payload),
+                 f'prefix {declared["prefix"]}, title "{declared["title"]}"',
                  payload["diff"].rstrip("\n"),
                  *(wire.debt_growth_line(item) for item in payload["grown"]),
                  *_debt_lines(payload["debt"], payload["plan"])]
@@ -3496,7 +3389,6 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         hooks = payload.get("hooks")
         if hooks is not None:
             lines.append(_text("setup hooks", {**hooks, "next": None}, paint))
-        lines.extend(_further(payload))
         if payload["next"] is not None:
             lines.append(paint.next(payload["next"]))
         return "\n".join(lines)
@@ -3678,8 +3570,6 @@ def _text(command: str, payload: dict[str, Any], paint: _Paint, verbose: bool = 
         return payload["identity"]
     if command == "ledger reset":
         return _reset_text(payload, paint)
-    if command == "ledger purge":
-        return _purge_text(payload, paint)
     if command == "ledger restore":
         return _restore_text(payload, paint)
     if command == "setup clear":
@@ -4464,15 +4354,6 @@ def unfinished_notice(error: dict[str, Any], paint: _Paint) -> str:
     return head.replace(label, f"{paint.notice('unfinished')}: {error['code']}: ", 1) + newline + rest
 
 
-def floor_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
-    """The `notice[floor]` of each floor ref holding no floor commit of its prefix that `payload`'s command read
-    (ADR-13.2), one line each, printed on standard output after its answer: such a ref refuses every write under its
-    prefix, and this command wrote none."""
-    return [f"tessr: {paint.notice('floor')}: {visible(item['ref'])} holds {item['commit']}, which is no floor commit of "
-            f"{item['prefix']}: every write under {item['prefix']} is refused until it is restored"
-            for item in payload.get("floor_notices", ())]
-
-
 def behind_notices(payload: dict[str, Any], paint: _Paint) -> list[str]:
     """The `notice[ledger]` of each Ledger `check`, the commit hook or `status` read at this clone's mark because the
     clone's view is behind it (ADR-2.2, rule 1), its `next:` what levels the view: `check` answers it
@@ -5146,7 +5027,7 @@ def _init_printed(payload: dict[str, Any], colour: _Colour, verbose: bool = Fals
         print(colour.errors(rendered(payload["error"], "tessr init")), file=sys.stderr)
         return payload["exit"]
     if landing:
-        print("\n".join([*_further(steps[0]["answer"]), colour.out.next(payload["next"])]))
+        print(colour.out.next(payload["next"]))
         return EXIT_OK
     for item in payload.get("not_adopted", ()):
         if item.get("included"):
@@ -5304,8 +5185,6 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                     unread_names(payload, colour.err) if command == "check" else []):
                 print(notice, file=sys.stderr)
             print(text)
-            for line in floor_notices(shown_answer(payload), colour.out):
-                print(line)
         return payload["exit"]
     if as_json:
         print(canonical_json(payload).decode("utf-8"))
@@ -5326,7 +5205,7 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                 print(notice)
         for line in [*([*behind_notices(payload, colour.out), *missing_notices(payload, colour.out)]
                        if command == "status" else []),
-                     *floor_notices(payload, colour.out), *held_by_name_lines(payload)]:
+                     *held_by_name_lines(payload)]:
             print(line)
         for line in [*passed_lines(payload, colour.err),
                      *names_notices(payload, text, colour.err)]:
@@ -5961,9 +5840,9 @@ def _run(argv: list[str] | None, clients: list[tuple[str, Client]]) -> int:
             return _stop(client, args.json, colour)
         if command in ASKING and not (args.json or args.plan) and is_terminal(sys.stdin):
             import_module(".doorlog", __package__)
-        prompted = {"ledger reset": _prompted_reset, "ledger purge": _prompted_purge, "ledger restore": _prompted_restore,
+        prompted = {"ledger reset": _prompted_reset, "ledger restore": _prompted_restore,
                     "setup clear": _prompted_clear}.get(command)
-        if prompted is not None and not args.plan and args.confirm is None and not args.json and is_terminal(sys.stdin) \
+        if prompted is not None and not args.plan and getattr(args, "confirm", None) is None and not args.json and is_terminal(sys.stdin) \
                 and (command != "ledger restore" or args.now):
             return prompted(client, args, colour)
         if command == "system pre-commit":

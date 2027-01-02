@@ -821,7 +821,7 @@ with, including on the commits that change the configuration itself.
   structure"). When the default branch, as last fetched, holds no `.tessera/registries.toml`, `check --tree staged`,
   `check --tree worktree`, the commit hook and the judgement `tessr fix` plans from (AC-392) judge a tree whose
   configuration validates by that configuration, each Registry it declares as its initialisation, its start judged
-  against the start a reinstall's draft takes (ADR-6.2; built on 2026-11-24: so a configuration merged after a clear
+  against the start an installation takes (ADR-6.2; built on 2026-11-24: so a configuration merged after a clear
   with an older start is refused `E-CHECK-START`, the witness fetched or not), and print `tessr: notice[config]: the
   default branch holds no configuration, and this tree declares the first one: land it`, then the landing `next:`, the
   row of ADR-26.2.3's table the commit being made leaves (`git push origin main && tessr init` on `main` with a remote).

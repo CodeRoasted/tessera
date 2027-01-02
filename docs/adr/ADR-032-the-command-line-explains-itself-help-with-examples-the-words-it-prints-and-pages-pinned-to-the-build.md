@@ -2,8 +2,7 @@
 
 Built: the design of RUL-167.6, "the command line explains itself". Built on 2026-11-18: `check`'s
 summary and filters (section 2.10), the configuration said where a user meets it, for a Registry key (section 2.11),
-`tessr setup declare <file> --global` (section 2.12), the arms and the witnesses by label and word, and `ledger
-purge`'s "no longer declared" (section 2.8), and the operand of `tessr mint -h` (section 2.2). The rest, the help's
+`tessr setup declare <file> --global` (section 2.12), the arms and the witnesses by label and word (section 2.8), and the operand of `tessr mint -h` (section 2.2). The rest, the help's
 examples and its `see:` line, the examples Registry and its replay, and `tessr explain`, is built on 2026-11-20. Its
 three open questions are decided
 by RUL-169: the examples the help prints are read from the installed package (RUL-169.4), the help writes `examples:`
@@ -404,7 +403,7 @@ declared yet is declared with this meaning, in the shipped words file; an alias 
 |---|---|---|
 | stamp | alias `Stamp` of `Coordinate stamp`, whose meaning becomes the one of section 2.7 | |
 | coordinate | new name `Coordinate` | What an answer describes: one commit, the staged content, or the working tree on top of `HEAD`. Its stamp names it; two answers with equal stamps are equal. |
-| digest | new name `Digest` | Hexadecimal digits that name bytes: the start of a commit's id or of a SHA-256. Twelve digits, but for the digest of a plan, which has sixteen: the one `tessr ledger reset`, `tessr ledger purge` and `tessr setup clear` print and `--digest` confirms. A stamp's `ledgers` digest names every Ledger head an answer read; a working tree's digest names its paths that differ from `HEAD`; the build is the digest of the installed package. |
+| digest | new name `Digest` | Hexadecimal digits that name bytes: the start of a commit's id or of a SHA-256. Twelve digits, but for the digest of a plan, which has sixteen: the one `tessr ledger reset` prints and `--digest` confirms. A stamp's `ledgers` digest names every Ledger head an answer read; a working tree's digest names its paths that differ from `HEAD`; the build is the digest of the installed package. |
 | ledger head | new name `Ledger head` | The commit at the tip of a Registry's Ledger ref, `refs/tessera/alloc/<key>`, as this clone last read it. `--verbose` prints each one. |
 | epoch | `Registry epoch`, found as the one name that holds the word (section 2.7, step 3); `Epoch` is a released name | |
 | floor | `Reset floor`, found as the one name that holds the word (section 2.7, step 3); an alias `Floor` would make five capitals of this repository cite it that mean another floor | |
@@ -435,10 +434,9 @@ declared yet is declared with this meaning, in the shipped words file; an alias 
 | UG-5.1, UG-6.4 | leave the output: a `see:` line (section 2.2) | |
 
 - **A word means one thing.** "withdrawn" for a Registry no longer declared becomes "no longer declared" in every
-  output, not in `ledger purge`'s alone: `setup converge`'s messages, the choices `check` and `resolve` offer for a
+  output: `setup converge`'s messages, the choices `check` and `resolve` offer for a
   token of a former Registry, `status`'s line for such a Ledger, and the block `tessr setup agents` writes; `status
-  --json` names that Ledger's `status` `undeclared`, the word its undeclared refs already use (built for `ledger
-  purge`'s messages on 2026-11-18, the rest on 2026-11-20). "withdrawn" keeps one
+  --json` names that Ledger's `status` `undeclared`, the word its undeclared refs already use (built on 2026-11-20). "withdrawn" keeps one
   meaning, the alias of `Retired`. The User guide's prose follows in the build that changes the output. "removed"
   names the state above and nothing else. The newcomer's report of "removed" printed for numbers that never had a file
   is a lead to reproduce, not a fact established here.
@@ -619,7 +617,7 @@ Built on 2026-11-18.
 - Every help page of a command grows by its examples and its `see:` line, 6 to 10 lines.
 - The short help gains three lines: two for the configuration's source, one for `explain`.
 - `check` with two findings or more ends with its summary, before the stamp.
-- The `configuration:` line, the arms `check` skips, the witnesses of `ledger reset`, `ledger purge`'s "withdrawn",
+- The `configuration:` line, the arms `check` skips, the witnesses of `ledger reset`,
   `E-BRIEF-TERM`'s `next:` and the refusals of an unlanded declaration are worded as sections 2.7, 2.8 and 2.11 say.
 
 ### 4.2. The change set
@@ -720,7 +718,7 @@ Built on 2026-11-18.
 - AC-417 — A command that needs a global registry the project lacks names setup declare --global as its next line
 - AC-418 — Every output that names the global registry writes its key, and tessr mint's help says that its operand is a registry's key or the global registry's key, which status lists
 - AC-419 — tessr brief of an error code, or of a word tessr explain defines and the repository does not declare, names tessr explain as its next line
-- AC-420 — check's skipped arms and reset's witnesses are printed by label and word, and ledger purge never calls a registry withdrawn
+- AC-420 — check's skipped arms and reset's witnesses are printed by label and word, and no output calls a registry withdrawn
 - AC-440 — The User guide's examples and the output blocks it shows replay against the build
 - AC-586 — The guide names the schema this build reads by a placeholder the replay fills, and states no schema number of its own
 - AC-457 — Every Entry of the cases Registry has the shape tessr explain reads: numbered questions, each an answer of at most 80 words that ends with one to four links that resolve

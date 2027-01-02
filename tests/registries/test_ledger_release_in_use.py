@@ -5,7 +5,10 @@ from __future__ import annotations
 
 import re
 
-from support.ledgerlanded import ADR, CONFIG, REGISTRIES, configured, intact, land, mint
+import pytest
+
+from support import oldrecords
+from support.ledgerlanded import ADR, CONFIG, REGISTRIES, configured, intact, land, mint, undone
 from support.view import ok
 from support.world import write_lf
 
@@ -27,39 +30,12 @@ def purged(world, repo) -> None:
     declared = (repo / CONFIG).read_text("utf-8")
     table = REGISTRIES[REGISTRIES.index("[registries.adr]"):REGISTRIES.index("[registries.notes]")]
     land(world, repo, "adr is removed", configured(repo, table, ""))
-    plan = ok(world.tessr(repo, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
-    ok(world.tessr(repo, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+    oldrecords.purged(world, repo, "adr")
     land(world, repo, "adr again", {CONFIG: declared})
 
 
 def rows(world, remote) -> dict[str, str]:
     return dict(re.findall(r"^(\d+)\t(\w+)", world.ledger_file(remote, ADR, "entries"), re.M))
-
-
-def test_a_clone_that_lacks_the_deleted_head_releases_no_number(world):
-    # refs: AC-621
-    """DOC-5 is a draft's, validated and not landed; another clone is given DOC-6, purges at 6, and the head at counter 5 is
-    pushed back. The clone that validated never held the head at 6."""
-    remote, a = intact(world)
-    b = world.clone(remote, "b")
-    drafting(world, b, "Drafted")
-    assert "-> DOC-5 " in ok(world.tessr(b, "draft", "stop"), "the validation").out
-    world.git(b, "stash", "-qu")
-    kept = world.git(remote, "rev-parse", ADR)
-    assert mint(world, a, "Six") == ["DOC-6"]
-    (a / "docs/adr/006-six.md").unlink()
-    held = world.git(remote, "rev-parse", ADR)
-    purged(world, a)
-    world.git(a, "push", "-q", "origin", f"{kept}:{ADR}")
-    assert world.git(b, "cat-file", "-t", held, check=False) == "", "the premise: b lacks the deleted head"
-    again = world.tessr(b, "draft", "stop")
-    said = again.out + again.err
-    assert rows(world, remote)["5"] == "active", f"DOC-5, a number in use, was released: {said}"
-    assert "-> DOC-7 " not in said and "-> DOC-6 " not in said, f"one draft, two numbers: {said}"
-    if again.code:
-        assert held in said, f"refused, it names the head it lacks: {said}"
-    else:
-        assert "-> DOC-5 " in said, said
 
 
 def test_a_number_above_the_record_stays_with_the_draft_that_landed_under_it(world):
@@ -103,6 +79,56 @@ tessr draft stop && git add -A && git commit -qm validated --no-verify && git pu
     assert re.search(r"-> DOC-6 .*above", said), said
     ok(world.tessr(other, "system", "fetch"), "fetch")
     ok(world.tessr(other, "check"), "what landed is checked")
+
+
+@pytest.mark.parametrize("where", ["the clone that was stopped", "a clone that never held the deleted head"])
+def test_a_validation_stopped_between_its_two_pushes_gives_the_draft_a_number_above_the_record(world, where):
+    # refs: AC-621
+    """DOC-3 was another document's, and an old purge recorded it; the head at counter 2 was pushed back. A validation gave
+    DOC-3 to a draft before it read the record, and was stopped: its first push stands, and nothing of it in the tree."""
+    remote, _ = undone(world, "a purge")
+    floor = world.git(remote, "rev-parse", FLOOR)
+    world.git(remote, "update-ref", "-d", FLOOR)
+    first = world.clone(remote, "first")
+    drafting(world, first, "Drafted")
+    second = world.clone(remote, "second")
+    assert "-> DOC-3 " in ok(world.tessr(first, "draft", "stop"), "the premise: the first push").out
+    world.git(first, "checkout", "-qf", "HEAD")
+    world.git(first, "clean", "-qfd")
+    world.git(remote, "update-ref", FLOOR, floor)
+    repo = first
+    if where != "the clone that was stopped":
+        repo = second
+        world.git(repo, "switch", "-q", "work")
+        deleted = world.git(remote, "cat-file", "-p", f"{FLOOR}:purged").split("\t")[1]
+        assert world.git(repo, "cat-file", "-t", deleted, check=False) == "", "the premise: it lacks the deleted head"
+    again = ok(world.tessr(repo, "draft", "stop"), "the validation, again").out
+    held = rows(world, remote)
+    assert "-> DOC-4 " in again and (held["3"], held["4"]) == ("released", "active"), f"{held}: {again}"
+    ok(world.tessr(repo, "check"), "check")
+    assert mint(world, world.clone(remote, "last"), "Next") == ["DOC-5"]
+
+
+def test_a_number_that_landed_in_the_draft_s_own_document_stays_its_number_below_a_record(world):
+    # refs: AC-621
+    """The one `map` line that is obeyed at or below a record: `main` states DOC-3 in this draft's document, landed before the
+    record came back."""
+    remote, _ = undone(world, "a purge")
+    floor = world.git(remote, "rev-parse", FLOOR)
+    world.git(remote, "update-ref", "-d", FLOOR)
+    first = world.clone(remote, "first")
+    drafting(world, first, "Drafted")
+    second = world.clone(remote, "second")
+    world.git(second, "switch", "-q", "work")
+    assert "-> DOC-3 " in ok(world.tessr(first, "draft", "stop"), "the validation").out
+    world.commit_all(first, "validated")
+    world.git(first, "push", "-q", "origin", "HEAD:main")
+    world.git(remote, "update-ref", FLOOR, floor)
+    said = ok(world.tessr(second, "draft", "stop"), "the validation of the branch, in another clone").out
+    assert "-> DOC-4 " not in said and rows(world, remote)["3"] == "active", f"DOC-3 is in use on main: {said}"
+    assert list(rows(world, remote)) == ["1", "2", "3"], rows(world, remote)
+    ok(world.tessr(second, "system", "fetch"), "fetch")
+    ok(world.tessr(second, "check"), "check")
 
 
 def taken_back(world, remote, repo) -> None:

@@ -26,7 +26,7 @@ description: "Create, cite and check this repository's numbered documents (Accep
 
 ## Ask the human first
 - `tessr retire <id>` ends an entry, and its number is never given to another. Only `tessr ledger restore` returns it: drafted like a retirement, or at once with `--now`, a red button.
-- `tessr ledger reset` rewrites a declared registry's ledger, and `tessr ledger purge` deletes the ledger of a registry no longer declared: only with `--plan`, and the human decides.
+- `tessr ledger reset` rewrites a declared registry's ledger: only with `--plan`, and the human decides.
 - `tessr draft stop` without `--plan` validates a draft and shares it: only the human runs it. A `next:` line that names `tessr draft stop --digest` is the one `next:` you do not follow.
 - Never delete or rename an entry's file to remove or renumber it.
 

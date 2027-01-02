@@ -8,9 +8,18 @@ from pathlib import Path
 
 import pytest
 
-from support.accounts import ROOT, Accounts, lines, refused
+from support.accounts import PYTHON, ROOT, Accounts, lines, refused
 
 HOOKS = ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite")
+
+ANSWERED = """
+import runpy, sys
+import tessr.foundation.runtime as runtime
+runtime.is_terminal = lambda stream: True
+sys.argv[0] = "tessr"
+runpy.run_module("tessr", run_name="__main__", alter_sys=True)
+"""
+"""`tessr <argv>` that believes its streams are a terminal, so that a question is asked and its input answers it."""
 
 
 @pytest.fixture
@@ -67,11 +76,10 @@ def test_root_makes_reads_and_changes_no_hook_outside_the_clone(two, holds):
     found = json.loads(said.out)
     assert sorted(found["foreign"]) == sorted(str(outside / hook) for hook in HOOKS) and found["hooks"] == [], found
     assert (two.tree(outside), two.tree(beyond)) == before, "root's tessr setup hooks changed the folder outside"
-    plan = two.tessr(ROOT, clone, "setup", "clear", "--plan", "--json", seconds=60)
-    assert plan.code == 0, plan
-    planned = json.loads(plan.out)
-    cleared = two.tessr(ROOT, clone, "setup", "clear", "--confirm", planned["project"], "--digest", planned["digest"], seconds=60)
-    assert cleared.code == 0, cleared
+    plan = two.tessr(ROOT, clone, "setup", "clear", "--plan", seconds=60)
+    assert plan.code == 0 and str(outside) not in plan.out.decode(), plan
+    cleared = two.run(ROOT, PYTHON, "-X", f"accounts={two.root}", "-c", ANSWERED, "setup", "clear", cwd=clone, stdin=b"y\n", seconds=60)
+    assert cleared.code == 0 and not (clone / ".tessera").exists(), cleared
     assert (two.tree(outside), two.tree(beyond)) == before, "root's tessr setup clear changed the folder outside"
 
 
@@ -151,5 +159,3 @@ def test_no_line_gives_root_the_setting_that_trusts_a_clone():
                 if "git config" in node.value or "--add" in node.value:
                     found.append(f"{path.name}:{node.lineno}: {node.value}")
     assert not found, "\n".join(found)
-
-

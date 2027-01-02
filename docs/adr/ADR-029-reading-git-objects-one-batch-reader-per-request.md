@@ -121,9 +121,9 @@ A full `check`'s ancestry questions are asked for the commits after the identity
   - **The runtime files are not such state either**, and their writes are not guarded. Each records a side effect
     or an order, not an answer a request computed:
     - the high-water marks (`high-water.json`): the Ledger heads a fetch moved, a mint's, a sync's or a read's lazy
-      fetch, or that a reset or a purge wrote. The side effect has happened whatever the request answers, and a mark
-      follows the refs it moved. A mark is set from the counter read at its head, and dropped once the floors and the
-      commits read prove it purged; no call site between those reads and the write catches a failure, and every read
+      fetch, or that a reset wrote. The side effect has happened whatever the request answers, and a mark
+      follows the refs it moved. A mark is set from the counter read at its head, and dropped once an old
+      record read covers it (ADR-13.2); no call site between those reads and the write catches a failure, and every read
       after a recorded failure raises, so no mark is computed from a fallback.
     - the provisional sequence (`provisional.json`): the `k` a provisional mint takes, advanced before the draft is
       written. Dropping the advance after a failure would give the next mint the `k` a draft left on disk already
@@ -479,7 +479,7 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   a reason to write, to compute again, to refuse, or to leave out a commit that git threw away:
   - the commit of uncommitted text and the converted blobs, for the trees and blobs that they need not write;
   - a plan or a sync, after its fetch, for each commit that the remote listed;
-  - the reads of the High-water mark, of the clear's witness and of a purge, for a head that the clone may have pruned;
+  - the reads of the High-water mark, of an old clear's witness and of an old purge, for a head that the clone may have pruned;
   - the reads of a Horizon and of a floor, for a commit that a shallow clone may not have;
   - the search of lost Ledger heads (ADR-2.2), for each commit that git's log of a view names and that the engine has
     not read before, and for each on the way from a head to the Ledger. Git may have thrown it away, and no remote is

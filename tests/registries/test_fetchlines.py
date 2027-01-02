@@ -13,6 +13,7 @@ import json
 import subprocess
 from pathlib import Path
 
+from support.clearing import clear
 from support.lazy import Remote, landed, stale_pair, view
 from support.view import ok
 from support.world import local_repo_with, run_bounded, write_lf
@@ -230,9 +231,9 @@ def test_ac354_the_clear_removes_every_line_of_tesseras_and_lists_each(world):
     """A clone whose `.tessera/` was removed from the Default branch's history holds the four lines of `origin` and
     one under `fork`: the clear's plan lists each, the run removes each and no other value, and a `git fetch` then
     creates no ref under `refs/tessera/`."""
-    remote, _, clone = hooked(world, "A")
+    _, _, clone = hooked(world, "A")
     world.git(clone, "config", "--local", "--add", "remote.fork.fetch", four("fork")[0])
-    world.git(clone, "config", "--local", "remote.fork.url", str(remote.path))
+    world.git(clone, "config", "--local", "remote.fork.url", str(world.root / "fork.git"))
     world.git(clone, "pull", "-q")
     world.git(clone, "rm", "-q", "-r", ".tessera")
     world.git(clone, "commit", "-q", "--no-verify", "-m", "Remove Tessera")
@@ -241,13 +242,13 @@ def test_ac354_the_clear_removes_every_line_of_tesseras_and_lists_each(world):
     listed = [f"remove remote.origin.fetch {value}, which tessr setup hooks wrote" for value in four()]
     assert all(line in plan.out.splitlines() for line in listed), plan.out
     assert f"remove remote.fork.fetch {four('fork')[0]}, which tessr setup hooks wrote" in plan.out.splitlines()
-    digest = plan.out.splitlines()[[line.startswith("digest ") for line in plan.out.splitlines()].index(True)][7:]
-    cleared = ok(world.tessr(clone, "setup", "clear", "--confirm", clone.name, "--digest", digest), "clear")
+    cleared = ok(clear(world, clone), "clear")
     assert all(f"removed remote.origin.fetch {value}" in cleared.out.splitlines() for value in four()), cleared.out
     assert fetch_values(world, clone) == [BRANCHES.format(r="origin")]
     assert fetch_values(world, clone, "fork") == []
+    left = world.git(clone, "for-each-ref", "refs/tessera/")
     world.git(clone, "fetch", "-q", "origin")
-    assert world.git(clone, "for-each-ref", "refs/tessera/") == ""
+    assert world.git(clone, "for-each-ref", "refs/tessera/") == left
 
 
 # -- AC-11: the mark follows what a command reads, and no command reads behind it ------------------------------------

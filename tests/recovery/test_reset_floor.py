@@ -1,13 +1,12 @@
 """The floor of a reset, and what its plan says is released (ADR-13.2): `counter_start` raised after the first mint, a
 `--floor` that raises nothing, a number that an earlier reset released, and a ref forced to another history between the
-listing of a plan and its fetch, for a reset and for a purge. The last case is a trace that the model
-`models/number-endings` finds: a reset planned in a clone that is behind a purge."""
+listing of a plan and its fetch of a reset. The last case is a trace that the model
+`models/number-endings` finds: a reset planned in a clone that is behind an earlier build's purge."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
 
 from support.endings import done, git, granted, minted, pulled, purged, pushes_named, started
 from support.endings import land as declare
@@ -95,27 +94,22 @@ sys.exit(subprocess.run([{program!r}, *argv]).returncode)
     return {"PATH": path_first(shim.parent, world.env["PATH"])}
 
 
-@pytest.mark.parametrize("button, code", [("reset", "E-RESET-MOVED"), ("purge", "E-PURGE-MOVED")])
-def test_a_ref_forced_between_the_listing_and_the_fetch_is_planned_again(world, button, code):
+def test_a_ref_forced_between_the_listing_and_the_fetch_is_planned_again(world):
     # refs: AC-624, ADR-13.2
-    author = landed_repo(world, HEAD + DEC + OTHER)
+    landed_repo(world, HEAD + DEC + OTHER)
     remote = world.root / "remote.git"
-    if button == "purge":
-        for entry in ("DEC-1", "DEC-2"):
-            ran(world.tessr(author, "retire", entry, "--now", "--force"))
-        land(world, author, {".tessera/registries.toml": HEAD + OTHER + '\n[allocator]\nremote = "origin"\n'})
     reader = world.root / "reader"
     world.git(world.root, "clone", "-q", remote.as_uri(), str(reader))  # a clone by path holds every object already
     world.clones.append(reader)
     listed = world.remote_refs(remote)[ALLOC]
     other = world.git(remote, "commit-tree", world.git(remote, "rev-parse", f"{ALLOC}^{{tree}}"), "-m", "another history")
     before = git_state(world, reader, remote)
-    ran_plan = world.tessr(reader, "ledger", button, "dec", "--plan", "--json",
+    ran_plan = world.tessr(reader, "ledger", "reset", "dec", "--plan", "--json",
                            env=forced_before_the_fetch(world, remote, other))
     assert (world.root / "forced").exists() and world.remote_refs(remote)[ALLOC] == other != listed
     assert ran_plan.code == 1, ran_plan.out + ran_plan.err
     error = ran_plan.error()
-    assert (error["code"], error["next"]) == (code, f"plan it again: tessr ledger {button} dec --plan"), error
+    assert (error["code"], error["next"]) == ("E-RESET-MOVED", "plan it again: tessr ledger reset dec --plan"), error
     world.git(remote, "update-ref", ALLOC, listed)
     changed = diff_state({**before, "runtime": None}, {**git_state(world, reader, remote), "runtime": None})
     assert not changed, changed

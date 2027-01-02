@@ -294,7 +294,7 @@ def portability_error(registry: Registry, path: str, files: Folded = Folded(()))
 
 def floor_error(registry: Registry, location: str, number: int, floor: int, undo: str | None = None) -> Diagnostic:
     """A file or row stating a number a purged registry of the same prefix granted. `undo`, the way back
-    from that purge while this clone holds the head it deleted (`ledger.held_purge`, ADR-34.2.6), is named first."""
+    from that purge while this clone holds the head it deleted (`ledger.held_deleted`, ADR-34.2.6), is named first."""
     return _error("E-ADOPT-FLOOR", location,
                   f"the number it states is at or below the floor ref a purge left for the prefix {registry.prefix}",
                   f"a number above {registry.entry_id(floor)}, the floor at refs/tessera/floor/{registry.prefix}",

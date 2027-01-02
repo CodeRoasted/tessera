@@ -83,7 +83,7 @@ In depth: UGD-6 (each tool's input and answer, bounds, eras, the rate limit, the
 
 Any agent that reads `AGENTS.md` gets the rules, whatever its host: never choose an id, take numbers with `tessr mint`
 only, read `tessr brief <id>` before citing it, run `tessr check` before committing, and do what a `next:` line says.
-It is told to ask you before it retires, resets or purges anything, to draft unless you told it not to, and never to
+It is told to ask you before it retires or resets anything, to draft unless you told it not to, and never to
 validate a draft (UG-3).
 
 The check refuses an invented id or a file numbered by hand, at the commit and in CI, as it would for you.

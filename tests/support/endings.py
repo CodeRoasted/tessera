@@ -17,6 +17,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+from support import oldrecords
 from support.world import WAIT_SECONDS, command_shim, path_first
 
 ALLOC = "refs/tessera/alloc/plan"
@@ -143,29 +144,15 @@ def granted(world, repo: Path, *ids: str) -> None:
         raise RuntimeError(f"expected {list(ids)} granted, found {found}")
 
 
-def purged(world, repo: Path) -> dict:
-    """The purge of `plan` from `repo`, planned and confirmed; its plan."""
-    plan = json.loads(done(world.tessr(repo, "ledger", "purge", "plan", "--plan", "--json"), "purge --plan").out)
-    done(world.tessr(repo, "ledger", "purge", "plan", "--confirm", "plan", "--digest", plan["digest"]), "purge")
-    return plan
-
-
-def clear_run(world, repo: Path) -> str:
-    """One run of `tessr setup clear` in `repo`, planned and confirmed; which run it was (`phase`)."""
-    plan = json.loads(done(world.tessr(repo, "setup", "clear", "--plan", "--json"), "clear --plan").out)
-    done(world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
-    return plan["phase"]
+def purged(world, repo: Path) -> oldrecords.Ended:
+    """The Ledger of `plan` ended by an earlier build's purge in `repo`, where no Default branch declares it any more."""
+    return oldrecords.purged(world, repo, "plan")
 
 
 def cleared(world, repo: Path) -> None:
-    """Both runs of the clear in `repo`, the commit between them landed."""
+    """Both runs of an earlier build's clear in `repo`, the commit between them landed."""
     shutil.rmtree(repo / "docs/plan", ignore_errors=True)
-    phases = [clear_run(world, repo)]
-    commit_all(world, repo, "Clear Tessera")
-    git(world, repo, "push", "-q", "origin", "main")
-    phases.append(clear_run(world, repo))
-    if phases != ["tree", "ledgers"]:
-        raise RuntimeError(f"a clear runs in two parts, found {phases}")
+    oldrecords.cleared(world, repo)
 
 
 def pushes_named(text: str) -> list[list[str]]:

@@ -149,7 +149,7 @@ def test_the_line_waits_for_a_series_of_reverts_between_two_of_them(world, tmp_p
 
 
 def test_the_line_takes_both_marks_off_one_file(world, tmp_path):
-    # refs: AC-462, ADR-26.2.24.2
+    # refs: AC-354, ADR-26.2.24.2
     _, repo = decisions_fixture(world)
     at = Scene(world, tmp_path, repo, strangers=False)
     path = "docs/decisions/DEC-1.md"
@@ -191,9 +191,8 @@ def test_a_clear_run_on_another_branch_prints_its_commit_and_pushes_nothing(worl
     world.git(repo, "switch", "-q", "-c", "topic")
     at = Scene(world, tmp_path, repo, strangers=False)
     remote = world.git(repo, "ls-remote", "origin", "refs/heads/main")
-    plan = world.tessr(repo, "setup", "clear", "--plan", "--json").json()
-    line = printed(ok(at.tessr("setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear"))
-    assert "; then land that commit on main (merge or pull request)" in line and "git push" not in line, line
+    line = printed(ok(at.tessr("setup", "clear"), "clear"))
+    assert line.endswith("; land that commit on main (merge or pull request)") and "git push" not in line, line
     first = commands(line)[0]
     assert at.run(first).returncode == 0, at.story()
     assert [CONFIG] == [path for paths in at.commits() for path in paths if path == CONFIG], at.story()

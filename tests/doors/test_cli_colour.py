@@ -89,7 +89,7 @@ REFUSED = b"error[E-RESOLVE-UNKNOWN]"
 def _built(world: World, name: str) -> Path:
     """A Local-mode repository: `notes` holding NOTE-1 without the `Owner` field, then its shape on new entries
     landed (one grandfathered Entry it refuses, so `status` prints one notice), and `plan`, converged at counter 0,
-    then withdrawn (`purge plan` has a ledger to plan); `README.md` citing NOTE-9; the `[mcp]` table declared; the
+    then declared no more; `README.md` citing NOTE-9; the `[mcp]` table declared; the
     commit hook installed, so that no run prints AC-303's notice of a clone with none."""
     repo = local_repo_with(world, {NOTE_1: "# NOTE-1 — One\n\nFirst.\n", README: f"# Readme\n\nSee {UNKNOWN}.\n"},
                            registries=REGISTRIES + PLAN, name=name)
@@ -244,7 +244,7 @@ HEADINGS = (b"Start a repository:", b"Every day:", b"Now and then:")
 COMMAND_NAMES = (b"init", b"setup", b"status", b"sync", b"mint", b"retire", b"adopt", b"relink", b"check", b"brief",
                  b"find", b"resolve", b"explain", b"fix", b"draft", b"registry", b"ledger", b"kb", b"system")
 SUBCOMMAND_NAMES = (b"declare", b"detect", b"validate", b"converge", b"hooks", b"agents", b"horizon", b"clear", b"renumber",
-                    b"confirm", b"name", b"start", b"move", b"migrate", b"reset", b"purge", b"restore", b"mcp", b"lsp", b"hint", b"graph", b"identity", b"engine",
+                    b"confirm", b"name", b"start", b"move", b"migrate", b"reset", b"restore", b"mcp", b"lsp", b"hint", b"graph", b"identity", b"engine",
                     b"index", b"fetch", b"pre-commit", b"pre-merge-commit", b"post-merge", b"post-rewrite", b"completion", b"complete", b"export", b"merge", b"import", b"verify", b"text")
 ACTION_NAMES = (b"close", b"open", b"status", b"stop", b"rebuild")
 """The short help's three headings and the names `tessr help --all` lists at the start of their lines (AC-283), its
@@ -448,8 +448,6 @@ def test_ac300_a_notice_label_stays_yellow_and_an_error_label_red(world):
 @pytest.mark.parametrize("argv, prompt, code", [
     pytest.param(("ledger", "reset", "notes"), b"type the registry's key (notes) to apply this reset: ", b"E-RESET-CONFIRM",
                  id="reset"),
-    pytest.param(("ledger", "purge", "plan"), b"type the registry's key (plan) to apply this purge: ", b"E-PURGE-CONFIRM",
-                 id="purge"),
 ])
 def test_ac300_the_typed_key_line_stays_red_and_ends_before_the_line(world, argv, prompt, code):
     """The line asking for the key to be typed is red, its reset written before what the person types; the wrong key

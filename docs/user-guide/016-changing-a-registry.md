@@ -97,7 +97,7 @@ Removing a Registry's tables from the configuration deletes nothing: its Ledger 
 holds a document that is not retired, every command that converges refuses `E-CONVERGE-REMOVED`.
 
 So retire each of its documents first, land that and run `tessr sync`, then remove its tables. Its numbers and its
-prefix stay taken. To free the prefix, purge the Registry afterwards (UG-18).
+prefix stay taken: declared again under its key, the Registry goes on counting.
 
 Tables removed by mistake are put back with git: the Ledger was not touched.
 

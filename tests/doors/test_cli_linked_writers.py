@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 import pytest
 
+from support.clearing import clear
 from support.landedrepo import CONFIG, FIRST, REGISTRIES, SECOND, document, unhooked, write
 from support.leading import (CITES, DEC, NAMES, NAMES_FILE, PROSE, ROWS_AND_NAMES, TASKS, changed, held, landing_place,
                              led_back, led_out, moved, standing)
@@ -208,7 +209,10 @@ def merged(clone: Clone) -> Result:
     return clone.run("kb", "merge", str(clone.world.root / "knowledge"), "--out", f"{FAR}/merged.kb.zip")
 
 
-CLEAR = confirmed("setup clear --plan", "setup clear --confirm landed")
+def CLEAR(clone: Clone) -> Result:
+    return clear(clone.world, clone.path)
+
+
 STOP = confirmed("draft stop --plan", "draft stop")
 WRITERS = [
     Writer("mint dec New", DEC), Writer("mint dec New --also Newer", DEC), Writer("mint dec New --provisional", DEC),
@@ -243,7 +247,7 @@ WRITERS = [
 ]
 """A `registry move` or `migrate` of a folder that is a link on the disk is refused as one of uncommitted changes, before it
 asks where the folder leads."""
-NO_FILE = ("setup validate", "check", "brief", "find", "status", "explain", "resolve", "ledger reset", "ledger purge",
+NO_FILE = ("setup validate", "check", "brief", "find", "status", "explain", "resolve", "ledger reset",
            "kb verify", "kb text", "kb import")
 """The commands that write no file of the working tree, those of `tessr system` beside them: a Ledger, the git directory or
 nothing."""

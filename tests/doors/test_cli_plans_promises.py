@@ -81,7 +81,7 @@ PLANS = {
     "setup detect": "+++ b/.tessera/registries.toml",
     "setup declare guides --key guides --prefix GD": "+[registries.guides]",
     "setup horizon HEAD~1": "would write the working-tree configuration",
-    "setup clear": "delete refs/tessera/alloc/notes",
+    "setup clear": "delete .tessera/registries.toml",
     "mint notes Another": "would mint NOTE-5",
     "mint lexicon Counter": "would bind into lexicon",
     "adopt docs/notes/draft.md": "would adopt NOTE-5",
@@ -94,7 +94,6 @@ PLANS = {
     "fix name": "+The Register",
     "registry move notes --path docs/records": '+path = "docs/records"',
     "ledger reset notes": "reset notes",
-    "ledger purge memos": "delete refs/tessera/alloc/memos",
     "ledger restore NOTE-4": "restore NOTE-4: retired -> active",
     "kb export all": "shown:",
 }

@@ -10,8 +10,9 @@ from pathlib import Path
 
 import pytest
 
+from support import oldrecords
 from support.ledgerlanded import ADR, CLEARED, CONFIG, FLOOR, REGISTRIES, configured, intact, land, mint, write_lf
-from support.recovery import cleared, raw_commit
+from support.recovery import raw_commit
 from support.view import ok
 
 FETCHED = ("+refs/tessera/alloc/*:refs/tessera/fetched/origin/*",)
@@ -85,11 +86,10 @@ def test_a_replaced_floor_or_witness_gives_no_number_it_records(world, end, repl
     shutil.rmtree(a / "docs/adr")
     if end == "purge":
         land(world, a, "adr is removed", without)
-        plan = ok(world.tessr(a, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
-        ok(world.tessr(a, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+        oldrecords.purged(world, a, "adr")
     else:
         land(world, a, "the documents are removed")
-        cleared(world, a, remote)
+        oldrecords.cleared(world, a)
     land(world, a, "adr is declared again", declaring)
     ref = {"purge": FLOOR, "clear": CLEARED}[end]
     recording = world.git(remote, "rev-parse", ref)

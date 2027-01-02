@@ -15,6 +15,7 @@ from pathlib import Path
 
 import pytest
 
+from support import oldrecords
 from support.check import shim
 from support.mcp import CLIENT, Mcp
 from support.regressed import rejoined, restored
@@ -380,8 +381,7 @@ def test_a_mark_a_purge_covers_refuses_nothing(world):
     for path in (other / "docs/adr").glob("*.md"):
         path.unlink()
     land(world, other, "no adr")
-    plan = ok(world.tessr(other, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
-    ok(world.tessr(other, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+    oldrecords.purged(world, other, "adr")
     (other / ".tessera/registries.toml").write_bytes(declared)
     land(world, other, "adr declared again, its Ledger not created yet")
     world.git(case.a, "fetch", "-q", "--prune", "origin")
@@ -453,7 +453,7 @@ def test_a_clone_set_to_a_fork_is_led_back_to_its_ledger_and_copies_none_there(w
 
 def test_a_resets_plan_with_only_the_deleted_ledger_to_put_back_names_both_ways_out(world):
     # refs: AC-628
-    """Where a floor records the Ledger's end, one action (tests/recovery/test_purge_undo.py)."""
+    """Where a floor records the Ledger's end, one action (tests/recovery/test_reset_way_back.py)."""
     case = lost(world)
     case.lose("deleted")
     planned = ok(world.tessr(case.a, "ledger", "reset", "adr", "--plan", "--json"), "the plan").json()
