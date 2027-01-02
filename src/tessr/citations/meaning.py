@@ -307,13 +307,10 @@ def copies(versions: Sequence[Version], version: int, answer: Answer) -> int:
     return 1 + max(versions[-1].joined(answer), *(held.answers.count(answer) for held in versions[version:]))
 
 
-def page(files: Mapping[str, str], came: Collection[str]) -> Found | Absent | Untold:
-    """Which file of an old commit was the page: `files`, each with whose the record says it is; `came`, those that a merge
-    brought in."""
+def page(files: Mapping[str, str]) -> Found | Absent | Untold:
+    """Which file of an old commit was the page: `files`, each with whose the record says it is."""
     held = [path for path, whose in files.items() if whose != ANOTHERS]
     if not held:
         return Absent("every file is another Entry's")
-    for some in ([path for path in held if files[path] == OURS], [path for path in held if path in came]):
-        if len(some) == 1:
-            return Found(some[0])
-    return Untold(tuple(held))
+    ours = [path for path in held if files[path] == OURS]
+    return Found(ours[0]) if len(ours) == 1 else Untold(tuple(held))

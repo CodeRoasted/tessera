@@ -2940,7 +2940,7 @@ class CitationJudge:
                 return meaning.OURS
             return meaning.ANOTHERS if documents is not None and documents.of_another(number, held[path]) else "nobody's"
         files = {path: whose(path) for path in held if registry.follows(path) or registry.draft_of(path) is not None}
-        match meaning.page(files, ()):
+        match meaning.page(files):
             case meaning.Found(path):
                 return (path, held[path]), registry
             case meaning.Absent():
@@ -3807,18 +3807,20 @@ class _Sections:
         return None if title is None or self.judge._compared(title) == left.title else title
 
     def lost(self, address: str, credit: str, now: str) -> bool:
-        """Whether the section that `address` named at `credit` stood in `HEAD` and its title stands at no Address now, and `now` is
-        of its Entry, or is where a line of the moves file says that it went."""
-        led, stood = self.led(address, credit, self.uncommitted), self.led(address, credit, self.tree.commit)
+        """Whether the section that `address` named at `credit` stood in `HEAD` and is not told now, and `now`, of its Entry, holds
+        another title, or is where a line of the moves file says that it went."""
+        led = self.led(address, credit, self.uncommitted)
         if not isinstance(led, _Gone) or led.astray == now:
             return isinstance(led, _Gone)
-        return isinstance(stood, str) and pending.entry_of(address) == pending.entry_of(now) and not self._titled(
-            self.title(stood, self.tree.commit), self.entry(pending.entry_of(now), self.uncommitted))
+        stood = self.led(address, credit, self.tree.commit)
+        meant = self._heading(stood, self.tree.commit) if isinstance(stood, str) else None
+        return isinstance(stood, str) and pending.entry_of(address) == pending.entry_of(now) and (
+            not meant or meant != self._heading(now, self.uncommitted))
 
-    def _titled(self, title: str | None, entry: _Entry | None) -> bool:
-        """Whether a section of `entry` that has an Address has the title `title`."""
-        return bool(title) and entry is not None and self.judge._compared(title) in {
-            self.judge._compared(section.title) for section in entry.nodes.values()}
+    def _heading(self, address: str, at: str) -> str | None:
+        """The title of the section at `address` in the version `at`, as the rule compares it."""
+        title = self.title(address, at)
+        return None if title is None else self.judge._compared(title)
 
     # -- neighbours
 
