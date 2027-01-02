@@ -2,18 +2,14 @@
 UGD-9.3.4 repairs a squash. The commit of the relink is refused, since the Citation names another section than the one
 it was written for, so the check before it must refuse too: that of the staged tree, and the commit hook's.
 
-They pass for two causes, and each has its test. `_unreached` (`citations/identity.py`) finds no break while the relink
-is not committed, so the staged check calls the Citation one that never held. `changed_nodes` (`citations/check.py`)
-counts an Entry as changed when its document is among the changed files, never when its relink line is, so the hook,
-which judges the change alone, does not look at the Citation at all.
+Two ways let it pass, and each has its test: the staged check, which reads the relink from the index, and the hook, which judges
+what the change touches.
 
 A step before the verdicts that fails raises `RuntimeError` (`arranging`), never the failure expected."""
 
 from __future__ import annotations
 
 from pathlib import Path
-
-import pytest
 
 from support.arranging import arranging
 from support.world import EXAMPLE_REGISTRIES, Result, run_bounded, write_lf
@@ -71,9 +67,6 @@ def refused(checked: Result) -> bool:
     return checked.code == 1 and REFUSED in checked.err
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "while a relink made after the moving commit is not committed, a Citation written before the move is judged as if "
-    "its section had not stood where it was written, so the staged check passes what the check of its commit refuses"))
 def test_a_wrong_section_is_refused_while_the_relink_is_staged_as_it_is_once_committed(world):
     clone = relink_staged(world)
     with arranging("a check or the commit"):
@@ -84,9 +77,6 @@ def test_a_wrong_section_is_refused_while_the_relink_is_staged_as_it_is_once_com
     assert refused(staged), f"staged: exit {staged.code}, {staged.out}{staged.err}"
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "the commit hook judges the Citations of an Entry whose document the commit changes, not of an Entry that it "
-    "relinks, so it takes a commit of the relink alone whose own check is refused"))
 def test_the_commit_hook_refuses_a_commit_of_the_relink_alone_that_leaves_a_wrong_section(world):
     clone = relink_staged(world)
     with arranging("the commit"):

@@ -95,11 +95,17 @@ class NodeTable:
     nodes: list[Node]
     errors: list[FormError]
     document: Document = field(repr=False)
+    unaddressed: list[Node] = field(default_factory=list)
+    """The headings below the title that the form gives no Address, each with none."""
 
     def find(self, address: str) -> Node | None:
         if address == self.entry_id:
             return self.root
         return next((node for node in self.nodes if node.address == address), None)
+
+    def titled(self) -> list[Node]:
+        """Every node that has a title, in the order of the document, one with no Address included."""
+        return sorted([*self.nodes, *self.unaddressed], key=lambda node: node.line)
 
 
 @dataclass(frozen=True)
@@ -856,7 +862,15 @@ def _declared(document: Document, data: bytes, entry_id: str, form: DocumentForm
         seen.setdefault(folded, node)
     nodes.sort(key=lambda node: node.line)
     errors.sort(key=lambda error: (error.line, error.column))
-    return NodeTable(entry_id, _root(document, entry_id, title, row), nodes, errors, document)
+    addressed = {node.line for node in nodes if node.kind == "heading"}
+    unaddressed = []
+    for index, heading in enumerate(sections):
+        if heading.block.start_line not in addressed:
+            node = _node(document, "", "heading", heading.block.start_line, _section_last_line(document, sections, index))
+            node.title = _one_line(heading.text or "")
+            node.body_start = _after_line(document, max(heading.block.end_line, heading.block.start_line))
+            unaddressed.append(node)
+    return NodeTable(entry_id, _root(document, entry_id, title, row), nodes, errors, document, unaddressed)
 
 
 def _keep_default(default: NodeTable, read: set[tuple[str, int]], nodes: list[Node], errors: list[FormError]) -> None:

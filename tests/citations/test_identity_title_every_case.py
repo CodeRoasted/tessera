@@ -66,8 +66,16 @@ def test_every_small_history_with_answers_ends_where_the_rule_says(first):
 
 
 def test_every_small_history_that_leaves_the_page_ends_where_the_rule_says():
-    # refs: AC-680
-    assert agreed(small.leaving()) == 23_520
+    # refs: AC-680, AC-690
+    """What a line gives holds the title that it gives there: who reads the target can tell it from a section put there since."""
+    assert agreed(small.leaving()) == 35_280
+
+
+def test_every_small_page_with_headings_of_no_address_leads_where_the_rule_says():
+    # refs: AC-688, AC-680
+    """A title is counted over every heading. A section that ends at one with no Address is asked about, and one that has its
+    Address back at a later version is not."""
+    assert agreed(small.unlabelled()) == 120_288
 
 
 def test_every_small_history_whose_first_page_nothing_tells_is_asked_or_answered():
@@ -192,7 +200,7 @@ def agreed(every) -> int:
     for count, (versions, start) in enumerate(every, 1):
         known = versions[0].page is not None
         expected = small.said(versions, start if known else None, start)
-        got = meanings.told(as_code(versions), start + 1 if known else start)
+        got = meanings.told(as_code(versions), versions[0].page[start].address if known else start)
         assert got == expected, f"{versions}, from {start}: {got}, expected {expected}"
         words.add(got[0])
     assert {"stands", "asks"} <= words, words
@@ -262,26 +270,23 @@ def test_a_merge_s_own_answer_is_one_that_it_holds_more_often_than_its_parents_t
 
 def test_every_small_folder_gives_the_page_its_absence_or_neither():
     # refs: AC-680
-    """Four files at most, each this Entry's, another's or nobody's, a merge having brought in any of them or none."""
+    """Four files at most, each this Entry's, another's or nobody's."""
     seen = 0
     for size in range(5):
         for owners in product((OURS, ANOTHERS, NOBODYS), repeat=size):
             files = dict(zip("abcd", owners))
-            for brought in product((False, True), repeat=size):
-                came = {name for name, is_in in zip("abcd", brought) if is_in}
-                alone = [[name for name in files if files[name] == OURS], [name for name in came if files[name] != ANOTHERS]]
-                expected = (next((("found", held[0]) for held in alone if len(held) == 1), None)
-                            or (("absent", None) if set(owners) <= {ANOTHERS} else ("not told", None)))
-                assert meanings.page(files, came) == expected, (files, came)
-                seen += 1
-    assert seen == 1_555
+            ours = [name for name in files if files[name] == OURS]
+            assert meanings.page(files) == (("found", ours[0]) if len(ours) == 1 else ("absent", None) if set(owners) <= {ANOTHERS}
+                                            else ("not told", None)), files
+            seen += 1
+    assert seen == 121
 
 
 def test_a_page_absent_or_not_told_has_no_truth_value():
     # refs: AC-680
     """So no `if` reads the one as the other."""
     for files in ({}, {"a.md": ANOTHERS}, {"a.md": NOBODYS}):
-        found = meanings.core().page(files, frozenset())
+        found = meanings.core().page(files)
         with pytest.raises(TypeError):
             bool(found)
 

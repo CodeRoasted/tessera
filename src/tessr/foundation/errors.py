@@ -696,13 +696,14 @@ CATALOG: dict[str, Code] = {
     "E-CITE-HISTORY": Code(
         EXIT_REFUSED,
         (
-         "A Citation was written before the oldest commit whose configuration this build reads, and no "
-         "confirmation says what it meant. Confirm it with tessr fix confirm."),
+         "A Citation was written before the oldest commit whose configuration this build reads, or in one where nothing tells "
+         "which file was the cited document, and no confirmation says what it meant. Confirm it with tessr fix confirm."),
         "docs/user-guide/008-citing.md#4-when-a-cited-heading-is-reworded-or-moved"),
     "E-CITE-DROPPED": Code(
         EXIT_REFUSED,
         (
-         "The cited section was dropped on purpose: the moves file records its move to nowhere."),
+         "The cited section was dropped on purpose, as the moves file records, or another section stands where that file says "
+         "it went."),
         "docs/user-guide-depth/008-citing-in-depth.md#3-identity-of-cited-sections"),
     "E-RENUMBER-TARGET": Code(
         EXIT_REFUSED,
@@ -1163,7 +1164,7 @@ CATALOG: dict[str, Code] = {
         "docs/user-guide/018-recovery-and-leaving.md#5-the-horizon"),
     "E-CHECK-START": Code(
         EXIT_REFUSED,
-        "A judged tree moves the horizon back or removes it, or names a horizon its history cannot hold: no first-parent commit of the default branch, beyond the identity baseline or a record no Ledger holds, or moved with another change.",
+        "A judged tree moves the horizon back or removes it, or names a horizon its history cannot hold: a commit whose check refuses a citation of a section, accepted or not, no first-parent commit of the default branch, beyond the identity baseline or a record no Ledger holds, or moved with another change.",
         "docs/user-guide/018-recovery-and-leaving.md#5-the-horizon"),
     "E-HORIZON-REMOVED": Code(
         EXIT_REFUSED,

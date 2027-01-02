@@ -1620,8 +1620,9 @@ entry or item that judged the base and that the change removes, or whose count i
   `RUL-7.2`;
 - an item of `.tessera/ignore.toml` accepts the `E-CITE-STALE` of a Citation of `REC-1.1`, moved to `REC-1.2`, and the
   change rewrites or removes `REC-1.2` alone: `E-CITE-IDENTITY` at the citing file, and `E-IGNORE-STALE`. With an entry
-  of `citations.debt` in place of the item, both checks exit 0, the new finding being debt. Both exit 0 too where a
-  `section` line of `.tessera/moves` moved `REC-1.1` to `REC-2.2`, and the change rewrites or removes `REC-2.2`;
+  of `citations.debt` in place of the item, both checks exit 0, the new finding being debt. Where a `section` line of
+  `.tessera/moves` moved `REC-1.1` to `REC-2.2`, a change that rewrites `REC-2.2` gives `E-CITE-DROPPED` and
+  `E-IGNORE-STALE`, and both checks exit 0 on one that removes it;
 - one list accepts a finding, and the change, to another list alone, takes it over: an item of `.tessera/ignore.toml` is
   added for the finding of a file that `citations.debt` lists, `E-DEBT-STALE`; or a pattern of `citations.exclude`, or
   of `citations.history`, is added for a file that an item of `.tessera/ignore.toml` names, `E-IGNORE-STALE`;
@@ -19467,8 +19468,6 @@ In a repository with `adr` declared, a Global registry, and no engine running, a
 
 ## AC-679 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
 
-Decided, not built: the search of the page.
-
 `DEC-3`, adopted at a file whose name states no number, holds sections `1`, titled `One`, and `2`. A committed line of
 `notes.md` cites `DEC-3.1`. A section titled `New` is then put above the first one. In each case, the Citation is
 `E-CITE-STALE`, expecting `DEC-3.2`:
@@ -19486,6 +19485,8 @@ Decided, not built: the search of the page.
   DEC-3.1` that its `next:` names makes `check` exit 0. A later section above it is `E-CITE-STALE`.
 - **A name is no proof.** The same history, where another file that no Ledger knows stood at a name that `DEC-3` had, its
   first section titled as the present `3.1`: the answer is the same.
+- **A number in the name is.** The same history, `DEC-3` adopted at `DEC-3.md`, and moved from there: the page is found, for
+  `check` and for `check --was`.
 - **It cannot be written.** Building the verdict `OUTSIDE` without an `Absent` raises an error, and so does the truth value
   of a page absent or not told.
 
@@ -19773,3 +19774,70 @@ about both files, `E-CITE-IDENTITY`: `old.md` from the first commit, `new.md` fr
   four where a section is put above too, no answer that the commands accept makes the other Citation silent on a section that
   it did not mean. So it is with texts that differ, and with none at five acts. With the refusal taken out it does, and with a
   question known by its title, by its title and text, or by its change alone.
+
+## AC-688 — A title is counted over every heading of its page, one with no Address included
+
+`dec` declares one label rule, `"{n}. "`, and leaves other headings with no Address. `DEC-1` holds `## 1. Scope` and `## 2.
+Rollback`, and `plan.md` cites `DEC-1.2`.
+
+- **A second section of the title.** `## 2. Rollback` becomes `## Rollback`, and a new `## 2. Rollback`, with another text, is
+  put below. `check` exits 1 with one `E-CITE-IDENTITY` at the line of `plan.md`, and `tessr fix` changes no byte. At `## 3.
+  Rollback`, put below a new `## 2. Plan`, it is the same, and no rewrite to `DEC-1.3` is offered.
+- **The label alone lost.** `## 2. Rollback` becomes `## Rollback`, and nothing else changes. The line is refused: the page
+  holds the title, and no Address leads to it. Its `next:` says to put the label back.
+- **Before the change too.** Where `HEAD` held `## Rollback` with no label beside `## 2. Rollback`, and the first is taken
+  out, the second is asked about, unless its Address and its text are kept.
+- **What does not count.** A heading inside a code block, and a title in a paragraph, are not counted.
+- Under `unlabelled = "default"`, where every heading has an Address, the verdicts are those of today.
+
+## AC-689 — The Horizon does not move past a refused citation of a section
+
+`plan.md` cites `DEC-1.2`, written for `We delete backups`. The section then reads `We keep backups for ever`, and `plan.md`
+is in `citations.debt`. All has landed at the commit C.
+
+- **Refused.** `tessr setup horizon <C>` exits 1 with `E-CHECK-START`, writes nothing, and names `plan.md:1:7`, `DEC-1.2` and the
+  title it was written for. Its `next:` is the one of that finding, then the landing. `--plan` says the same. A move written by
+  hand in the configuration is refused by `check` and by the hook.
+- **The same** where the finding is accepted in the ignore list instead of Debt.
+- **Answered.** With the line answered by `tessr fix confirm`, or taken out, and landed at D, the move to D is accepted.
+- **What stops nothing.** An accepted Citation of a whole Entry, of an id that no Ledger gave, or in a history file, and one
+  refused in a later commit than the one named.
+- **More than five** are counted: the message names the first five places and how many are left.
+
+## AC-690 — A citation whose section is gone or whose recorded move names another section is asked about
+
+`DEC-1` holds `## 1. Alpha` and `## 2. Beta`, `DEC-2` holds `## 1. Gamma`, and `plan.md` holds the line `We follow
+DEC-1.2 here.`, written for `Beta`. All is committed and green.
+
+- **Replaced after `tessr fix`.** `## 1. New` is put above `Alpha`, and `tessr fix` writes `DEC-1.3`. The title and
+  the text of section 3 are then replaced by those of `Other`. `tessr check` exits 1 with one `E-CITE-STALE` at the
+  line. Its message names `Other`, and `Beta` as the section that the line cites in `HEAD`. Its `next:` is `if you
+  meant "Other": add to this line a word that no such line holds; if you meant "Beta": take this citation out; where
+  the file takes no word: commit without this line, then write it again with the address you mean`. `tessr fix`
+  changes no file, and the commit hook refuses the commit. Each of the first two answers then gives exit 0.
+- **Moved, then replaced, in one change.** `Beta` is moved to `DEC-2.2`, and `tessr fix renumber DEC-1.2=DEC-2.2`
+  writes the line and the `section` line. Section 2 of `DEC-2` is then replaced by `Other`. `tessr check` exits 1 with
+  the same question, and so does the hook. With `Beta` put at `DEC-2.3` and `DEC-2.3` written in the line, `tessr
+  check` exits 0.
+- **Moved, landed, then replaced.** The `section` line has landed on the default branch, and a branch that did not
+  have it still cites `DEC-1.2`. Once `DEC-2.2` is `Other`, `tessr check` on that branch merged with the default
+  branch gives one `E-CITE-DROPPED`. Its message names `Beta`, `DEC-2.2` and `Other`, and its `next:` is `cite the
+  address that now holds what you meant, or remove the citation`. `tessr fix` and `tessr sync` change no byte of
+  `plan.md`.
+- **A target with no section there.** With `DEC-2.2` taken out and nothing in its place, the verdict is what it was: a
+  Citation of a section that is not there is never green.
+- **An author's choice.** With no page changed, `DEC-1.2` rewritten `DEC-1.1` by hand gives exit 0 (AC-646). With
+  `Beta` taken out of `DEC-1` and the line rewritten `DEC-2.1` by hand, `tessr check` exits 0.
+- **A title that stands twice.** Another `Beta`, with another text, is put above `Beta`, and the line is rewritten
+  `DEC-1.3` by hand. `DEC-1.3` holds the cited title and text, so `tessr check` exits 0. Its text is then replaced by a
+  third one, or `Other` is put above it, at `DEC-1.3`. Each time `tessr check` exits 1 with one `E-CITE-STALE` at the
+  line, the question of the first case.
+- **What stays silent.** From a line that cites `DEC-1.1`, for `Alpha`, `New` is put above and `tessr fix` writes
+  `DEC-1.2`. The page is then put back as in `HEAD`, where `DEC-1.2` is `Beta`. The line reads as an author's
+  correction, and `tessr check` exits 0 (AC-646).
+- **Every small history.** Over two documents of two sections and one citing line, each sequence of two page edits (a
+  section put above, replaced, or moved with its `section` line), `tessr fix`, a commit, a branch, a merge of the
+  default branch, and a landing by merge, squash or rebase ends with the line on the section it meant, or refused, but
+  where the section stands again at the Address that `HEAD` cites, as above, or where its author wrote an Address of
+  the other document by hand, with no `section` line that gives it. The same run with any one of the three clauses
+  above taken out of the rule ends with a line that is green and wrong.

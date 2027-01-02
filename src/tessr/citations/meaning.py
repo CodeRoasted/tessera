@@ -15,7 +15,8 @@ OURS, ANOTHERS = "ours", "another's"
 
 @dataclass(frozen=True, slots=True)
 class Section:
-    """A section or an item of a page: its title as the rule compares it, `""` for none, and its body hash."""
+    """A section or an item of a page: its Address, `""` for a heading that its form gives none, its title as the rule compares it,
+    `""` for none, and its body hash."""
 
     address: str
     title: str
@@ -97,11 +98,12 @@ class Version:
 
 @dataclass(frozen=True)
 class Asks:
-    """The last version before the step that does not tell, and the section's place there: None where the page, or which of two
-    sections at one Address was meant, is not told."""
+    """The last version before the step that does not tell, the section's place there, None where the page, or which of two
+    sections at one Address was meant, is not told, and the Address where the section last stood, at which it is answered."""
 
     version: int
     place: int | None
+    address: str
 
 
 @dataclass(frozen=True)
@@ -124,9 +126,11 @@ class Stands:
 
 @dataclass(frozen=True)
 class Left:
-    """The target out of the page that a line gives the section, and each question answered, the one that gives it last."""
+    """The target out of the page that a line gives the section, the title that the line gives it there, and each question answered,
+    the one that gives it last."""
 
     to: str
+    title: str
     answered: tuple[Answered, ...]
 
 
@@ -164,16 +168,16 @@ def _brought(versions: Sequence[Version], asks: int, at: int) -> list[Answer]:
     return [line for line, times in now.items() if times <= last[line] and all(held[line] < times for held in before)]
 
 
-def _ends(lines: Iterable[Answer], asked: Collection[tuple[str, str]], page: Page) -> set[int | str]:
+def _ends(lines: Iterable[Answer], asked: Collection[tuple[str, str]], page: Page) -> set[int | tuple[str, str]]:
     """Where `lines`, read one after the other, lead from `asked`, each an Address and a title: a place of `page`, which holds that
-    title once, or a target out of it."""
+    title once, or a target out of it and the title there."""
     lines = list(lines)
     reached: set[tuple[str, str]] = set()
-    ends: set[int | str] = set()
+    ends: set[int | tuple[str, str]] = set()
     pending = set(asked)
     while pending:
         led = [line for line in lines if (line.address, line.title) in pending]
-        ends.update(line.to for line in led if line.leaves)
+        ends.update((line.to, line.now) for line in led if line.leaves)
         pending = {(line.to, line.now) for line in led if not line.leaves} - reached
         reached |= pending
     for address, title in reached:
@@ -183,16 +187,15 @@ def _ends(lines: Iterable[Answer], asked: Collection[tuple[str, str]], page: Pag
     return ends
 
 
-def _answered(versions: Sequence[Version], asked: Asks, address: str) -> tuple[int, int | str] | None:
+def _answered(versions: Sequence[Version], asked: Asks) -> tuple[int, int | tuple[str, str]] | None:
     """The first version after the one that asks whose lines lead to one end, and that end: first the lines that the version
     writes itself, then, where its parents vouch for them, all those that it brings."""
-    def led(lines: list[Answer], page: Page) -> int | str | None:
+    def led(lines: list[Answer], page: Page) -> int | tuple[str, str] | None:
         if asked.place is None:
-            lines = [line for line in lines if line.address == line.to == address and line.title == line.now]
-            meant = {(address, line.title) for line in lines}
+            lines = [line for line in lines if line.address == line.to == asked.address and line.title == line.now]
+            meant = {(asked.address, line.title) for line in lines}
         else:
-            section = versions[asked.version].page[asked.place]
-            meant = {(section.address, section.title)}
+            meant = {(asked.address, versions[asked.version].page[asked.place].title)}
         ends = _ends(lines, meant, page)
         return ends.pop() if len(ends) == 1 else None
 
@@ -220,7 +223,7 @@ def _written(versions: Sequence[Version], address: str) -> list[str]:
              or _written(versions, address) == [versions[-1].page[result.place].title],
              message="a citation that no answer leads means the title it was written for")
 @deal.ensure(lambda versions, address, result: not isinstance(result, Stands)
-             or len(_places(versions[-1].page, versions[-1].page[result.place].address)) == 1,
+             or (held := versions[-1].page[result.place].address) != "" and len(_places(versions[-1].page, held)) == 1,
              message="a citation that stands is at an address that one section holds")
 def follow(versions: Sequence[Version], address: str) -> Stands | Asks | Left | Absent:
     """What a Citation of `address`, written in the first of `versions`, means in the last one."""
@@ -239,20 +242,18 @@ def follow(versions: Sequence[Version], address: str) -> Stands | Asks | Left | 
         there = None if place is None else step(versions[at].beside(versions[at + 1]), versions[at + 1].beside(versions[at]), place)
         to = at + 1
         if there is None:
-            asked = Asks(at, place)
-            answer = _answered(versions, asked, address)
+            asked = Asks(at, place, address)
+            answer = _answered(versions, asked)
             if answer is None:
                 return asked
             to, there = answer
             answered += (Answered(asked, to),)
-            if isinstance(there, str):
-                return Left(there, answered)
-        now = versions[to].page[there]
-        if now.address != (address if place is None else versions[at].page[place].address):
-            moved = to
+            if isinstance(there, tuple):
+                return Left(*there, answered)
         at, place = to, there
-    shared = len(_places(versions[at].page, versions[at].page[place].address)) > 1
-    return Asks(at, place) if shared else Stands(place, moved, answered)
+        if (now := versions[at].page[place].address) not in ("", address):
+            address, moved = now, at
+    return Stands(place, moved, answered) if _places(versions[at].page, address) == [place] else Asks(at, place, address)
 
 
 def _namesakes(written: Version, address: str, other: Version) -> list[Section] | None:
@@ -306,13 +307,10 @@ def copies(versions: Sequence[Version], version: int, answer: Answer) -> int:
     return 1 + max(versions[-1].joined(answer), *(held.answers.count(answer) for held in versions[version:]))
 
 
-def page(files: Mapping[str, str], came: Collection[str]) -> Found | Absent | Untold:
-    """Which file of an old commit was the page: `files`, each with whose the record says it is; `came`, those that a merge
-    brought in."""
+def page(files: Mapping[str, str]) -> Found | Absent | Untold:
+    """Which file of an old commit was the page: `files`, each with whose the record says it is."""
     held = [path for path, whose in files.items() if whose != ANOTHERS]
     if not held:
         return Absent("every file is another Entry's")
-    for some in ([path for path in held if files[path] == OURS], [path for path in held if path in came]):
-        if len(some) == 1:
-            return Found(some[0])
-    return Untold(tuple(held))
+    ours = [path for path in held if files[path] == OURS]
+    return Found(ours[0]) if len(ours) == 1 else Untold(tuple(held))

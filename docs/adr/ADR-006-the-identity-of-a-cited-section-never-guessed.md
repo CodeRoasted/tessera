@@ -49,6 +49,8 @@ stopped for editing a section nobody cites.
     | as in `HEAD` | `HEAD`'s, with the commit that wrote it, whatever other Address changed on the line |
     | the Address that its section has now | repaired |
     | another section of the same Entry, and its section has moved | asked about |
+    | another section of the same Entry, and its section stood in `HEAD` and nothing tells where it is now | asked about, unless that other section holds the cited title and text |
+    | the Address that a `section` line gives its section, where another title stands | asked about |
     | anything else | the author's writing: it means what its Address holds now |
 
   - **Lines alike are repaired together, or not at all.** In a list of bare ids or a table, the repair of `- DEC-1.1`
@@ -598,8 +600,9 @@ stopped for editing a section nobody cites.
   the page are read one after the other, along the first-parent history, from the commit that wrote the line to the
   Judged tree, each in the Document form that its commit declares. At each version that changes the page:
   - **The section is where its title stands**, if each of the two versions holds that title once, counted over every
-    section of the version, one whose Address another shares included. At the same Address, the Citation resolves. At
-    another, it is `E-CITE-STALE`, which `tessr fix` rewrites. The message says nothing of its text, which decides nothing.
+    heading of the version, one with no Address and one whose Address another shares included. A title that stands
+    without an Address is asked about. At the same Address, the Citation resolves. At another, it is `E-CITE-STALE`,
+    which `tessr fix` rewrites. The message says nothing of its text, which decides nothing.
   - **Where a version holds the title several times**, or the section has none, the section is at its Address only if
     its title and its text have not changed, and no other section has both, before or after. Otherwise it is asked, and
     the `next:` line first asks to give the other section another title.
@@ -686,10 +689,10 @@ stopped for editing a section nobody cites.
   - `check` follows the lines of the tree it judges, and no other's. At a breaking step, the lineage of
     the node at `<from>` with the title `<from-title>` continues at the node of `<to>` whose title is
     `<to-title>`. Each Citation of it is then `E-CITE-STALE`, with its exact fix, in every tree that
-    holds both the step and the line.
-  - A move to the Entry ends the lineage at the Entry: its citations are `E-CITE-STALE`, to the Entry's
-    id. A move to `-` ends it there: its citations are `E-CITE-DROPPED`, naming the title they meant, and
-    no rewrite is offered.
+    holds both the step and the line. Where another title stands at `<to>`, the section moved there was replaced since:
+    each Citation of it is `E-CITE-DROPPED`, naming both titles, with no rewrite.
+  - A move to the Entry ends the lineage there: its citations are `E-CITE-STALE`, to the Entry's id. A move to `-`
+    ends it too: its citations are `E-CITE-DROPPED`, naming the title they meant, with no rewrite.
   - Lines in conflict (above) are each refused, and none is followed. Each names the first five others, in line order,
     then how many are left: `<target> here, another at line 2, 3, 4, 5, 6 and <k> more`. So it is for each kind of line
     that can conflict.
@@ -746,8 +749,9 @@ stopped for editing a section nobody cites.
     step.
   - **The page of an old commit is found, absent by a proof, or not told** (AC-679). The meaning of a Citation
     is read at its introducing commit, in the configuration that commit declares. Where the chain does not hold that
-    commit, the Ledger's record comes first: its texts, its titles and its grants of drafts
-    say of each file of the storage whether it is this Entry's, another's or nobody's. Where it does not name one file, and
+    commit, the first of these that knows a file of the storage says whether it is this Entry's, another's or nobody's: the
+    texts that the Ledger records, the number that the file's name states, the drafts granted, the titles recorded. It is
+    one rule, for a page that `--was` reads too. Where they do not name one file, and
     the commit is one of a merged branch, the page is the file that the merge brought in: the one of the same name, or the
     one that came whole under another name, never a file recorded for another Entry. Else it is absent or not told.
     - **Found**: one file, and one only, is this Entry's. Its page and the oldest one of the chain are compared as one step.
@@ -1090,8 +1094,9 @@ stopped for editing a section nobody cites.
   - **Verified when declared, by the gate.** A tree that moves the start is refused **`E-CHECK-START`** (exit 1, at
     `.tessera/registries.toml#horizon.start`, before C2) unless: S is a first-parent commit of the default branch; S
     descends from the current start (below); the identity baseline, when declared, descends from S; `check --tree S`
-    passes the identity baseline's verification at S; and every Ledger is caught up to S, every move, relink and
-    removal that S's first-parent history proves being recorded by `tessr sync` (`next: tessr sync`). A move lands
+    passes the identity baseline's verification at S; every Ledger is caught up to S, every move, relink and
+    removal that S's first-parent history proves being recorded by `tessr sync` (`next: tessr sync`); and no Citation of a
+    section is refused at S, one accepted as Debt or ignored included. A move lands
     alone, since it frees numbers: anything else in the same commit is refused `E-CHECK-START`, its `next:` landing the
     rest first, then the move.
   - **Never back** (RUL-158.3). A move to a commit that does not descend from the current start is refused
@@ -1375,3 +1380,6 @@ stopped for editing a section nobody cites.
 - AC-680 — The rule of a cited section is one pure function, checked on every small page, and its model is run
 - AC-686 — A merge in progress is finished by the answer given in it, and its check reads no more history than its commit's
 - AC-687 — One answer serves one question
+- AC-688 — A title is counted over every heading of its page, one with no Address included
+- AC-689 — The Horizon does not move past a refused citation of a section
+- AC-690 — A citation whose section is gone or whose recorded move names another section is asked about

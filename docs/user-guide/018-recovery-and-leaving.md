@@ -79,6 +79,10 @@ tessr setup horizon <commit> --plan
 The plan prints the numbers that the move leaves unread: those of deleted documents that no Ledger recorded. Run it without `--plan`, then commit and land the configuration as its `next:`
 says. Before the change lands, git undoes it. Once it has landed, the Horizon never moves back.
 
+The move is refused `E-CHECK-START` when `tessr check` refuses a citation of a section at the commit you name, even one
+that your ignore list or `citations.debt` accepts. Its `next:` is the one of that finding: answer it, land the answer,
+and name the commit that holds it.
+
 The move is refused `E-HORIZON-REMOVED` when it passes the removal of a document whose number nothing else records.
 Its `next:` is `tessr setup converge`, which records the number in the Ledger. For a number above the Ledger's counter,
 it prints the two ways of UG-17.5 instead.

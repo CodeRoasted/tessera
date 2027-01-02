@@ -1476,7 +1476,7 @@ class History:
 
 @dataclass(frozen=True)
 class NodeFacts:
-    """A node's address, slot, title and body hash as written (the `<body>` of an answer), for a title holding a link destination
+    """A node's address, `""` for a heading that its form gives none, slot, title and body hash as written (the `<body>` of an answer), for a title holding a link destination
     its masked title (ADR-6.2), the title the same node has in the document's masked form (`markdown.masked_form`), and where its
     first line starts in the document, which says that two Document forms read one node."""
 
@@ -1620,22 +1620,23 @@ def body_identity(git: Git, body: bytes) -> str:
 
 def held_once(nodes: Iterable[Any]) -> list:
     """The nodes whose Address no other one has (ADR-8.2, RUL-167.3): a Citation names one of these."""
-    nodes = list(nodes)
+    nodes = [node for node in nodes if node.address]
     held = Counter(node.address for node in nodes)
     return [node for node in nodes if held[node.address] == 1]
 
 
 def node_facts(git: Git, data: bytes, entry_id: str, registry: Registry) -> list[NodeFacts] | None:
     """Every node of a document under the registry's form as the desired state declares it. A document whose form is
-    refused keeps the nodes its form still reads (ADR-8.2, RUL-167.3), two that share an Address included: a title is counted
-    over all of them."""
+    refused keeps the nodes its form still reads (ADR-8.2, RUL-167.3): a title is counted over all of them, two that share an
+    Address and a heading with none included."""
     table = None if registry.is_file else heading_table(data, entry_id, registry.form)
     if table is None:
         table = node_table(data, entry_id, registry.form, registry.slugs, row=registry.is_file)
-    masked = _masked_titles(data, entry_id, registry, table.nodes)
+    nodes = table.titled()
+    masked = _masked_titles(data, entry_id, registry, nodes)
     return [NodeFacts(node.address, node.slot, node.title, body_identity(git, data[min(node.body_start, node.end):node.end]),
                       masked[place], node.start)
-            for place, node in enumerate(table.nodes)]
+            for place, node in enumerate(nodes)]
 
 
 def _masked_titles(data: bytes, entry_id: str, registry: Registry, nodes: list) -> list[str | None]:
@@ -1649,12 +1650,12 @@ def _masked_titles(data: bytes, entry_id: str, registry: Registry, nodes: list) 
     form = masked_form(data)
     if form is None:
         return none
-    other = node_table(form, entry_id, registry.form, registry.slugs, row=registry.is_file)
-    if [node.address for node in other.nodes] != [node.address for node in nodes]:
+    other = node_table(form, entry_id, registry.form, registry.slugs, row=registry.is_file).titled()
+    if [node.address for node in other] != [node.address for node in nodes]:
         raise fail("E-ENGINE-INTERNAL", entry_id, "masking a document's link destinations changed its nodes",
-                   "the same addresses in the masked form", ", ".join(node.address for node in other.nodes),
+                   "the same addresses in the masked form", ", ".join(node.address for node in other),
                    "report this document to the Tessera maintainers")
-    return [masked.title if "](" in node.title else None for node, masked in zip(nodes, other.nodes)]
+    return [masked.title if "](" in node.title else None for node, masked in zip(nodes, other)]
 
 
 # -- verdicts ---------------------------------------------------------------------------------------------
@@ -1678,12 +1679,19 @@ class Verdict:
     answered: tuple[tuple[str, str], ...] = ()
     """The Address and the title of each section that a line of the moves file answered for on the way."""
     namesakes: tuple[str, ...] = ()
-    """The other sections of the judged tree that have the title of the one now at `broken_at`: an answer counts for none."""
+    """The Addresses of the other sections of the judged tree that have the title of the one now at `broken_at`, `""` for a heading
+    that has none: an answer counts for none."""
     copies: Callable[[SectionMove | Confirmation], int] | None = field(default=None, compare=False)
     """For a refusal that a line answers: how many times that line is added to the moves file."""
     question: tuple[str, ...] = ()
     """For a step that does not tell: that step, its document, and the version that it is asked from, where the page's chain does
     not hold it. For a history that does not tell: the commit that wrote the line. One answer serves one question (ADR-6.2)."""
+    absent: meaning.Absent | None = None
+    """For `OUTSIDE`, and for it alone: the proof that the section was not there (ADR-6.2)."""
+
+    def __post_init__(self) -> None:
+        if (self.kind == OUTSIDE) != isinstance(self.absent, meaning.Absent):
+            raise TypeError("a verdict is OUTSIDE by the proof of an absent section, and by nothing else")
 
 
 def _unsure(verdict: Verdict, entry: _Entry) -> Verdict:
@@ -1767,9 +1775,14 @@ def introducing(attribution: str) -> str:
     return attribution
 
 
+BARE = "the heading with no address"
+
+
 def another_title(addresses: Sequence[str]) -> str:
-    """What gives the section asked about a title of its own: the sections at `addresses` have it too."""
-    return f"give {listed_in_next(addresses, 'section')} another title"
+    """What gives the section asked about a title of its own: the sections at `addresses`, `""` for none, have it too."""
+    addressed = [address for address in addresses if address]
+    listed = [listed_in_next(addressed, "section")] if addressed else []
+    return f"give {' and '.join([*listed, *([BARE] if len(addressed) < len(addresses) else [])])} another title"
 
 
 def _record(found: meaning.Stands | meaning.Asks | meaning.Absent) -> list[Any]:
@@ -1778,7 +1791,7 @@ def _record(found: meaning.Stands | meaning.Asks | meaning.Absent) -> list[Any]:
         case meaning.Stands():
             return ["stands", found.place, found.moved]
         case meaning.Asks():
-            return ["asks", found.version, found.place]
+            return ["asks", found.version, found.place, found.address]
     return ["absent", found.proof]
 
 
@@ -2872,7 +2885,7 @@ class CitationJudge:
         """`origin`, of a line of an old tip, from the step on that its section enters by (`meaning.enters`)."""
         tip, introduced = entry.timeline.tip, origin.introduced
         route = self._route(entry, introduced, origin, address)
-        fork = self.history.fork(tip, introduced) if route is not None else None
+        fork = self.history.fork(tip, introduced) if isinstance(route, _Route) else None
         if fork is None:
             return origin
         parted, labels = self.history.first_parent(tip)[fork], {label for label, *_ in origin.steps}
@@ -2893,25 +2906,41 @@ class CitationJudge:
 
     def _page_at(self, entry: _Entry, commit: str) -> tuple[tuple[str, str], Registry]:
         """The entry's (path, document id) at `commit` of the chain, and its declaration: below the oldest change that the
-        timeline knows, by the Ledger's record (`meaning.page`)."""
+        timeline knows, by the search of the page (`_stood`)."""
         state, owner = entry.timeline.owned_at(commit)
         if state is not None:
             return state, owner
-        declared = self._declared_by(entry, commit)
-        if declared is None:
-            return _NOT_TOLD, entry.registry
-        registry, relinked = declared.get(entry.registry.key, entry.registry), entry.relinked
-        if registry.is_file:
-            page = self._page_in(entry, commit)
-            return _NO_PAGE if page is None else (registry.path, page.document), registry
-        held = {path: blob for path, blob in self.history.listing(commit, registry.path).items() if registry.follows(path)}
+        return (_NOT_TOLD, entry.registry) if self._declared_by(entry, commit) is None else self._stood(entry, commit)
 
-        def whose(path: str, blob: str) -> str:
-            if relinked.owned(commit, path, blob):
+    def _stood(self, entry: _Entry, commit: str) -> tuple[tuple[str, str], Registry]:
+        """The entry's (path, document id) in the tree of `commit`, which its timeline does not hold, and the declaration it is read
+        under, that commit's (`meaning.page`). The Ledger's record of the texts tells whose a file is, then the number that its name
+        states, a draft's once granted, then the record of the titles."""
+        declared, number, documents = self._declared_by(entry, commit), entry.relinked.number, entry.relinked.documents
+        registry = entry.registry if declared is None else declared.get(entry.registry.key, entry.registry)
+        held = self.history.listing(commit, registry.path)
+
+        def grants(draft: str | None) -> bool:
+            return draft is not None and self._granted_ids.get(entry.registry.declared_form(draft)) == entry.entry_id
+        if registry.is_file:
+            key = self._row_key(held[registry.path], registry, split_row_id(entry.tree_blob)[1], number) \
+                if registry.path in held else None
+            if key is None and registry.path in held:
+                key = next((row.key for row in self._rows(held[registry.path], registry).rows
+                            if grants((drafts.row_draft(registry, row) or (None,))[0])), None)
+            return _NO_PAGE if key is None else (registry.path, row_id(held[registry.path], key)), registry
+
+        def whose(path: str) -> str:
+            known = documents.of_text(held[path]) if documents is not None else None
+            if known is None and registry.is_candidate(path):
+                known = registry.bears(registry.locator(path))
+            if known is not None or (draft := registry.draft_of(path)) is not None:
+                return meaning.OURS if known == number or known is None and grants(draft) else meaning.ANOTHERS
+            if entry.relinked.owned(commit, path, held[path]):
                 return meaning.OURS
-            another = relinked.documents is not None and relinked.documents.of_another(relinked.number, blob)
-            return meaning.ANOTHERS if another else "nobody's"
-        match meaning.page({path: whose(path, blob) for path, blob in held.items()}, ()):
+            return meaning.ANOTHERS if documents is not None and documents.of_another(number, held[path]) else "nobody's"
+        files = {path: whose(path) for path in held if registry.follows(path) or registry.draft_of(path) is not None}
+        match meaning.page(files):
             case meaning.Found(path):
                 return (path, held[path]), registry
             case meaning.Absent():
@@ -3057,25 +3086,25 @@ class CitationJudge:
                 SHALLOW_NEXT, path=citation.path))
         now = entry.nodes.get(address)
         if attribution == TREE:
-            return Verdict(citation, RESOLVES if now is not None else OUTSIDE, now.title if now else None,
-                           now.title if now else None, uncommitted=now is None)
+            return Verdict(citation, RESOLVES, now.title, now.title) if now is not None else Verdict(
+                citation, OUTSIDE, uncommitted=True, absent=meaning.Absent("the line is the judged tree's own"))
         verified = attribution.startswith(BASELINE_MARK) and not self._uncovered
         if introducing(attribution) != attribution and self.state.in_history(citation.path):
-            return Verdict(citation, OUTSIDE)
+            return Verdict(citation, OUTSIDE, absent=meaning.Absent("the floor of a history file is where its history starts"))
         whole = leftout.whole()
         if origin is not None and origin.entering:
             origin = self._entering(entry, origin, address)
         route = self._route(entry, introducing(attribution), origin, address, verified)
-        if route is None:
-            return Verdict(citation, OUTSIDE)
+        if isinstance(route, meaning.Absent):
+            return Verdict(citation, OUTSIDE, absent=route)
         steps, found = self._read_through(entry, route, address, sections)
         if isinstance(found, meaning.Absent):
-            return Verdict(citation, OUTSIDE)
+            return Verdict(citation, OUTSIDE, absent=found)
         if isinstance(found, meaning.Asks):
             return self._told_nothing(citation, entry, route, steps, sections) if found.place is None \
                 else self._asked(citation, entry, route, steps, found, origin, sections)
-        answered = tuple((node.address, node.title) for asked in (one.asked for one in found.answered)
-                         if asked.place is not None for node in [self._nodes_of(entry, steps[asked.version])[asked.place]])
+        answered = tuple((asked.address, self._nodes_of(entry, steps[asked.version])[asked.place].title)
+                         for asked in (one.asked for one in found.answered) if asked.place is not None)
         if isinstance(found, meaning.Stands):
             stood = self._nodes_of(entry, steps[-1])[found.place]
             target, title, moved = stood.address, stood.title, found.moved
@@ -3089,52 +3118,58 @@ class CitationJudge:
         at = moved if asked is None else asked.version + 1
         label = steps[at].label
         step, under_way = self._step_name(label, origin), label == CHANGE and not (origin.made and origin.enters_by(label))
-        if target == DROPPED_TARGET:
-            dropped = "drops" if under_way else "dropped"
+        moves = f"{'moves' if under_way else 'moved'} to {target}"
+        another = sections.replaced(found, TREE) if isinstance(found, meaning.Left) else None
+        if target == DROPPED_TARGET or another is not None:
             node = self._nodes_of(entry, steps[asked.version])[asked.place]
+            lost = ("drops" if under_way else "dropped") if another is None else f"{moves}, which holds {_quote(another)} now"
             diagnostic = Diagnostic("E-CITE-DROPPED", citation.location,
-                                    f"{address} cites {_quote(node.title)}, which {step} {dropped}",
-                                    f"a section that holds {_quote(node.title)}", "none",
+                                    f"{address} cites {_quote(node.title)}, which {step} {lost}",
+                                    f"a section that holds {_quote(node.title)}", "none" if another is None else _quote(another),
                                     "cite the address that now holds what you meant, or remove the citation",
                                     path=citation.path)
-            return Verdict(citation, DROPPED, cited, node.title, None, diagnostic, node.address, node.title,
+            return Verdict(citation, DROPPED, cited, node.title, None, diagnostic, asked.address, node.title,
                            broken_body=node.body, answered=answered)
         why = ", as the moves file records" if asked is not None else ""
         diagnostic = Diagnostic("E-CITE-STALE", citation.location,
-                                f"{address} cites {_quote(cited)}, which {step} {'moves' if under_way else 'moved'} to "
-                                f"{target}{why}", target, address, STALE_NEXT,
+                                f"{address} cites {_quote(cited)}, which {step} {moves}{why}", target, address, STALE_NEXT,
                                 rewrites=(citation.rewritten(target, _follows(entry, steps, at, bool(found.answered))),), path=citation.path)
         stale = Verdict(citation, STALE, cited, title, target, diagnostic, answered=answered)
         return stale if whole() else _unsure(stale, entry)
 
     def _asked(self, citation: Citation, entry: _Entry, route: _Route, steps: Sequence[_Step], asked: meaning.Asks,
                origin: _Origin | None, sections: _Sections) -> Verdict:
-        """`E-CITE-IDENTITY`: the step after `asked` does not tell where the section is, and no line of the moves file does; or
-        another section of the judged tree has its Address."""
-        address, node = citation.address, self._nodes_of(entry, steps[asked.version])[asked.place]
+        """`E-CITE-IDENTITY`: the step after `asked` does not tell where the section is, and no line of the moves file does; or no
+        Address of the judged tree leads to it alone."""
+        address, at, node = citation.address, asked.address, self._nodes_of(entry, steps[asked.version])[asked.place]
         first = self._node_at(steps[0], entry, address)
         cited = first.title if first is not None else node.title
+        if asked.version + 1 == len(steps) and not node.address:
+            return Verdict(citation, IDENTITY, cited, node.title, diagnostic=Diagnostic(
+                "E-CITE-IDENTITY", citation.location, f"{address} cites {_quote(node.title)}, a heading with no label now, so no "
+                "address leads to it", f"the label of {_quote(node.title)}", "none", "put back the label of "
+                f"{title_in_next(node.title, 'the heading named above')}, or take this citation out", path=citation.path))
         if asked.version + 1 == len(steps):
             return Verdict(citation, IDENTITY, cited, node.title, diagnostic=Diagnostic(
-                "E-CITE-IDENTITY", citation.location, f"{address} cites {_quote(node.title)}; two sections hold {node.address} "
-                "now, so Tessera cannot tell them apart", f"one section at {node.address}", "two",
+                "E-CITE-IDENTITY", citation.location, f"{address} cites {_quote(node.title)}; two sections hold {at} "
+                "now, so Tessera cannot tell them apart", f"one section at {at}", "two",
                 f"repair the form at {place_in_next(sections.refused_form(entry))}, then check again: tessr check", path=citation.path))
         broke = steps[asked.version + 1]
-        step, there = self._step_name(broke.label, origin), self._node_at(broke, entry, node.address)
+        step, there = self._step_name(broke.label, origin), self._node_at(broke, entry, at)
         if there is not None:
             changed = [f"the title {_quote(there.title)}"] if there.title != node.title else []
             if there.body != node.body:
                 changed.append("a different body")
-            what = (f"{step} gives {node.address} {' and '.join(changed) or 'a section another section copies'}, so Tessera "
+            what = (f"{step} gives {at} {' and '.join(changed) or 'a section another section copies'}, so Tessera "
                     "cannot prove it is the same section")
             held = _quote(there.title)
         else:
             what = f"{step} removes it and no section is proven to be it"
-            held = f"no section at {node.address}"
-        now, namesakes = self._now(entry, node.address)
-        choice = f"if the section moved: tessr fix renumber --plan {operand(node.address)}=<its new address>"
+            held = f"no section at {at}"
+        now, namesakes = self._now(entry, at)
+        choice = f"if the section moved: tessr fix renumber --plan {operand(at)}=<its new address>"
         if now is not None:
-            choice += f"; if it is the same section renamed: tessr fix confirm --plan {operand(node.address)}"
+            choice += f"; if it is the same section renamed: tessr fix confirm --plan {operand(at)}"
         choice += "; if it was taken out: take this citation out"
         if namesakes:
             choice = f"{another_title(namesakes)} first; then, {choice}"
@@ -3143,7 +3178,7 @@ class CitationJudge:
         written, entered, *_ = (*route.apart, *route.chain)
         off_chain = route.apart or route.introduced not in self.history.positions(entry.timeline.tip)
         apart = not asked.version and off_chain and written.page != entered.page
-        return Verdict(citation, IDENTITY, cited, node.title, None, diagnostic, node.address, node.title,
+        return Verdict(citation, IDENTITY, cited, node.title, None, diagnostic, at, node.title,
                        now.title if now is not None else None, node.body, namesakes=namesakes,
                        copies=partial(self._copies, entry, route, address, sections),
                        question=(broke.label, broke.document, route.introduced if apart else ""))
@@ -3151,7 +3186,7 @@ class CitationJudge:
     def _told_nothing(self, citation: Citation, entry: _Entry, route: _Route, steps: Sequence[_Step],
                       sections: _Sections) -> Verdict:
         """`E-CITE-HISTORY`: nothing tells the page that the line cites, for a line older than the readable boundary (ADR-6.2), or
-        two sections held its Address there."""
+        where no file is told to be the document, or two sections held its Address there."""
         address, cited = citation.address, operand(citation.address)
         now, namesakes = self._now(entry, address)
         choice = (f"if it meant {title_in_next(now.title, f'what {cited} holds there')}: tessr fix confirm {cited}; else cite "
@@ -3164,7 +3199,10 @@ class CitationJudge:
         else:
             held = self._node_at(steps[1], entry, address)
             holds = f"{address} holds {_quote(held.title)}" if held is not None else f"{address} holds no section"
-            if route.boundary == TREE:
+            if route.boundary is None:
+                message = f"{written}, where nothing tells which file was {entry.entry_id}; at {self._step_name(steps[1].label)}, {holds}"
+                found = "no file known to be the document"
+            elif route.boundary == TREE:
                 message = f"{written}; this build reads no configuration older than your change; in your change, {holds}"
             else:
                 which = (f"where the history Tessera follows for {entry.entry_id} starts" if route.starts
@@ -3191,9 +3229,10 @@ class CitationJudge:
         answer = self._answer(line)
         return meaning.copies(versions, meaning.follow(versions, address).version, answer) - versions[-1].answers.count(answer)
 
-    def _route(self, entry: _Entry, introduced: str, origin: _Origin, address: str, verified: bool = False) -> _Route | None:
-        """The versions between the commit `introduced`, which wrote a line that cites `address`, and the judged tree; None where the
-        Entry's page did not stand there."""
+    def _route(self, entry: _Entry, introduced: str, origin: _Origin, address: str, verified: bool = False
+               ) -> _Route | meaning.Absent:
+        """The versions between the commit `introduced`, which wrote a line that cites `address`, and the judged tree, the first of
+        them not told where nothing tells which file was the Entry's page; `Absent` where that did not stand there."""
         tip, history = entry.timeline.tip, self.history
         boundary = history.readable_boundary(tip) if tip is not None and not verified else None
         if boundary is not None and (boundary == TREE or history.before(tip, boundary, introduced)) \
@@ -3203,14 +3242,13 @@ class CitationJudge:
         if state is not None:
             reader = self._reader(owner, self._declared_by(entry, introduced))
             return self._chained(entry, introduced, (introduced, state[1], owner, reader), after, verified=verified)
-        written, changes = self._page_in(entry, introduced), entry.timeline.changes
-        if written is not None and origin.entering:
-            return self._chained(entry, introduced, (introduced, written.document, entry.registry, written.reader), origin.steps,
-                                 verified=verified)
-        if written is None or not changes or changes[-1].before is not None:
-            return None
-        chain = self._chain_from(entry, changes[-1].commit, address)
-        return None if chain is None else self._chained(entry, introduced, *chain, apart=(written,), verified=verified)
+        page, owner = self._stood(entry, introduced)
+        if page == _NO_PAGE or not origin.steps:
+            return meaning.Absent(f"{introduced[:12]} holds no page of {entry.entry_id}")
+        written = _Step(introduced, None if page == _NOT_TOLD else page[1], self._reader(owner, self._declared_by(entry, introduced)))
+        (label, state, owner), *after = origin.steps
+        reader = owner if label == CHANGE else self._reader(owner, self._declared_by(entry, label))
+        return self._chained(entry, introduced, (label, state[1], owner, reader), after, apart=(written,), verified=verified)
 
     def _route_past(self, entry: _Entry, introduced: str, boundary: str, address: str) -> _Route:
         """The versions of a line older than `boundary`, its readable boundary (ADR-6.2): nothing tells the page where it was
@@ -3239,34 +3277,10 @@ class CitationJudge:
                  after: Sequence[tuple[str, tuple[str, str], Registry]], apart: tuple[_Step, ...] = (), **how: Any) -> _Route:
         """The route from the document `origin` names, through the steps `after` it, read once for every Citation of the Entry that
         one commit introduced and one step brings."""
-        slot = (introduced, *origin[:2], after[0][0] if after else "", *how.values())
+        slot = (introduced, *origin[:2], after[0][0] if after else "", *apart, *how.values())
         if slot not in entry.routes:
             entry.routes[slot] = _Route(introduced, apart, self._steps_from(entry, origin, after), origin, tuple(after), **how)
         return entry.routes[slot]
-
-    def _page_in(self, entry: _Entry, commit: str) -> _Step | None:
-        """The Entry's page in `commit`'s tree, found and read in the configuration `commit`
-        declares (the Entry's own declaration where it declares none this build reads): the file its storage's
-        template numbers as the Entry's, or for a file registry the Entry's row in that file; None when there is
-        none."""
-        declared = self._declared_by(entry, commit)
-        found = declared.get(entry.registry.key) if declared is not None else None
-        registry = found if found is not None else entry.registry
-        number = entry.registry.id_number(entry.entry_id)
-        blobs = self.history.listing(commit, registry.path)
-        if registry.is_file:
-            if registry.path not in blobs:
-                return None
-            older = self._row_key(blobs[registry.path], registry, split_row_id(entry.tree_blob)[1], number)
-            if older is None:
-                return None
-            document = row_id(blobs[registry.path], older)
-        else:
-            paths = _numbered(registry, blobs, number)
-            if len(paths) != 1:
-                return None
-            document = blobs[paths[0]]
-        return _Step(commit, document, self._reader(registry, declared))
 
     # -- what the versions say (`meaning`)
 
@@ -3279,12 +3293,9 @@ class CitationJudge:
             return steps, found
         held = self._answers_in(entry, route.chain[-1] if entry.timeline.extra else _Step(entry.timeline.tip, None, entry.registry),
                                 True, sections)
-        if found.place is None:
-            answerable = any(line.address == line.to == address and line.title == line.now for line in held)
-        else:
-            asked = self._page(entry, steps[found.version])[found.place]
-            answerable = any((line.address, line.title) == (asked.address, asked.title) for line in held)
-        if not answerable:
+        asked = None if found.place is None else self._page(entry, steps[found.version])[found.place].title
+        if not any(line.address == found.address and (line.title == asked if asked is not None
+                                                      else (line.to, line.now) == (address, line.title)) for line in held):
             return steps, found
         steps, versions = self._answered(entry, route, address, sections)
         return steps, meaning.follow(versions, address)
@@ -3295,7 +3306,7 @@ class CitationJudge:
         Provisional id that a title writes is granted."""
         steps = route.pages
         if steps[0].document is None:
-            return steps, meaning.Asks(0, None)
+            return steps, meaning.Asks(0, None, address)
         key = {"entry": entry.entry_id, "address": address, "versions": route.digest}
         cached = self.index.get("lineage", key)
         if cached is not None and Granted(self._finals, self.state.as_declared).holds(cached["seen"]):
@@ -3379,12 +3390,13 @@ class CitationJudge:
 
     # -- the answers
 
-    def _answer(self, line: SectionMove | Confirmation) -> meaning.Answer:
-        """A line of the moves file as the rule reads it, its titles compared as a section's are."""
-        granted = Granted(self._finals, self.state.as_declared)
+    def _compared(self, title: str) -> str:
+        """A title as the rule compares it, as a section's is."""
+        return _unlabelled(Granted(self._finals, self.state.as_declared)(_masked(title)))
 
-        def compared(title: str) -> str:
-            return _unlabelled(granted(_masked(title)))
+    def _answer(self, line: SectionMove | Confirmation) -> meaning.Answer:
+        """A line of the moves file as the rule reads it."""
+        compared = self._compared
         if isinstance(line, Confirmation):
             return meaning.Answer(line.address, compared(line.source_title), line.address, compared(line.target_title),
                                   line.source_body)
@@ -3448,7 +3460,7 @@ class CitationJudge:
             return True
         origin = sections.origin(there, route.introduced, there.timeline.tip)
         own = self._route(there, route.introduced, origin, address, route.verified)
-        return own is None or isinstance(self._read_through(there, own, address, sections)[1], meaning.Asks)
+        return isinstance(own, meaning.Absent) or isinstance(self._read_through(there, own, address, sections)[1], meaning.Asks)
 
     def _node_at(self, step: _Step, entry: _Entry, address: str) -> NodeFacts | None:
         if step.document is None:
@@ -3549,10 +3561,12 @@ class CitationJudge:
 
 @dataclass(frozen=True)
 class _Gone:
-    """A section that no proof leads to any more: the step that lost it, and its Address before that step."""
+    """A section that no proof leads to any more: the step that lost it, its Address before that step, and the one that a line of
+    the moves file gives it, where another section stands."""
 
     step: str
     address: str
+    astray: str | None = None
 
 
 @dataclass(frozen=True)
@@ -3615,7 +3629,7 @@ class _Sections:
 
     def named(self, path: str, commit: str) -> str:
         """The name `commit`, one beneath the judged tree, knows the file `path` by: another where the judged tree renames
-        the whole file, as git finds a rename between two commits."""
+        the whole file, as git finds a rename between two commits, or holds the document of a draft file there (ADR-2.2)."""
         if self.tree.kind == "commit":
             return path
         if (commit, path) not in self._there:
@@ -3627,6 +3641,12 @@ class _Sections:
                    and self.beneath(other).read(path) is not None] if self.merging else []
         if holders and (former := self.graph(path).former(holders, commit)) is not None:
             return former
+        for key, registry in self.judge.state.registries.items():
+            final = next((entry.entry_id for entry in self.judgements[key].entries.values() if entry.path == path), None) \
+                if registry.contains(path) else None
+            if final is not None and (drafted := next((name for name in self.judge.history.listing(commit, registry.path)
+                                                       if self._final(registry.draft_of(name) or "") == final), None)) is not None:
+                return drafted
         if commit == self.tree.commit and not all(one.taken_out for one in self._attributors.values()):
             return path
         if commit not in self._renamed:
@@ -3640,8 +3660,15 @@ class _Sections:
         return self.neighbours.graph(path)
 
     def tokens(self, path: str, oid: str, data: Callable[[], bytes]) -> tuple[list[Citation], dict[int, int]]:
+        """The Citations of a version of a file, each of a draft that a Ledger granted read as its final id's (ADR-2.2)."""
         with leftout.refusing(path, data(), partial(self.judge.holding, oid, path)):
-            return tokens_of(self.judge.index, self.judge.state, path, oid, data)
+            tokens, lines = tokens_of(self.judge.index, self.judge.state, path, oid, data)
+        return [replace(token, address=self._final(token.address)) if grammar.provisional_prefix(token.address.split(".", 1)[0])
+                is not None else token for token in tokens], lines
+
+    def _final(self, address: str) -> str:
+        draft, dot, segments = address.partition(".")
+        return self.judge._granted_ids.get(self.judge.state.as_declared(draft), draft) + dot + segments
 
     def kept(self, kind: str, commit: str, path: str, shape: pending.Shape, addresses: Iterable[str]) -> pending.Kept:
         return pending.Kept(self.judge.index, kind, {
@@ -3761,7 +3788,7 @@ class _Sections:
         if entry is None or not self._read(entry, commit):
             return None
         route = self.judge._route(entry, commit, self.origin(entry, credit, at), address)
-        if route is None:
+        if isinstance(route, meaning.Absent):
             return None
         steps, found = self.judge._read_through(entry, route, address, self)
         match found:
@@ -3769,13 +3796,31 @@ class _Sections:
                 return None
             case meaning.Stands():
                 return self.judge._nodes_of(entry, steps[-1])[found.place].address
-            case meaning.Left():
-                return found.to if found.to != DROPPED_TARGET else self._gone(entry, steps, found.answered[-1].asked, address)
-        return self._gone(entry, steps, found, address)
+            case meaning.Left(to) if to != DROPPED_TARGET and self.replaced(found, at) is None:
+                return to
+        asked, astray = (found.answered[-1].asked, found.to) if isinstance(found, meaning.Left) else (found, None)
+        return _Gone(steps[min(asked.version + 1, len(steps) - 1)].label, asked.address, astray)
 
-    def _gone(self, entry: _Entry, steps: Sequence[_Step], asked: meaning.Asks, address: str) -> _Gone:
-        step = steps[min(asked.version + 1, len(steps) - 1)].label
-        return _Gone(step, address if asked.place is None else self.judge._nodes_of(entry, steps[asked.version])[asked.place].address)
+    def replaced(self, left: meaning.Left, at: str) -> str | None:
+        """The title of the section that stands, in the version `at`, where a line of the moves file says that another one went."""
+        title = self.title(left.to, at) if "." in left.to else None
+        return None if title is None or self.judge._compared(title) == left.title else title
+
+    def lost(self, address: str, credit: str, now: str) -> bool:
+        """Whether the section that `address` named at `credit` stood in `HEAD` and is not told now, and `now`, of its Entry, does not
+        hold its title and its text, or is where a line of the moves file says that it went."""
+        led = self.led(address, credit, self.uncommitted)
+        if not isinstance(led, _Gone) or led.astray == now:
+            return isinstance(led, _Gone)
+        stood = self.led(address, credit, self.tree.commit)
+        return isinstance(stood, str) and pending.entry_of(address) == pending.entry_of(now) and (
+            self._title_and_text(stood, self.tree.commit) != self._title_and_text(now, self.uncommitted))
+
+    def _title_and_text(self, address: str, at: str) -> tuple[str, str] | None:
+        """The title and the text of the section at `address` in the version `at`, as the rule compares them."""
+        entry, address = self.entry(pending.entry_of(address), at), self.judge.state.as_declared(address)
+        node = None if entry is None else entry.nodes.get(address)
+        return None if node is None else (self.judge._compared(node.title), node.body)
 
     # -- neighbours
 
