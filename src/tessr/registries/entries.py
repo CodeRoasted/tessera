@@ -515,7 +515,8 @@ def _given_elsewhere(git: Git, judgement: Judgement, rows: tuple[Row, ...], land
 
     doubtful = {number: path for number, path in paths.items() if path not in files or (
         at[registry.locator(path)] > 1 or path in there or recorded.of_another(number, blobs[path], lambda path=path: tree.read(path), path))
-        and not its_own(number, blobs[path], lambda path=path: tree.read(path), path)}
+        and not its_own(number, blobs[path], lambda path=path: tree.read(path), path)
+        and first_line_number(registry, tree.shown(path)) != number}
     tips = [tip for tip in dict.fromkeys((landed, tree.commit)) if tip is not None]
     if not doubtful or any(history_gap(git, tip, registry.horizon) is not None for tip in tips):
         return frozenset()
