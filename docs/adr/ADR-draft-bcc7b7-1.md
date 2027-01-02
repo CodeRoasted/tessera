@@ -106,7 +106,7 @@ an Entry, or of an id that no Ledger gave, stops nothing: it means the same on b
 
 ### 2.6. Two Registries never give numbers under one prefix
 
-Decided on 2027-01-02, on the condition that a trial on GitHub shows the first point there. Not built.
+Decided on 2027-01-02, after a trial on GitHub the same day. Not built.
 
 - **The push by which a Ledger that gave no number (ADR-1.2) gives one also moves `refs/tessera/prefix/<PREFIX>` to that
   commit**, only where the ref is still as the clone read it, absent included. The remote takes both or neither: the
@@ -121,8 +121,15 @@ Decided on 2027-01-02, on the condition that a trial on GitHub shows the first p
   is not made: `E-CONVERGE-PREFIX`, its `next:` the one of a guarded prefix.
 - **A push that lost by the ref is a race lost**: the command fetches and judges again, as for a Ledger that moved. It
   then finds the other Ledger, and refuses. No number was given, so none is released.
-- **Nothing is read again for the prefix after a push.** A prefix recorded with no number harms nobody, since an empty
-  Ledger guards nothing.
+- **What landed is read in the refs, never in git's report.** For a push that it refuses, GitHub reports the Ledger as
+  `[new reference]`, and that ref does not exist (ADR-13.3). The command reads both refs back:
+  - the Ledger holds its commit, and the ref names it: the number is given;
+  - neither landed, and the ref moved: a race lost, even where the Ledger stands where it was;
+  - neither landed, and neither moved: the remote refused. Pushed once more (ADR-2.2), then told, `E-ALLOC-REMOTE`, with
+    git's refusal of either ref;
+  - one landed alone: `E-ALLOC-REMOTE`, as for a reset, and no id is told.
+- **No other Ledger is judged again for the prefix after a push.** A prefix recorded with no number harms nobody, since
+  an empty Ledger guards nothing.
 - **A Ledger that already gave a number gets no ref.** Each later first number under that prefix comes after a fetch
   that shows that Ledger.
 - **A reset** of a Ledger that gave a number leaves the ref. **A Scope** reads the Ledgers of another repository, and
@@ -170,6 +177,10 @@ Decided on 2027-01-02, on the condition that a trial on GitHub shows the first p
 - **Why a ref for the first number.** Two Ledgers are two refs, and no push of one sees the other. A second look after
   the push finds the race too late: a command killed before its release leaves two Ledgers under one prefix, and a third
   clone can be told a number of the one about to be released. One ref that both pushes move makes them meet.
+- **What the trial showed.** In 60 rounds on GitHub, two first numbers at once under one prefix always left one Ledger,
+  where the ref was new, where it moved to a commit that does not descend from the last, and with no order between the
+  pushes. In the one round tried without `--atomic`, GitHub refused the whole push too. git's own server did not: it
+  took the second Ledger. So the flag stays.
 - **Why not the release alone, nor the other Ledger.** A lease on the other Ledger sees no Ledger that is new. Ledgers
   named by their prefix would do it with no ref more, and would move the numbers of every repository.
 - **Why refuse an id left behind.** Read as text, it is green, leads nowhere, and comes back to life with the next

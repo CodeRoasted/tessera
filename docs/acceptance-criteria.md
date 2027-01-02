@@ -2775,6 +2775,8 @@ adr` then gives `IDL-2`.
   `RFC-1` is told to nobody, or `RFC` is then refused to every other key.
 - **A number released.** `adr` gave `IDL-1` alone, and released it for a name that the default branch had given. `idle`
   declared under `IDL` then gives `IDL-1`.
+- **A report that is wrong.** Where git reports the Ledger of a refused push as `[new reference]`, as GitHub does, the
+  mint is the one above: no id, no file, and no Ledger told as written.
 - **A remote that refuses the ref**, by a hook on `refs/tessera/prefix/*`: the first mint in `adr` exits 1 with
   `E-ALLOC-REMOTE` and the hook's words, and the remote holds no new ref. A Registry that gave a number goes on giving
   some.
