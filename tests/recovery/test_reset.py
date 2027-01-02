@@ -31,6 +31,7 @@ from support.world import (COMMAND_SECONDS, FIXTURES, OLD_GIT, WAIT_SECONDS, com
 from support.terminal import interrupted_at_prompt, interrupted_at_the_question
 from tessr.doors.client import Client
 from tessr.engine.service import Service
+from tessr.foundation.gitio import PROMISING
 from tessr.recovery import reset as resetting
 
 REF = "refs/tessera/alloc/dec"
@@ -899,8 +900,9 @@ def test_reset_checks_the_git_floor_before_its_first_git_call(world, tmp_path):
     refused = world.tessr(a, "ledger", "reset", "dec", "--plan", "--json", env=env)
     world.tessr(a, "system", "engine", "stop", env=env)
     assert (refused.code, codes(refused)) == (2, ["E-GIT-VERSION"]), refused.out
-    engine_calls = [line for line in calls.read_text("utf-8").splitlines() if "rev-parse --show-toplevel" not in line
-                    and "--absolute-git-dir" not in line]
+    # the command's own: where the clone is, and whether git's configuration calls it a partial one (ADR-29.2.5)
+    asked_first = ("rev-parse --show-toplevel", "--absolute-git-dir", f"config --null --get-regexp {PROMISING}")
+    engine_calls = [line for line in calls.read_text("utf-8").splitlines() if not any(asked in line for asked in asked_first)]
     assert engine_calls[0] == f"-C {a} --version", engine_calls
     # the refusal still names the Default branch's commit, whose object is asked of the clone's store (ADR-29.2.5)
     assert not [line for line in engine_calls
