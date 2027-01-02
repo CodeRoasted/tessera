@@ -40,7 +40,7 @@ def moved(world, repo: Path, commit_id: str) -> dict:
 
 @pytest.mark.parametrize("how", ["debt", "ignore list"])
 def test_a_move_past_an_accepted_question_is_refused_until_it_is_answered_and_landed(world, how):
-    # refs: AC-draft-bcc7b7-5
+    # refs: AC-689
     repo, at = accepted(world, {PLAN: "We do DEC-1.2 here.\n"}, ignored=None if how == "debt" else IGNORED)
     error = moved(world, repo, at)
     assert error["code"] == "E-CHECK-START", error
@@ -66,7 +66,7 @@ def test_a_move_past_an_accepted_question_is_refused_until_it_is_answered_and_la
 
 
 def test_a_move_past_an_accepted_citation_of_a_section_that_is_not_there_is_refused(world):
-    # refs: AC-draft-bcc7b7-5
+    # refs: AC-689
     """Behind the Horizon it would mean the first section that is ever put there."""
     repo, at = accepted(world, {PLAN: "We do DEC-1.9 here.\n"}, page=(SCOPE, DELETE))
     assert [item["code"] for item in world.tessr(repo, "check", "--json").json()["debt"]] == ["E-CITE-SECTION"]
@@ -76,7 +76,7 @@ def test_a_move_past_an_accepted_citation_of_a_section_that_is_not_there_is_refu
 @pytest.mark.parametrize("files", [{PLAN: "We do DEC-9 here.\n"}, {PLAN: "See DEC-2, and DEC-9.\n"}, {HISTORY: "We did DEC-1.2 here.\n"}],
                          ids=["an id that no Ledger gave", "a whole Entry", "a history file"])
 def test_an_accepted_citation_that_means_the_same_on_both_sides_stops_no_move(world, files):
-    # refs: AC-draft-bcc7b7-5
+    # refs: AC-689
     repo, at = accepted(world, files)
     if "DEC-2" in files.get(PLAN, ""):  # the other id is the first finding that Debt needs
         world.git(repo, "rm", "-q", SECOND)
@@ -86,7 +86,7 @@ def test_an_accepted_citation_that_means_the_same_on_both_sides_stops_no_move(wo
 
 
 def test_a_question_of_a_later_commit_than_the_one_named_stops_no_move(world):
-    # refs: AC-draft-bcc7b7-5
+    # refs: AC-689
     repo, at = accepted(world, {PLAN: "We do DEC-1.2 here.\n"})
     done = world.tessr(repo, "setup", "horizon", world.git(repo, "rev-parse", f"{at}~1"))
     assert done.code == 0, done.out + done.err
@@ -94,7 +94,7 @@ def test_a_question_of_a_later_commit_than_the_one_named_stops_no_move(world):
 
 @pytest.mark.parametrize("lines", [6, 8])
 def test_a_move_past_many_questions_names_five_and_counts_the_others(world, lines):
-    # refs: AC-draft-bcc7b7-5
+    # refs: AC-689
     repo, at = accepted(world, {PLAN: "".join(f"{n}. We do DEC-1.2 here.\n" for n in range(1, lines + 1))})
     said = moved(world, repo, at)["message"]
     assert [f"{PLAN}:{n}:" in said for n in range(1, lines + 1)] == [True] * 5 + [False] * (lines - 5), said

@@ -19789,7 +19789,7 @@ about both files, `E-CITE-IDENTITY`: `old.md` from the first commit, `new.md` fr
   it did not mean. So it is with texts that differ, and with none at five acts. With the refusal taken out it does, and with a
   question known by its title, by its title and text, or by its change alone.
 
-## AC-draft-bcc7b7-4 — A title is counted over every heading of its page, one with no Address included
+## AC-688 — A title is counted over every heading of its page, one with no Address included
 
 `dec` declares one label rule, `"{n}. "`, and leaves other headings with no Address. `DEC-1` holds `## 1. Scope` and `## 2.
 Rollback`, and `plan.md` cites `DEC-1.2`.
@@ -19804,7 +19804,7 @@ Rollback`, and `plan.md` cites `DEC-1.2`.
 - **What does not count.** A heading inside a code block, and a title in a paragraph, are not counted.
 - Under `unlabelled = "default"`, where every heading has an Address, the verdicts are those of today.
 
-## AC-draft-bcc7b7-5 — The Horizon does not move past a refused citation of a section
+## AC-689 — The Horizon does not move past a refused citation of a section
 
 `plan.md` cites `DEC-1.2`, written for `We delete backups`. The section then reads `We keep backups for ever`, and `plan.md`
 is in `citations.debt`. All has landed at the commit C.
@@ -19818,10 +19818,10 @@ is in `citations.debt`. All has landed at the commit C.
   refused in a later commit than the one named.
 - **More than five** are counted: the message names the first five places and how many are left.
 
-## AC-draft-bcc7b7-7 — A citation whose section is gone or whose recorded move names another section is asked about
+## AC-690 — A citation whose section is gone or whose recorded move names another section is asked about
 
 `DEC-1` holds `## 1. Alpha` and `## 2. Beta`, `DEC-2` holds `## 1. Gamma`, and `plan.md` holds the line `We follow
-DEC-1.2 here.`, which means `Beta` (ADR-6.2). All is committed and green.
+DEC-1.2 here.`, written for `Beta`. All is committed and green.
 
 - **Replaced after `tessr fix`.** `## 1. New` is put above `Alpha`, and `tessr fix` writes `DEC-1.3`. The title and
   the text of section 3 are then replaced by those of `Other`. `tessr check` exits 1 with one `E-CITE-STALE` at the
@@ -19842,6 +19842,10 @@ DEC-1.2 here.`, which means `Beta` (ADR-6.2). All is committed and green.
   Citation of a section that is not there is never green.
 - **An author's choice.** With no page changed, `DEC-1.2` rewritten `DEC-1.1` by hand gives exit 0 (AC-646). With
   `Beta` taken out of `DEC-1` and the line rewritten `DEC-2.1` by hand, `tessr check` exits 0.
+- **A title that stands twice.** Another `Beta`, with another text, is put above `Beta`, and the line is rewritten
+  `DEC-1.3` by hand. `DEC-1.3` holds the cited title and text, so `tessr check` exits 0. Its text is then replaced by a
+  third one, or `Other` is put above it, at `DEC-1.3`. Each time `tessr check` exits 1 with one `E-CITE-STALE` at the
+  line, the question of the first case.
 - **What stays silent.** From a line that cites `DEC-1.1`, for `Alpha`, `New` is put above and `tessr fix` writes
   `DEC-1.2`. The page is then put back as in `HEAD`, where `DEC-1.2` is `Beta`. The line reads as an author's
   correction, and `tessr check` exits 0 (AC-646).

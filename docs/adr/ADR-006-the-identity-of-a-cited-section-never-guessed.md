@@ -48,7 +48,8 @@ stopped for editing a section nobody cites.
     |---|---|
     | as in `HEAD` | `HEAD`'s, with the commit that wrote it, whatever other Address changed on the line |
     | the Address that its section has now | repaired |
-    | another section of the same Entry, and its section has moved, or stood in `HEAD` and is gone | asked about |
+    | another section of the same Entry, and its section has moved | asked about |
+    | another section of the same Entry, and its section stood in `HEAD` and nothing tells where it is now | asked about, unless that other section holds the cited title and text |
     | the Address that a `section` line gives its section, where another title stands | asked about |
     | anything else | the author's writing: it means what its Address holds now |
 
@@ -1379,6 +1380,6 @@ stopped for editing a section nobody cites.
 - AC-680 — The rule of a cited section is one pure function, checked on every small page, and its model is run
 - AC-686 — A merge in progress is finished by the answer given in it, and its check reads no more history than its commit's
 - AC-687 — One answer serves one question
-- AC-draft-bcc7b7-4 — A title is counted over every heading of its page, one with no Address included
-- AC-draft-bcc7b7-5 — The Horizon does not move past a refused citation of a section
-- AC-draft-bcc7b7-7 — A citation whose section is gone or whose recorded move names another section is asked about
+- AC-688 — A title is counted over every heading of its page, one with no Address included
+- AC-689 — The Horizon does not move past a refused citation of a section
+- AC-690 — A citation whose section is gone or whose recorded move names another section is asked about

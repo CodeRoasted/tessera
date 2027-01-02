@@ -15,7 +15,7 @@ from support.world import write_lf
 
 @pytest.mark.parametrize("between", ["nothing", "fix", "fix and commit"])
 def test_after_every_two_edits_of_the_pages_a_green_line_names_the_section_it_was_written_for(world, between):
-    # refs: AC-draft-bcc7b7-7
+    # refs: AC-690
     histories = Histories(world)
     histories.write_lines()
     histories.commit("the lines")
@@ -34,7 +34,7 @@ def test_after_every_two_edits_of_the_pages_a_green_line_names_the_section_it_wa
 
 @pytest.mark.parametrize("how", ["merge", "squash", "rebase"])
 def test_a_line_of_an_older_branch_keeps_its_section_or_is_refused_after_every_two_edits_that_landed(world, how):
-    # refs: AC-draft-bcc7b7-7
+    # refs: AC-690
     histories = Histories(world)
     world.git(histories.repo, "switch", "-q", "-c", "work")
     histories.write_lines()
@@ -110,7 +110,7 @@ def asked(world, repo: Path) -> None:
 
 
 def test_a_section_replaced_after_the_repair_is_asked_about(world):
-    # refs: AC-draft-bcc7b7-7
+    # refs: AC-690
     repo = started(world)
     write(repo, pages((NEW, ALPHA, BETA), (GAMMA,)))
     done(world, repo, "fix")
@@ -120,7 +120,7 @@ def test_a_section_replaced_after_the_repair_is_asked_about(world):
 
 
 def test_a_section_moved_then_replaced_in_one_change_is_asked_about(world):
-    # refs: AC-draft-bcc7b7-7
+    # refs: AC-690
     repo = started(world)
     write(repo, pages((ALPHA,), (GAMMA, BETA)))
     done(world, repo, "fix", "renumber", "DEC-1.2=DEC-2.2")
@@ -133,7 +133,7 @@ def test_a_section_moved_then_replaced_in_one_change_is_asked_about(world):
 
 @pytest.mark.parametrize("there", ["another section", "no section"])
 def test_a_line_of_an_older_branch_is_never_led_to_a_target_that_lost_the_section(world, there):
-    # refs: AC-draft-bcc7b7-7
+    # refs: AC-690
     repo = started(world)
     world.git(repo, "switch", "-q", "-c", "work")
     write(repo, {"late.md": "So DEC-1.2 holds.\n"})
@@ -164,7 +164,7 @@ def test_a_line_of_an_older_branch_is_never_led_to_a_target_that_lost_the_sectio
 
 
 def test_an_address_that_its_author_wrote_by_hand_is_no_question(world):
-    # refs: AC-draft-bcc7b7-7, AC-646
+    # refs: AC-690, AC-646
     """With the pages as they were; with the section taken out, and a section of another document cited."""
     repo = started(world)
     write(repo, {PLAN: LINE.replace("1.2", "1.1")})
@@ -174,7 +174,7 @@ def test_an_address_that_its_author_wrote_by_hand_is_no_question(world):
 
 
 def test_an_address_written_by_hand_where_the_title_stands_twice_is_no_question(world):
-    # refs: AC-draft-bcc7b7-7, AC-646
+    # refs: AC-690, AC-646
     """The cited section stands, below a new one of its title: it is not gone, and its author alone can say which one is meant."""
     repo = started(world)
     write(repo, pages((ALPHA, ("Beta", "Another text."), BETA), (GAMMA,)))
@@ -191,11 +191,12 @@ TWIN, THIRD = ("Beta", "Another text."), ("Beta", "A third text.")
     ((ALPHA, BETA), (NEW, ALPHA, BETA), (NEW, ALPHA, OTHER, BETA, TWIN)),
     ((ALPHA, BETA), (NEW, ALPHA, BETA), (NEW, ALPHA, OTHER, TWIN, THIRD)),
     ((ALPHA, BETA, TWIN), (NEW, ALPHA, BETA, TWIN), (NEW, ALPHA, OTHER, TWIN)),
-    ((ALPHA, BETA, TWIN), (NEW, ALPHA, BETA, TWIN), (NEW, ALPHA, OTHER, BETA, TWIN))],
+    ((ALPHA, BETA, TWIN), (NEW, ALPHA, BETA, TWIN), (NEW, ALPHA, OTHER, BETA, TWIN)),
+    ((ALPHA, BETA), (NEW, ALPHA, BETA), (NEW, ALPHA, ("Other", BETA[1])))],
     ids=["moved on beside one of its title", "replaced beside two of its title", "replaced, one of its title in HEAD",
-         "moved on, one of its title in HEAD"])
+         "moved on, one of its title in HEAD", "another title over its text"])
 def test_a_line_that_names_a_section_of_another_title_is_asked_about_wherever_the_cited_title_stands(world, head, shifted, end):
-    # refs: AC-draft-bcc7b7-7
+    # refs: AC-690
     """Its title stands, but not at the Address of the line: only an Address that holds the title is its author's choice of one."""
     repo = landed(world, {**pages(head, (GAMMA,)), PLAN: LINE})
     write(repo, pages(shifted, (GAMMA,)))
@@ -209,8 +210,37 @@ def test_a_line_that_names_a_section_of_another_title_is_asked_about_wherever_th
     assert error["location"] == f"{PLAN}:1:11" and '"Other"' in error["message"] and '"Beta"' in error["message"], error
 
 
+@pytest.mark.parametrize("head, shifted, end", [
+    ((ALPHA, BETA, TWIN), (NEW, ALPHA, BETA, TWIN), (NEW, ALPHA, TWIN)),
+    ((ALPHA, BETA), (ALPHA, TWIN, BETA), (ALPHA, TWIN, ("Beta", "The text of Beta, said better.")))],
+    ids=["its namesake slides to the address", "its text is edited"])
+def test_a_line_whose_address_holds_the_cited_title_over_another_text_is_asked_about_once(world, head, shifted, end):
+    # refs: AC-690
+    """Two sections have the title: the author writes the Address of the right one, then the page changes again in the same change.
+    Each printed answer ends the question in one step, and it is not asked again once landed."""
+    repo = landed(world, {**pages(head, (GAMMA,)), PLAN: LINE})
+    kept, parent = LINE.replace("1.2", "1.3"), world.git(repo, "rev-parse", "HEAD")
+    write(repo, {**pages(shifted, (GAMMA,)), PLAN: kept})
+    assert errors(world, repo) == []
+    write(repo, pages(end, (GAMMA,)))
+    error = finding(world, repo, "E-CITE-STALE")
+    assert "gone" not in error["message"], error
+    now, before, no_word = error["next"].split("; ")
+    assert "DEC-1.3" in now and "HEAD" not in now and now.endswith(": add to this line a word that no such line holds"), error
+    assert "HEAD" in before and "DEC-" not in before and before.endswith(": take this citation out"), error
+    assert no_word.startswith("where the file takes no word: commit without this line"), error
+    for answer in ([kept.replace("here", "here now")], ["We follow it here.\n"], ["Nothing yet.\n", kept]):
+        for text in answer:
+            write_lf(repo / PLAN, text)
+            assert errors(world, repo) == [], text
+            landing = commit(world, repo, "an answer")
+            assert landing.returncode == 0, landing.stdout
+        assert errors(world, repo, "--tree", "HEAD") == []
+        world.git(repo, "reset", "-q", "--soft", parent)
+
+
 def test_the_line_of_a_section_that_head_had_lost_already_takes_the_address_its_author_writes(world):
-    # refs: AC-draft-bcc7b7-7, AC-646
+    # refs: AC-690, AC-646
     repo = started(world)
     write(repo, pages((ALPHA, OTHER), (GAMMA,)))
     world.git(repo, "add", "-A")
