@@ -2910,32 +2910,34 @@ class CitationJudge:
         state, owner = entry.timeline.owned_at(commit)
         if state is not None:
             return state, owner
-        return (_NOT_TOLD, entry.registry) if self._declared_by(entry, commit) is None else self._stood(entry, commit)
+        return (_NOT_TOLD, entry.registry) if self._declared_by(entry, commit) is None else self._stood(entry, commit, named=False)
 
-    def _stood(self, entry: _Entry, commit: str, entered: tuple[str, str] | None = None) -> tuple[tuple[str, str], Registry]:
+    def _stood(self, entry: _Entry, commit: str, entered: tuple[str, str] | None = None, named: bool = True
+               ) -> tuple[tuple[str, str], Registry]:
         """The entry's (path, document id) in the tree of `commit`, which its timeline does not hold, and the declaration it is read
         under, that commit's (`meaning.page`). The Ledger's record of the texts tells whose a file is, then the number that its name
-        states, a draft's once granted, then the record of the titles. `entered`: its state where a merge brought `commit` in."""
+        states, unless `named` is false, a draft's once granted, then the record of the titles. `entered`: its state where a merge
+        brought `commit` in."""
         declared, number, documents = self._declared_by(entry, commit), entry.relinked.number, entry.relinked.documents
         registry = entry.registry if declared is None else declared.get(entry.registry.key, entry.registry)
         held = self.history.listing(commit, registry.path)
 
-        def named(draft: str | None) -> bool:
+        def grants(draft: str | None) -> bool:
             return draft is not None and self._granted_ids.get(entry.registry.declared_form(draft)) == entry.entry_id
         if registry.is_file:
             key = self._row_key(held[registry.path], registry, split_row_id(entry.tree_blob)[1], number) \
                 if registry.path in held else None
             if key is None and registry.path in held:
                 key = next((row.key for row in self._rows(held[registry.path], registry).rows
-                            if named((drafts.row_draft(registry, row) or (None,))[0])), None)
+                            if grants((drafts.row_draft(registry, row) or (None,))[0])), None)
             return _NO_PAGE if key is None else (registry.path, row_id(held[registry.path], key)), registry
 
         def whose(path: str) -> str:
             known = documents.of_text(held[path]) if documents is not None else None
-            if known is None and registry.is_candidate(path):
+            if known is None and named and registry.is_candidate(path):
                 known = registry.bears(registry.locator(path))
             if known is not None or (draft := registry.draft_of(path)) is not None:
-                return meaning.OURS if known == number or known is None and named(draft) else meaning.ANOTHERS
+                return meaning.OURS if known == number or known is None and grants(draft) else meaning.ANOTHERS
             if entry.relinked.owned(commit, path, held[path]):
                 return meaning.OURS
             return meaning.ANOTHERS if documents is not None and documents.of_another(number, held[path]) else "nobody's"
