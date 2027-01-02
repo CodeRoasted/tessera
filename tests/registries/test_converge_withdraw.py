@@ -126,10 +126,6 @@ def test_ac129_a_fully_retired_registry_is_withdrawn(world):
     assert "ledger refs/tessera/alloc/plan at counter 3, no longer declared (prefixes PLN)" in human.out, human.out
     minted = world.tessr(repo, "mint", "adr", "Second", "--json")
     assert (minted.code, minted.json()["id"]) == (0, "DEC-2"), minted.out + minted.err
-    write_lf(repo / "docs/notes.md", "PLN-2 is ordinary text now, and so is PLN-9.\n")
-    world.commit_all(repo, "a note naming a withdrawn id")
-    checked = world.tessr(repo, "check", "--tree", "default")
-    assert (checked.code, checked.err) == (0, ""), checked.err
 
 
 def test_ac129_an_active_row_refuses_the_withdrawal(world):
@@ -187,11 +183,16 @@ def test_ac129_convergence_stamps_a_head_without_prefixes(world):
 
 
 def test_ac129_the_same_key_resumes_the_ledger(world):
+    # refs: AC-129, AC-draft-bcc7b7-3
+    """Declared again for another folder, with another title."""
     repo = plan_repo(world, "resume")
     retire(world, repo, 1, 2, 3)
     withdraw(world, repo)
     assert world.tessr(repo, "setup", "converge").code == 0
-    world.git(repo, "revert", "--no-edit", "HEAD")
+    for path in (repo / "docs/plan").glob("*.md"):
+        path.unlink()
+    declare(world, repo, registries(ADR_DECLARATION, PLAN_DECLARATION.replace('"Plans"', '"Roadmaps"').replace("docs/plan", "docs/roadmap")),
+            "plan again, elsewhere")
     minted = world.tessr(repo, "mint", "plan", "Fourth", "--json")
     assert (minted.code, minted.json()["id"]) == (0, "PLN-4"), minted.out + minted.err
     resolved = world.tessr(repo, "resolve", "PLN-2", "--json")

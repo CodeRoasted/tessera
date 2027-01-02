@@ -19657,7 +19657,7 @@ about both files, `E-CITE-IDENTITY`: `old.md` from the first commit, `new.md` fr
 
 ## AC-draft-bcc7b7-3 — An id of a Registry that left is refused, and a branch answers for its own change alone
 
-Decided, not built (ADR-draft-bcc7b7-1.2.3 and ADR-draft-bcc7b7-1.2.4).
+Every clause is decided and not built (ADR-draft-bcc7b7-1.2.3 and ADR-draft-bcc7b7-1.2.4).
 
 `plan` (prefix `PLN`) and `adr` (prefix `ADR`) are declared. `PLN-1` and `PLN-2` are cited in `docs/c.md`.
 
@@ -19719,8 +19719,8 @@ is in `citations.debt`. All has landed at the commit C.
 
 ## AC-draft-bcc7b7-6 — What a prefix names is one function, held on every small input, and the core rules are one model, run
 
-Decided, not built (ADR-draft-bcc7b7-1). The folder `models/core-rules` exists; the functions, and the job that runs the
-model, do not.
+Every clause is decided and not built (ADR-draft-bcc7b7-1). The folder `models/core-rules` exists; the functions, and
+the job that runs the model, do not.
 
 - **One function for the prefix.** What an id names comes from one function of values: the prefix of each key in the
   tree and in each commit compared, the prefixes that each Ledger with a number records, and the keys that the Default

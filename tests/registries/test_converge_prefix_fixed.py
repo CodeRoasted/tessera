@@ -234,6 +234,8 @@ def several(world, kind: str) -> Scene:
     scene.push("a draft")
     scene.ok("sync")
     scene.draft = draft.replace("OLD-", "DEC-")
+    write_lf(scene.a / "docs/early.md", "DEC-1.scope will say so.\n")
+    scene.push("a line under the prefix to come")
     for path in (scene.a / "docs").rglob("*.md"):
         write_lf(path, path.read_text("utf-8").replace("OLD-", "DEC-"))
     write_lf(scene.a / "docs/plan.md", "See DEC-1.scope.\n")
@@ -279,6 +281,17 @@ def test_a_ledger_that_records_several_prefixes_is_read_under_its_last_one(world
     scene.ok("sync")
     assert scene.ok("resolve", "DEC-3", "--json").json()["state"] == "retired"
     assert scene.ok("mint", "dec", "Fourth", "--json").json()["id"] == "DEC-4"
+
+
+def test_an_id_under_an_earlier_prefix_is_refused_with_the_prefix_to_write(world):
+    # refs: AC-282, AC-draft-bcc7b7-3
+    scene = several(world, "directory")
+    write_lf(scene.a / "docs/late.md", "See OLD-1.\n\nSee OLD-1.scope.\n")
+    world.git(scene.a, "add", "-A")
+    found = scene.found()
+    assert [(error["code"], error["location"]) for error in found] == [
+        ("E-CITE-UNKNOWN", "docs/late.md:1:5"), ("E-CITE-UNKNOWN", "docs/late.md:3:5")], found
+    assert found[0]["next"] == "write DEC-1, or write it as code", found
 
 
 @pytest.mark.parametrize("wanted", ["OLD", "PLN", "ADR"])
