@@ -1421,7 +1421,7 @@ before it does not. When the Registry was no longer declared, then declared agai
 `check` refuses a shallow clone as a whole, `E-CHECK-SHALLOW`, before judging anything. One fetched down to the Horizon
 (UG-18.5) is judged as a full one. `tessr sync` refuses each Citation whose line was introduced beyond the clone's
 boundary, `E-RESOLVE-SHALLOW`. Fetch the full history: `git fetch --unshallow`, or in GitHub Actions `actions/checkout`
-with `fetch-depth: 0` (UG-11). `check` refuses a partial clone too, with the line that completes it (UGD-7.2.11.1).
+with `fetch-depth: 0` (UG-11). `check` refuses a partial clone too: start again in a new one (UGD-7.2.11.1).
 
 #### 3.2.8. A line whose Addresses alone changed
 

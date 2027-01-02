@@ -449,7 +449,7 @@ The words on a numbered file are of 2026-12-30.
 
 **Date:** 2026-10-26.
 
-**Decision:** In a repository that is shallow or a partial clone `check` exits 2, `E-CHECK-SHALLOW`, before judging, for every tree, with the command that completes it, so its verdict never depends on what the clone lacks.
+**Decision:** In a repository that is shallow or a partial clone `check` exits 2, `E-CHECK-SHALLOW`, before judging, for every tree, with the way to a whole one, so its verdict never depends on what the clone lacks.
 
 **Informs:** ADR-14 (the CI gate).
 

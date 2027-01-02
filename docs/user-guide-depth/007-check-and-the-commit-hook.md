@@ -1821,15 +1821,11 @@ history.
 
 A shallow clone fetched down to the Horizon is judged as a full one (UG-18.5).
 
-A partial clone, made with `git clone --filter`, is refused the same way: git's configuration names a remote that git
-asks for what the clone lacks. `next:` is a line that completes it. The line downloads the clone twice, and changes none
-of your branches and files. Its last two commands change git's settings, so that git asks that remote no more. If the
-line stops, run it again. If it stops each time:
-
-- git says of a tag that it `would clobber existing tag`: the remote has another tag of that name. Rename yours, `git tag
-  <new name> <tag>` then `git tag -d <tag>`, and run the line again;
-- that remote is gone: run the last two commands of the line alone;
-- else the remote no longer has an object that your clone needs: start again in a new clone, with no filter (UGD-20.5).
+A partial clone is refused the same way: one made with `git clone --filter`, or by a CI checkout with `filter` or
+`sparse-checkout`. Git's configuration then names a remote that git asks for what the clone lacks. `next:` says to start
+again in a new clone, with no filter. With no work of yours in the old one, `git clone <url>` is enough. Else UGD-20.5
+gives the steps that bring your branches, stashes and files. In CI, take `filter` and `sparse-checkout` out of the
+checkout (UG-11).
 
 Each command that writes is refused there like `check`, `tessr setup hooks` included. One that only reads answers when
 the clone holds what it reads. When it does not, it is `E-GIT`, with the same `next:`.

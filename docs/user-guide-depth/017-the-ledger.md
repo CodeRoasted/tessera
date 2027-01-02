@@ -502,9 +502,8 @@ its own refspec, as `git pull origin main` does, brings none of them.
     large repository.
   - A head that git has thrown away is not found: by default, git expires such log entries after 30 days, and prunes an
     object that nothing names after two weeks. A shorter `gc.reflogExpireUnreachable` of yours hides a head sooner.
-  - No number is given in a partial clone: its refusal, `E-CHECK-SHALLOW`, has the line that completes it
-    (UGD-7.2.11.1). If the remote no longer has the files of a lost head, no number is given until you work in a new
-    clone, where its numbers can be given again (UGD-20.5).
+  - No number is given in a partial clone (`E-CHECK-SHALLOW`, UGD-7.2.11.1), nor in one that lacks the files of a lost
+    head. The way out is a new clone, where the numbers of that head can be given again (UGD-20.5).
   - In a shallow clone, the numbers of a lost head can be given again once every file that it shares with the Ledger
     has moved.
   - A number can be passed over that nobody has: after `tessr setup clear`, one that your own refused `tessr mint` was
