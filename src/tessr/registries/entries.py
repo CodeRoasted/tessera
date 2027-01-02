@@ -519,7 +519,9 @@ def _given_elsewhere(git: Git, judgement: Judgement, rows: tuple[Row, ...], land
         return frozenset()
     here = set()
     for path in judgement.candidates:
-        here.update(recorded.numbers_of(tree.blobs([path])[path], lambda path=path: tree.read(path), path))
+        blob, said = tree.blobs([path])[path], {registry.bears(registry.locator(path)), first_line_number(registry, tree.shown(path))}
+        here.update(number for number in recorded.numbers_of(blob, lambda path=path: tree.read(path), path)
+                    if number in said or recorded.holds(number, blob))
     places = {number: [storage.repo_path(place) for storage in (registry, *former_declarations(git, registry, tree))
                        if not storage.is_file for place in recorded.places(number) if not place.startswith(LOCATOR_MARK)]
               for number in doubtful if number not in here}

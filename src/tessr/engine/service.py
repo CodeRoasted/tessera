@@ -18,7 +18,7 @@ from collections import Counter
 from concurrent.futures import Future
 from contextlib import ExitStack, contextmanager, nullcontext
 from contextvars import ContextVar
-from functools import partial, wraps
+from functools import cache, partial, wraps
 from dataclasses import dataclass, field, replace
 from itertools import islice
 from datetime import date
@@ -6651,7 +6651,7 @@ class Service:
         rendered locator that is not portable, or that does not read back as that number, `E-MINT-TITLE`; a link on the way
         to the entry's folder (`converge.allow_documents`); an entry path equal to a tracked path of the
         storage under full case folding and NFC, or a name that an Entry has had (ADR-5.2), `E-MINT-EXISTS`."""
-        names = self._names(state, reg)
+        names = cache(partial(self._names, state, reg))
         tracked = Folded(record.decode("utf-8", "surrogateescape")
                          for record in self.git.check("ls-files", "-z", "--", reg.path).stdout.split(b"\0") if record)
 
@@ -6670,7 +6670,7 @@ class Service:
                 return fail("E-MINT-EXISTS", path, "a tracked file holds the entry path under case folding and NFC",
                             "no tracked path equal to the entry path under full case folding and NFC (UGD-16.1)",
                             ", ".join(others), "rename or move the tracked file, then mint again")
-            had = names.takers(reg.locator(path)) if names is not None else []
+            had = names().takers(reg.locator(path)) if names() is not None else []
             if had:
                 return fail("E-MINT-EXISTS", path, f"{' and '.join(had)} had this name, which is given to no other entry; nothing "
                             "is granted", "a name that no entry has had", f"a name of {' and '.join(had)}", "mint it under another title"
@@ -6679,10 +6679,17 @@ class Service:
         return refuse
 
     def _names(self, state: DesiredState, registry: Registry) -> FileNames | None:
-        """The file names of `registry` in the working tree."""
-        judgement = self._judge_one(state, registry, self._view(state)[registry.key],
-                                    WorktreeTree(self.git, "worktree", head_commit(self.git)))
-        return file_names(self.git, judgement, state.coordinate)
+        """The file names of `registry` in the working tree; None in a clone that lacks the Ledger's history, which tells none:
+        the full clone that checks the branch refuses a name that is another's."""
+        try:
+            allocator = self.allocator(state)
+            judgement = self._judge_one(state, registry, allocator.head(registry.key, allocator.local_view()),
+                                        WorktreeTree(self.git, "worktree", head_commit(self.git)))
+            return file_names(self.git, judgement, state.coordinate)
+        except TesseraError as refused:
+            if refused.diagnostics[0].code != "E-RESOLVE-SHALLOW":
+                raise
+            return None
 
     def _existing_refusals(self, reg: Registry, numbers: Iterator[int], requests: list[MintRequest],
                            pending: list[int], refuse: Callable[[int, str], TesseraError | None]
