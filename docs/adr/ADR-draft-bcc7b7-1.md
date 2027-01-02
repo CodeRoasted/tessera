@@ -137,5 +137,4 @@ an Entry, or of an id that no Ledger gave, stops nothing: it means the same on b
 - AC-282 — Once a Registry has given a number its prefix never changes, and its key never does
 - AC-draft-bcc7b7-3 — An id of a Registry that left is refused, and a branch answers for its own change alone
 - AC-draft-bcc7b7-5 — The Horizon does not move past a refused citation of a section
-- AC-draft-bcc7b7-6 — What a prefix names is one function, held on every small input, and the core rules are one model,
-  run
+- AC-draft-bcc7b7-6 — What a prefix names is one function, held on every small input, and the core rules are one model, run

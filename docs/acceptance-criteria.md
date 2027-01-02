@@ -19939,9 +19939,8 @@ Decided, not built (ADR-draft-bcc7b7-1.2.3 and ADR-draft-bcc7b7-1.2.4).
   1 with one `E-CITE-UNKNOWN` for each of the two ids. Its message is `PLN-2 is an id of registry plan, which this
   configuration no longer declares`, its `next:` `take it out, write it as code, or declare [registries.plan] again`.
   Each of the three gives exit 0. The Horizon is not moved.
-- **For good.** Once the removal has landed, a new `PLN-7` in any file is refused the same way, whether or not a Ledger
-  gave
-  7. In a history file it is no finding, and in a Debt file it blocks nothing.
+- **For good.** Once the removal has landed, a new `PLN-7` in any file is refused the same way, given or not by a
+  Ledger. In a history file it is no finding, and in a Debt file it blocks nothing.
 - **A later Registry on the prefix.** `[registries.plan]` declared again, for another folder with another title, is
   accepted. Its first mint gives `PLN-3`, and `PLN-2` answers as retired. Under another key, `PLN` is refused
   `E-CONVERGE-PREFIX`, its `next:` `if it is that registry: declare it again in [registries.plan]; if not: choose
@@ -19968,13 +19967,13 @@ Decided, not built (ADR-6.2, *A section is followed by its title*).
 `dec` declares one label rule, `"{n}. "`, and leaves other headings with no Address. `DEC-1` holds `## 1. Scope` and `## 2.
 Rollback`, and `plan.md` cites `DEC-1.2`.
 
-- **A second section of the title.** `## 2. Rollback` becomes `## Rollback`, and a new `## 2. Rollback`, with another
-  text, is put below. `check` exits 1 with one `E-CITE-IDENTITY` at the line of `plan.md`, and `tessr fix` changes no
-  byte. At `## 3. Rollback`, put below a new `## 2. Plan`, it is the same, and no rewrite to `DEC-1.3` is offered.
-- **The label alone lost.** `## 2. Rollback` becomes `## Rollback`, and nothing else changes. The line is refused: the
-  page holds the title, and no Address leads to it. Its `next:` says to put the label back.
-- **Before the change too.** Where `HEAD` held `## Rollback` with no label beside `## 2. Rollback`, and the first is
-  taken out, the second is asked about, unless its Address and its text are kept.
+- **A second section of the title.** `## 2. Rollback` becomes `## Rollback`, and a new `## 2. Rollback`, with another text, is
+  put below. `check` exits 1 with one `E-CITE-IDENTITY` at the line of `plan.md`, and `tessr fix` changes no byte. At `## 3.
+  Rollback`, put below a new `## 2. Plan`, it is the same, and no rewrite to `DEC-1.3` is offered.
+- **The label alone lost.** `## 2. Rollback` becomes `## Rollback`, and nothing else changes. The line is refused: the page
+  holds the title, and no Address leads to it. Its `next:` says to put the label back.
+- **Before the change too.** Where `HEAD` held `## Rollback` with no label beside `## 2. Rollback`, and the first is taken
+  out, the second is asked about, unless its Address and its text are kept.
 - **What does not count.** A heading inside a code block, and a title in a paragraph, are not counted.
 - Under `unlabelled = "default"`, where every heading has an Address, the verdicts are those of today.
 
@@ -19982,16 +19981,16 @@ Rollback`, and `plan.md` cites `DEC-1.2`.
 
 Decided, not built (ADR-draft-bcc7b7-1.2.5).
 
-`plan.md` cites `DEC-1.2`, written for `We delete backups`. The section then reads `We keep backups for ever`, and
-`plan.md` is in `citations.debt`. All has landed at the commit C.
+`plan.md` cites `DEC-1.2`, written for `We delete backups`. The section then reads `We keep backups for ever`, and `plan.md`
+is in `citations.debt`. All has landed at the commit C.
 
-- **Refused.** `tessr setup horizon <C>` exits 1 with `E-CHECK-START`, writes nothing, and names `plan.md:1:7`,
-  `DEC-1.2` and the title it was written for. Its `next:` is the one of that finding, then the landing. `--plan` says
-  the same. A move written by hand in the configuration is refused by `check` and by the hook.
+- **Refused.** `tessr setup horizon <C>` exits 1 with `E-CHECK-START`, writes nothing, and names `plan.md:1:7`, `DEC-1.2` and the
+  title it was written for. Its `next:` is the one of that finding, then the landing. `--plan` says the same. A move written by
+  hand in the configuration is refused by `check` and by the hook.
 - **The same** where the finding is accepted in the ignore list instead of Debt.
 - **Answered.** With the line answered by `tessr fix confirm`, or taken out, and landed at D, the move to D is accepted.
-- **What stops nothing.** An accepted Citation of a whole Entry, of an id that no Ledger gave, or in a history file, and
-  one refused in a later commit than the one named.
+- **What stops nothing.** An accepted Citation of a whole Entry, of an id that no Ledger gave, or in a history file, and one
+  refused in a later commit than the one named.
 - **More than five** are counted: the message names the first five places and how many are left.
 
 ## AC-draft-bcc7b7-6 — What a prefix names is one function, held on every small input, and the core rules are one model, run
