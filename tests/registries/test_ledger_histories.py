@@ -52,8 +52,8 @@ class Node:
         for name in ("remote.git", "a", "slept"):
             shutil.copytree(self.root / name, root / name, symlinks=True,
                             ignore=shutil.ignore_patterns("engine*", "objects.lock"))
-            config = root / name / ("config" if name == "remote.git" else ".git/config")
-            write_lf(config, config.read_text("utf-8").replace(str(self.root), str(root)))
+            if name != "remote.git":
+                self.world.git(root / name, "remote", "set-url", "origin", str(root / "remote.git"))
         return Node(root, set(self.given), (*self.done, act))
 
     def key(self) -> str | None:

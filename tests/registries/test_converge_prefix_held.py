@@ -102,6 +102,7 @@ def test_a_prefix_recorded_after_a_reset_is_held_too(scene):
 def test_a_prefix_left_before_the_first_number_is_free(scene):
     # refs: AC-129, ADR-1.2
     scene.becomes("NEW")
+    assert scene.world.ledger_file(scene.remote, ALLOC + "adr", "prefixes") == "NEW\n", "the last prefix alone"
     assert scene.give("adr") == "NEW-1"
     scene.withdrawn("NEW-1")
     scene.guarded("NEW")
@@ -160,6 +161,34 @@ def test_a_prefix_taken_while_another_ledger_gives_its_first_number_under_it_is_
     assert ran.acted, f"the premise: it pushed: {ran.network}"
     assert ran.result.code == 1 and GUARDED in ran.result.err, \
         f"NEW-1 is the document of other and that of adr: {ran.result.out}{ran.result.err}"
+    assert scene.world.ledger_file(scene.remote, ALLOC + "adr", "prefixes") == "RFC\n", "adr holds no NEW-1"
+    assert scene.world.git(scene.remote, "merge-base", "--is-ancestor", before[ALLOC + "adr"], ALLOC + "adr") == ""
+    scene.a = late  # the clone `a` saw the record of NEW that this test took back
+    scene.land(adr="RFC", other="NEW")
+    scene.ok("setup", "converge")
+    assert [scene.give("adr"), scene.give("other")] == ["RFC-2", "NEW-2"]
+
+
+def test_two_registries_that_gave_nothing_record_one_prefix_at_once_and_one_alone_gives_its_first_number(scene):
+    # refs: AC-129, AC-130, ADR-1.2
+    """`slow` reads a `main` where `adr` takes NEW, and gives its first number. Just before its push, `other` recorded NEW too,
+    gave nothing, and then gave NEW-1."""
+    scene.land(adr="NEW")
+    slow = scene.world.clone(scene.remote, "slow")
+    names = ("refs/heads/main", ALLOC + "other")
+    main = scene.world.git(scene.remote, "rev-parse", "main")
+    scene.land(other="NEW")
+    scene.world.first_ledgers(scene.a, "other")
+    assert scene.give("other") == "NEW-1"
+    after = {name: scene.world.git(scene.remote, "rev-parse", name) for name in names}
+    scene.world.git(scene.remote, "update-ref", "refs/heads/main", main)
+    scene.world.git(scene.remote, "update-ref", "-d", ALLOC + "other")
+    ran = raced(scene.world, slow, scene.remote, "mint", "adr", "Another document", at="push", steps=put(after))
+    assert ran.acted, f"the premise: it pushed: {ran.network}"
+    assert "NEW-1" not in ran.result.out, f"NEW-1 is two documents: {ran.result.out}"
+    assert ran.result.code == 1 and GUARDED in ran.result.err, ran.result.err
+    assert scene.world.ledger_file(scene.remote, ALLOC + "adr", "prefixes") == "RFC\n", "its own prefix stands"
+    assert scene.give("other") == "NEW-2"
 
 
 def test_a_prefix_of_a_history_that_a_reset_joined_is_held_too(scene):
