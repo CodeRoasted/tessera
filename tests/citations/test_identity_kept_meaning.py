@@ -184,6 +184,33 @@ def test_an_address_written_by_hand_where_the_title_stands_twice_is_no_question(
     assert commit(world, repo, "the right address").returncode == 0
 
 
+TWIN, THIRD = ("Beta", "Another text."), ("Beta", "A third text.")
+
+
+@pytest.mark.parametrize("head, shifted, end", [
+    ((ALPHA, BETA), (NEW, ALPHA, BETA), (NEW, ALPHA, OTHER, BETA, TWIN)),
+    ((ALPHA, BETA), (NEW, ALPHA, BETA), (NEW, ALPHA, OTHER, TWIN, THIRD)),
+    ((ALPHA, BETA, TWIN), (NEW, ALPHA, BETA, TWIN), (NEW, ALPHA, OTHER, TWIN)),
+    ((ALPHA, BETA, TWIN), (NEW, ALPHA, BETA, TWIN), (NEW, ALPHA, OTHER, BETA, TWIN))],
+    ids=["moved on beside one of its title", "replaced beside two of its title", "replaced, one of its title in HEAD",
+         "moved on, one of its title in HEAD"])
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "a title that stands anywhere in the page silences the question, though the address of the line holds another title"))
+def test_a_line_that_names_a_section_of_another_title_is_asked_about_wherever_the_cited_title_stands(world, head, shifted, end):
+    # refs: AC-draft-bcc7b7-7
+    """Its title stands, but not at the Address of the line: only an Address that holds the title is its author's choice of one."""
+    repo = landed(world, {**pages(head, (GAMMA,)), PLAN: LINE})
+    write(repo, pages(shifted, (GAMMA,)))
+    world.tessr(repo, "fix")  # where two sections have the title, it asks, and the author writes the address
+    write(repo, {PLAN: LINE.replace("1.2", "1.3")})
+    assert errors(world, repo) == []
+    write(repo, pages(end, (GAMMA,)))
+    found = world.tessr(repo, "check", "--json").json()["errors"]
+    assert len(found) == 1, found
+    [error] = found
+    assert error["location"] == f"{PLAN}:1:11" and '"Other"' in error["message"] and '"Beta"' in error["message"], error
+
+
 def test_the_line_of_a_section_that_head_had_lost_already_takes_the_address_its_author_writes(world):
     # refs: AC-draft-bcc7b7-7, AC-646
     repo = started(world)

@@ -270,26 +270,23 @@ def test_a_merge_s_own_answer_is_one_that_it_holds_more_often_than_its_parents_t
 
 def test_every_small_folder_gives_the_page_its_absence_or_neither():
     # refs: AC-680
-    """Four files at most, each this Entry's, another's or nobody's, a merge having brought in any of them or none."""
+    """Four files at most, each this Entry's, another's or nobody's."""
     seen = 0
     for size in range(5):
         for owners in product((OURS, ANOTHERS, NOBODYS), repeat=size):
             files = dict(zip("abcd", owners))
-            for brought in product((False, True), repeat=size):
-                came = {name for name, is_in in zip("abcd", brought) if is_in}
-                alone = [[name for name in files if files[name] == OURS], [name for name in came if files[name] != ANOTHERS]]
-                expected = (next((("found", held[0]) for held in alone if len(held) == 1), None)
-                            or (("absent", None) if set(owners) <= {ANOTHERS} else ("not told", None)))
-                assert meanings.page(files, came) == expected, (files, came)
-                seen += 1
-    assert seen == 1_555
+            ours = [name for name in files if files[name] == OURS]
+            assert meanings.page(files) == (("found", ours[0]) if len(ours) == 1 else ("absent", None) if set(owners) <= {ANOTHERS}
+                                            else ("not told", None)), files
+            seen += 1
+    assert seen == 121
 
 
 def test_a_page_absent_or_not_told_has_no_truth_value():
     # refs: AC-680
     """So no `if` reads the one as the other."""
     for files in ({}, {"a.md": ANOTHERS}, {"a.md": NOBODYS}):
-        found = meanings.core().page(files, frozenset())
+        found = meanings.paged(files)
         with pytest.raises(TypeError):
             bool(found)
 

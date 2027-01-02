@@ -177,28 +177,74 @@ def test_a_row_that_either_form_keys_alike_stays_bound_once_it_is_edited(world):
     assert errors(world, repo) == []
 
 
-@pytest.mark.parametrize("edited", [False, True], ids=["as recorded", "edited since"])
-def test_a_row_added_under_the_new_key_keeps_it_where_the_old_key_read_it_in_another_row(world, edited):
+NEVER_COMMITTED = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
+    "a row whose recorded text no commit of the history holds is called unbound, and the relink that the message prints changes nothing"))
+
+
+@pytest.mark.parametrize("born", [
+    "as recorded", "edited since", pytest.param("edited before its commit", marks=NEVER_COMMITTED),
+    pytest.param("edited before its squash", marks=NEVER_COMMITTED), pytest.param("minted, then filled in", marks=NEVER_COMMITTED)])
+def test_a_row_added_under_the_new_key_keeps_it_where_the_old_key_read_it_in_another_row(world, born):
     # refs: AC-draft-bcc7b7-8
-    rows = [("one", "Alpha"), ("two", "Beta")]
+    rows, edited = [("one", "Alpha"), ("two", "Beta")], ("Alpha", "Gamma, said again")
     repo = landed(world, {COINS: table(rows)}, HEAD + registry("coins", "COIN", BY_WORDS))
-    adopted = world.tessr(repo, "adopt", COINS)
-    assert adopted.code == 0, adopted.out + adopted.err
+
+    def done(*argv: str) -> None:
+        ran = world.tessr(repo, *argv)
+        assert ran.code == 0, ran.out + ran.err
+
+    def landing(message: str) -> None:
+        made = commit(world, repo, message)
+        assert made.returncode == 0, made.stdout
+        world.git(repo, "push", "-q", "origin", "main")
+    done("adopt", COINS)
     write(repo, {".tessera/registries.toml": HEAD + registry("coins", "COIN", BY_WORDS.replace('"Name"', '"Id"'))})
     for number, (key, _) in enumerate(rows, 1):
-        tied = world.tessr(repo, "relink", f"COIN-{number}", f"{COINS}#{key}")
-        assert tied.code == 0, tied.out + tied.err
-    done = commit(world, repo, "the key is the other column")
-    assert done.returncode == 0, done.stdout
-    world.git(repo, "push", "-q", "origin", "main")
-    write(repo, {COINS: table([*rows, ("Alpha", "Gamma")])})
-    added = world.tessr(repo, "adopt", COINS)
-    assert added.code == 0, added.out + added.err
-    if edited:
-        done = commit(world, repo, "a third row")
-        assert done.returncode == 0, done.stdout
-        world.git(repo, "push", "-q", "origin", "main")
-        assert world.tessr(repo, "sync").code == 0
-        write(repo, {COINS: table([*rows, ("Alpha", "Gamma, said again")])})
+        done("relink", f"COIN-{number}", f"{COINS}#{key}")
+    landing("the key is the other column")
+    if born == "minted, then filled in":
+        done("mint", "coins", "Alpha")
+    else:
+        write(repo, {COINS: table([*rows, ("Alpha", "Gamma")])})
+        done("adopt", COINS)
+    if born == "edited since":
+        landing("a third row")
+        done("sync")
+    if born == "edited before its squash":
+        world.git(repo, "switch", "-q", "-c", "work")
+        assert commit(world, repo, "a third row").returncode == 0
+    if born != "as recorded":
+        write(repo, {COINS: table([*rows, edited])})
+    if born == "edited before its squash":
+        assert commit(world, repo, "said again").returncode == 0
+        world.git(repo, "switch", "-q", "main")
+        world.git(repo, "merge", "-q", "--squash", "work")
+        world.git(repo, "commit", "-q", "--no-verify", "-m", "a third row")
     assert errors(world, repo) == []
     assert "Gamma" in world.tessr(repo, "brief", "COIN-3").out
+
+
+@pytest.mark.xfail(strict=True, raises=AssertionError, reason="each row whose text is not the recorded one reads every version of the table")
+def test_a_check_reads_a_version_of_the_table_as_often_whatever_the_number_of_rows(world, monkeypatch):
+    # refs: AC-draft-bcc7b7-8
+    """A column is added to a table keyed by text, so that no row has its recorded text; no change of the key was ever made."""
+    from tessr.engine.service import Service
+    from tessr.registries.index import DerivedIndex
+
+    read, rows_of = [], DerivedIndex.rows
+    counts = []
+    for size in (2, 20):
+        rows = [(f"c{n}", f"Coin {n}") for n in range(size)]
+        repo = local_repo_with(world, {COINS: table(rows)}, HEAD.split("\n[allocator]")[0] + registry("coins", "COIN", BY_WORDS),
+                               adopt=(COINS,), name=f"rows{size}")
+        for n in range(3):
+            write(repo, {COINS: table([(f"{key} | {n}", name) for key, name in rows]).replace("| Id |", "| Id | N |").replace(
+                "|---|---|", "|---|---|---|")})
+            world.commit_all(repo, f"column {n}")
+        service = Service(repo)
+        with monkeypatch.context() as patch:
+            patch.setattr(DerivedIndex, "rows", lambda self, *given: read.append(1) or rows_of(self, *given))
+            assert service.check("worktree", False, None)["errors"] == []
+        counts.append(len(read))
+        read.clear()
+    assert counts[0] and counts[1] == counts[0], counts
