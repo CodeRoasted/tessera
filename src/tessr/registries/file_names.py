@@ -289,19 +289,20 @@ class _Gathering:
 
     def asked(self, lines: Mapping[int, str]) -> FileNames:
         registry, tree, recorded = self.registry, self.judgement.tree, self.recorded
-        recorded.read_titles([*(blob for _, blob in self.there.values()), *(row.blob for row in self.rows.values())])
         files = tree.files(registry.path)
-        stood = self._stood
         told = {*(row.locator for row in self.rows.values()), *lines.values()}
         at = {registry.locator(path): path for path in files if registry.follows(path)
               or path.endswith(CANDIDATE_SUFFIX) and registry.contains(path) and registry.locator(path) in told}
         blobs = tree.blobs(list(at.values()))
         text = {name: blobs[path] for name, path in at.items()}
         landed = {*(blob for _, blob in self.there.values()), *(row.blob for row in self.rows.values())}
-        of = {blob: path for path, blob in blobs.items() if blob not in landed}
+        here = {blob for _, blob in self.there.values()}
+        of = {blob: path for path, blob in blobs.items() if blob not in here}
         with leftout.of(tree):
             recorded.read_titles(of, lambda wanted: dict(zip(wanted, map(
                 tree.read_many([of[blob] for blob in wanted]).get, [of[blob] for blob in wanted]))), of)
+        recorded.read_titles(landed)
+        stood = self._stood
 
         def ahead(number: int) -> bool:
             name = self.places[number] or self.rows[number].locator

@@ -500,8 +500,13 @@ def given_titles(git: Git, index: DerivedIndex, registry: Registry, head: str) -
     key = {"head": head}
     stored = index.get(GRANTED_TITLES, key)
     if stored is None:
-        stored = {str(number): titles for number, titles in sorted(granted_titles(git, registry.key, head).items())}
+        last = index.get(GRANTED_TITLES, {"registry": registry.key})
+        until = index.get(GRANTED_TITLES, {"head": last}) if last is not None else None
+        stored = {str(number): titles for number, titles in sorted(granted_titles(
+            git, registry.key, head, last if until is not None else None,
+            {int(number): titles for number, titles in (until or {}).items()}).items())}
         index.put(GRANTED_TITLES, key, stored)
+        index.put(GRANTED_TITLES, {"registry": registry.key}, head)
     return {int(number): [title_line(plain_text(title, {}) if registry.is_file else title) for title in titles]
             for number, titles in stored.items()}
 

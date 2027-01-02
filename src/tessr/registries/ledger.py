@@ -71,7 +71,7 @@ import re
 import time
 from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
-from collections.abc import Callable, Collection, Iterable
+from collections.abc import Callable, Collection, Iterable, Mapping
 from functools import wraps
 from typing import ParamSpec, TypeVar
 
@@ -1440,10 +1440,11 @@ def _parents(git: Git, registry: str, commits: list[str], hidden: set[str]) -> d
     return out
 
 
-def granted_titles(git: Git, registry: str, head: str) -> dict[int, list[str]]:
+def granted_titles(git: Git, registry: str, head: str, since: str | None = None, until: Mapping[int, Iterable[str]] | None = None
+                   ) -> dict[int, list[str]]:
     """The titles each number was given under in the history of the Ledger of `registry` at `head` (`GrantedUnder.named`), newest
-    first; a number given under none is left out."""
-    commits = ordered(git, registry, head)[0]
+    first; a number given under none is left out. `until`: those at the head `since`, which `head` continues or not."""
+    commits, continued = ordered(git, registry, head, since)
     ops = git.read_paths([f"{commit}:op" for commit in commits])
     out: dict[int, list[str]] = {}
     for commit in reversed(commits):
@@ -1452,6 +1453,8 @@ def granted_titles(git: Git, registry: str, head: str) -> dict[int, list[str]]:
             number, _, title = rest.partition(" ")
             if verb in ("mint", "title") and title and (read := number_of(number)) is not None:
                 out.setdefault(read, []).append(title)
+    for number, titles in (until or {}).items() if continued else ():
+        out.setdefault(number, []).extend(titles)
     return out
 
 

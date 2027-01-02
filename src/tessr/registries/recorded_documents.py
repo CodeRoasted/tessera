@@ -103,8 +103,10 @@ class RecordedDocuments:
         key = {"registry": self.registry.key}
         kept = dict(self.index.get(RECORDED_TITLES, key) or {})
         unread = [blob for blob in self._by_text if blob not in kept]
-        for start in range(0, len(unread), TEXTS_READ):
-            read = self._texts(unread[start:start + TEXTS_READ])
+        kept.update((blob, read["title"]) for blob in unread if (read := self.index.get(TITLES, {"blob": blob})) is not None)
+        left = [blob for blob in unread if blob not in kept]
+        for start in range(0, len(left), TEXTS_READ):
+            read = self._texts(left[start:start + TEXTS_READ])
             kept.update((blob, title) for blob, data in read.items() if (title := self._told(document_title, blob, data)) is not None)
         if any(blob in kept for blob in unread):
             self.index.put(RECORDED_TITLES, key, kept)
