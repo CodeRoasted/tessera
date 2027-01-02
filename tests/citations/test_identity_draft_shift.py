@@ -5,7 +5,7 @@ the last cases are the edits that must not be refused.
 
 Every test runs one road (`road`): a branch that drafts, a draft and a line citing it committed, an edit of the draft,
 the checks of the working tree and of the staged tree, the grant, and the check of what the final commit would record.
-A premise that breaks ends in `pytest.fail`, which the marks do not expect: no mark hides it."""
+A premise that breaks ends in `pytest.fail`."""
 
 from __future__ import annotations
 
@@ -27,10 +27,6 @@ NOTES_FILE = "docs/prose.md"
 UNLABELLED = re.sub(r"\[registries\.adr\.document\].*?(?=\[registries\.tasks\])", "", DRAFTS_REGISTRIES, flags=re.DOTALL)
 """The same registries, an ADR's sections and list items addressed by slug and position: `rules.1`."""
 CHECKS = (("check",), ("check", "--tree", "staged"))
-
-shifted = pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "a Citation of a draft's section has no identity before the grant, so once the sections moved it ends on another "
-    "section, and every check is green"))
 
 
 @dataclass
@@ -149,8 +145,8 @@ def green(draft: Draft, results: list[Result], meant: str) -> None:
     assert reads(draft) == meant
 
 
-@shifted
 def test_a_shift_already_committed_without_a_check_is_named_or_followed_by_the_validation(world):
+    # refs: AC-679
     """The working tree equals `HEAD` at each run, so that no comparison of the two finds the shift."""
     draft = road(world)
     cited_and_committed(draft, ALPHA, BETA, cites="1")
@@ -159,8 +155,8 @@ def test_a_shift_already_committed_without_a_check_is_named_or_followed_by_the_v
     kept(draft, draft.granted(), "Alpha")
 
 
-@shifted
 def test_a_cited_section_removed_whose_number_the_next_one_takes_is_named(world):
+    # refs: AC-679
     """No section is left to follow: only a refusal keeps the promise."""
     draft = road(world)
     cited_and_committed(draft, ALPHA, BETA, GAMMA, cites="1")
@@ -168,16 +164,16 @@ def test_a_cited_section_removed_whose_number_the_next_one_takes_is_named(world)
     kept(draft, draft.granted(), "Alpha")
 
 
-@shifted
 def test_a_draft_that_cites_its_own_section_is_named_or_followed_when_the_section_moves(world):
+    # refs: AC-679
     draft = road(world, inside=True)
     cited_and_committed(draft, ALPHA, BETA, cites="1")
     draft.write(NEW, ALPHA, BETA, cites="1")
     kept(draft, draft.granted(), "Alpha")
 
 
-@shifted
 def test_a_cited_list_item_that_moves_is_named_or_followed(world):
+    # refs: AC-679
     draft = road(world, registries=UNLABELLED)
     draft.list(ALPHA, BETA)
     write_lf(draft.repo / NOTES_FILE, f"The rule of {draft.id}.rules.1 holds here.\n")

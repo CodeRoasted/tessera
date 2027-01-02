@@ -7,7 +7,7 @@
 - **The gate** (`refusal`) judges a tree whose start differs from the current one: a tree that keeps the start at its
   merge base with the default branch inherits it and reads the current start; any other is a move, refused
   `E-CHECK-START` (exit 1, at `.tessera/registries.toml#horizon.start`) when it goes back, names no first-parent commit
-  of the default branch, lies beyond the identity baseline, names a commit whose check gives a lineage verdict, lies
+  of the default branch, lies beyond the identity baseline, names a commit whose check refuses a Citation of a section, lies
   beyond a move, relink or removal no Ledger records, or lands with anything else.
 - **What a move frees** (`freed`): one notice per Registry, per floor and per numbered folder no Registry declares
   whose numbers the move leaves behind it, printed by `tessr setup horizon`, and by `check` and the commit hook on the
@@ -38,6 +38,8 @@ LOCATION = f"{REGISTRIES_FILE}#horizon.start"
 KEY = ("horizon", "start")
 MOVE_PART = "the move of the horizon"
 FIX_NEXT = "tessr fix"
+NAMED = 5
+"""How many of the refused Citations that stop a move are named, the others counted."""
 SYNC_NEXT = "tessr sync"
 COMMIT_MESSAGE = "Move the horizon to {short}"
 _START_LINE = re.compile(r'^(\s*start\s*=\s*")([0-9a-f]*)(")')
@@ -164,22 +166,31 @@ def unlisted_error(proposed: str, state: DesiredState) -> Diagnostic:
                       path=REGISTRIES_FILE)
 
 
-def stale_error(git: Git, state: DesiredState, proposed: str, stale: tuple[str, str],
-                lineage: Callable[[str], tuple[str, str] | None]) -> Diagnostic:
-    """`E-CHECK-START` for a start whose own check gives `stale`, as `lineage` reads it (`refusal`). For a start older
-    than the last schema bump, whose tree this build does not judge, the `next:` names the first that passes of the
-    bump's commit (`_bumped_at`) and the default branch's tip."""
-    code, where = stale
+Stops = Callable[[str], list[Diagnostic]]
+"""What stops the horizon at a commit, as its own check says it (`check.stops_horizon`)."""
+
+
+def stale_error(git: Git, state: DesiredState, proposed: str, stale: list[Diagnostic], stops: Stops) -> Diagnostic:
+    """`E-CHECK-START` for a start that `stale` stops: its `next:` is the first Citation's, then the landing; for a tree that this
+    build does not judge, a later commit, by name the first that passes of the last schema bump's (`_bumped_at`) and the
+    default branch's tip."""
+    first, *others = stale
+    places = [error.location for error in others[:NAMED - 1]]
+    left = f", and {len(others) - len(places)} more" if len(others) > len(places) else ""
     bumped = _bumped_at(git, state.coordinate, proposed)
-    named = next((commit for commit in (bumped, state.coordinate) if lineage(commit) is None), None) \
-        if bumped is not None else None
+    named = next((commit for commit in (bumped, state.coordinate) if not stops(commit)), None) if bumped is not None else None
+    if named is not None:
+        remedy = f"name the schema bump's commit or a later one that passes: tessr setup horizon {named}"
+    elif first.code.startswith("E-CITE-"):
+        remedy = (f"{first.next}; then land {'that' if not others else 'that and the same for each other one'} and name its "
+                  "commit: tessr setup horizon <commit>")
+    else:
+        remedy = "name a later commit whose check gives none: tessr check --tree <commit> --json"
     return Diagnostic("E-CHECK-START", LOCATION,
-                      f"the horizon {proposed[:12]} cannot be declared: tessr check --tree {proposed[:12]} gives "
-                      f"{code} at {where}", "a commit whose check gives no lineage verdict", f"{code} at {where}",
-                      "name a later commit whose check gives none: tessr check --tree <commit> --json"
-                      if named is None else
-                      f"name the schema bump's commit or a later one that passes: tessr setup horizon {named}",
-                      path=REGISTRIES_FILE)
+                      f"the horizon {proposed[:12]} cannot be declared: tessr check --tree {proposed[:12]} gives {first.code} at "
+                      f"{first.location}, {first.message}{'; and at ' if places else ''}{', '.join(places)}{left}",
+                      "a commit where no citation of a section is refused, accepted or not", f"{first.code} at {first.location}",
+                      remedy, path=REGISTRIES_FILE)
 
 
 def _bumped_at(git: Git, coordinate: str, proposed: str) -> str | None:
@@ -269,11 +280,10 @@ class Move:
 
 
 def start_refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
-                  judged: dict[str, Any], proposed: str, lineage: Callable[[str], tuple[str, str] | None],
-                  start: str | None = None) -> list[Diagnostic]:
+                  judged: dict[str, Any], proposed: str, stops: Stops, start: str | None = None) -> list[Diagnostic]:
     """What refuses `proposed`, a first-parent commit of the default branch after the current start, as the start of the
-    configuration `judged` (ADR-6.2): one beyond the identity baseline, one whose `check` gives a lineage verdict
-    (`lineage`), one beyond a move no Ledger records, or one beyond a removal, after `start`, whose number nothing holds
+    configuration `judged` (ADR-6.2): one beyond the identity baseline, one whose `check` refuses a Citation of a
+    section (`stops`), one beyond a move no Ledger records, or one beyond a removal, after `start`, whose number nothing holds
     (`_unheld`); nothing for one the gate passes. The gate asks it of a tree that
     moves the horizon (`refusal`), and `tessr setup horizon` before it writes."""
     baseline = declared_baseline(judged)
@@ -283,9 +293,9 @@ def start_refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dic
                            "a horizon at or behind the identity baseline", f"{proposed[:12]}, beyond {baseline[:12]}",
                            f"move the identity baseline first, declare [identity] baseline = {proposed} and land it "
                            f"alone, then move the horizon: tessr setup horizon {proposed}", path=REGISTRIES_FILE)]
-    stale = lineage(proposed)
-    if stale is not None:
-        return [stale_error(git, state, proposed, stale, lineage)]
+    stale = stops(proposed)
+    if stale:
+        return [stale_error(git, state, proposed, stale, stops)]
     behind = uncaught(git, index, state, heads, proposed)
     if behind:
         return [Diagnostic("E-CHECK-START", LOCATION,
@@ -333,14 +343,13 @@ def _unheld(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
 def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str, LedgerHead | None],
             refs: dict[str, str], view: dict[str, str], desired: dict[str, Any], judged: dict[str, Any], text: str | None, tree: Tree,
             changed: Callable[[], set[str] | None], split: Callable[[list[tuple[str, frozenset]]], str],
-            lineage: Callable[[str], tuple[str, str] | None]) -> tuple[list[Diagnostic], str | None, Move | None]:
+            stops: Stops) -> tuple[list[Diagnostic], str | None, Move | None]:
     """The gate's judgement of the judged tree's start (ADR-6.2), `judged` its configuration parsed, `text` its bytes
     decoded, `desired` the Desired state's: what refuses it, else the start the tree is judged with (None where it is the
     Desired state's) and the move it makes (None where it makes none). `changed`, read only for a move, the paths the
     tree changes beside the configuration; `split`, the `next:` of a configuration change split into parts; a tree that keeps the Desired
     state's start while another record holds a newer one, a default branch rewritten to an older start, is refused as a
-    move back; `lineage`, the first lineage verdict
-    `check --tree <commit>` gives, as its code and location, None when it gives none. `refs` and `view` are the
+    move back. `refs` and `view` are the
     Ledgers and the view as last fetched (`current`); `heads`, read only when the tree moves the horizon."""
     start = current(git, state, refs, view)
     proposed = declared(judged)
@@ -366,7 +375,7 @@ def refusal(git: Git, index: DerivedIndex, state: DesiredState, heads: dict[str,
                            path=REGISTRIES_FILE)], None, None
     if state.coordinate is None or not first_parent_of(git, proposed, state.coordinate):
         return [unlisted_error(proposed, state)], None, None
-    refused = start_refusal(git, index, state, heads, judged, proposed, lineage, start)
+    refused = start_refusal(git, index, state, heads, judged, proposed, stops, start)
     if refused:
         return refused, None, None
     return [], proposed, Move(start, proposed)

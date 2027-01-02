@@ -119,12 +119,12 @@ def _addressed(lines: dict[Shape, list[tuple[int, list[Citation]]]]) -> Addresse
 
 def read_lone(old: Line, new: Line, leads: Leads, asks: Callable[[str, str, str], bool]) -> Line:
     """`new`, credited to its version, read against `old`, each the only line of its shape: a Citation as it was keeps its
-    credit. `asks(was, to, now)`: whether one rewritten to `now` is asked about, where its section is at `to`."""
+    credit. `asks(was, credit, now)`: whether one rewritten to `now`, where its section is not, is asked about."""
     credits, asked = list(new.credits), []
     for at, (was, now) in enumerate(zip(old.addresses, new.addresses, strict=True)):
         if was == now:
             credits[at] = old.credits[at]
-        elif (to := leads(was, old.credits[at])) not in (None, was, now) and asks(was, to, now):
+        elif leads(was, old.credits[at]) not in (was, now) and asks(was, old.credits[at], now):
             asked.append(at)
     return replace(new, credits=tuple(credits), asked=tuple(asked), before=old.credits[0])
 
@@ -646,6 +646,7 @@ class Sections(Protocol):
     def within(self, credit: str, commit: str) -> bool: ...
     def leads(self, at: str) -> Leads: ...
     def title(self, address: str, at: str) -> str | None: ...
+    def lost(self, address: str, credit: str, now: str) -> bool: ...
     def stood(self, path: str, shape: Shape, address: str, credit: str, at: str) -> bool: ...
     def since(self, address: str) -> str: ...
     def step(self, commit: str) -> str: ...
@@ -735,8 +736,8 @@ class _File:
         new = [Line(number, tuple(token.address for token in cited), (judged,) * len(cited)) for number, cited in held]
         old = then = self._committed(beneath[0], shape)
         if alone and not merging:
-            row = read_lone(old[0], new[0], leads, lambda was, to, now: entry_of(was) == entry_of(now)
-                            and sections.title(now, judged) is not None)
+            row = read_lone(old[0], new[0], leads, lambda was, credit, now: sections.title(now, judged) is not None and (
+                entry_of(was) == entry_of(now) and leads(was, credit) is not None or sections.lost(was, credit, now)))
             left = tuple(at for at in old[0].asked if row.addresses[at] == old[0].addresses[at])
             return self._readings(held, [replace(row, asked=(*row.asked, *left))], lambda row, at: (
                 self._alike(old, old[0], 1) if at in left else self._lone(old[0], row, at)))
@@ -770,12 +771,12 @@ class _File:
                 for (number, cited), row in zip(held, rows, strict=True) for at, token in enumerate(cited)}
 
     def _section_of(self, old: Line, at: int) -> Cited:
-        """The section that the line `old` of `HEAD` cites at the place `at`, one that the judged tree holds."""
+        """The section that the line `old` of `HEAD` cites at the place `at`."""
         sections, commit = self.sections, self.tree.commit
         was, credit = old.addresses[at], old.credits[at]
         to = sections.leads(sections.uncommitted)(was, credit)
         return sections.title(sections.leads(commit)(was, credit) or was, commit) or sections.title(
-            to, sections.uncommitted) or was, to
+            to or was, sections.uncommitted) or was, to
 
     def _lone(self, old: Line, row: Line, at: int) -> Callable[[Citation], Diagnostic]:
         return lambda citation: lone_question(citation, self.sections.title(row.addresses[at], self.sections.uncommitted) or "",
@@ -911,8 +912,8 @@ class _File:
 
 # -- the question ----------------------------------------------------------------------------------------------
 
-Cited = tuple[str, str]
-"""A section that a line of `HEAD` cites: its title there, and its Address now."""
+Cited = tuple[str, str | None]
+"""A section that a line of `HEAD` cites: its title there, and its Address now, None for one that is gone."""
 NAMED = 3
 """How many sections a question names."""
 
@@ -926,14 +927,17 @@ def _no_word(lines: str, them: str, addresses: str) -> str:
     return f"; where the file takes no word: commit without {lines}, then write {them} again with {addresses} you mean"
 
 
-def lone_question(citation: Citation, title: str, was: str, to: str) -> Diagnostic:
+def lone_question(citation: Citation, title: str, was: str, to: str | None) -> Diagnostic:
     """The question about a line of `HEAD` with no other alike: `title`, the section its Address holds now; `was`, the one
-    it cites in `HEAD`, which is at `to` now."""
+    it cites in `HEAD`, which is at `to` now, None where it is gone."""
     address = citation.address
+    choice = either(address, title, was, to) if to is not None else (
+        f"if you meant {title_in_next(title, 'what this line cites now')}: {OWN_WORD}; if you meant "
+        f"{title_in_next(was, 'what this line cited before')}: take this citation out")
     return Diagnostic("E-CITE-STALE", citation.location,
-                      f"{_is(address, title)} now, and in HEAD this line cites {literal(was)}, which is at {to} now: nothing "
-                      "tells which one it means", to, address,
-                      either(address, title, was, to) + _no_word("this line", "it", "the address"), path=citation.path)
+                      f"{_is(address, title)} now, and in HEAD this line cites {literal(was)}, which is "
+                      f"{'gone' if to is None else f'at {to} now'}: nothing tells which one it means", to or literal(was), address,
+                      choice + _no_word("this line", "it", "the address"), path=citation.path)
 
 
 def either(address: str, title: str | None, was: str, to: str) -> str:
