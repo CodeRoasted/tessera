@@ -9,6 +9,7 @@ import re
 
 import pytest
 
+from support import oldrecords
 from support.held import Held, claimed, four, numbers, three, withdraw
 from support.installed import land, ok, run_line
 from support.paste import grammar_defects, paste_defects, printed_nexts
@@ -258,8 +259,7 @@ def test_after_a_purge_and_a_new_declaration_nothing_is_refused_and_a_reset_sees
     owner = cloned(world, held.remote, "owner")
     withdraw(owner)
     land(world, owner, "adr is withdrawn")
-    purge = ok(world, owner, "ledger", "purge", "adr", "--plan", "--json").json()
-    ok(world, owner, "ledger", "purge", "adr", "--confirm", "adr", "--digest", purge["digest"])
+    oldrecords.purged(world, owner, "adr")
     world.git(owner, "revert", "--no-edit", "HEAD")
     world.git(owner, "push", "-q", "origin", "main")
     world.git(held.b, "pull", "-q", "--ff-only", "origin", "main")
@@ -270,32 +270,20 @@ def test_after_a_purge_and_a_new_declaration_nothing_is_refused_and_a_reset_sees
     assert "W2 high-water mark: none" in lines, "\n".join(lines)
 
 
-def test_after_a_clear_of_a_ledger_set_back_the_reset_its_line_names_still_applies(world):
-    # refs: AC-636, ADR-13.2, AC-620
-    # B read S, which A gave; the clear records S's counter, and deletes a Ledger that no longer holds S.
+def test_after_an_old_clear_of_a_ledger_set_back_the_reset_of_its_witness_still_applies(world):
+    # refs: AC-636, AC-450, ADR-13.2
+    # B read S, which A gave; the clear recorded S's counter, and deleted a Ledger that no longer held S.
     held = three(world, granted=True)
     s = held.brought(four)
     ok(world, held.b, "system", "fetch")
     held.set_to(held.base)
-    held.fetched()
-
-    def cleared() -> str:
-        answer = ok(world, held.b, "setup", "clear", "--plan", "--json").json()
-        return ok(world, held.b, "setup", "clear", "--confirm", answer["project"], "--digest", answer["digest"]).out
-
-    cleared()
-    land(world, held.b, "Tessera is withdrawn")
-    printed = cleared()
-    assert held.head() is None, printed
-    [line] = [one for one in printed.splitlines() if one.startswith("if main declares adr again: ")]
-    assert f"--include {held.base} --floor 4" in line, line
+    oldrecords.cleared(world, held.b)
     world.git(held.b, "revert", "--no-edit", "HEAD")
     world.git(held.b, "push", "-q", "origin", "main")
-    held.holds()
-    done = run_line(world, held.b, line.partition(": ")[2])
-    assert done.returncode == 0, done.stdout + done.stderr
-    [found] = re.findall(r"^digest:? ([0-9a-f]{16})$", done.stdout, re.M)
+    planned = ok(world, held.b, *RESET, "--plan", "--include", held.base, "--floor", "4").out
+    [line] = [one for one in planned.splitlines() if one.startswith("next: ")]
+    [found] = re.findall(r"^digest:? ([0-9a-f]{16})$", planned, re.M)
     ok(world, held.b, *RESET, "--include", held.base, "--floor", "4", "--confirm", "adr", "--digest", found)
     head = held.head()
-    assert world.git(held.remote, "merge-base", "--is-ancestor", held.base, head) == "" and s != head
+    assert world.git(held.remote, "merge-base", "--is-ancestor", held.base, head) == "" and s != head, line
     assert numbers(held, 1, cloned(world, held.remote, "fresh")) == ["DEC-5"]

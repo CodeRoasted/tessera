@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from support import oldrecords
 from support.landed import DEC, HEAD, land, landed_repo, ledger, ran, write
 from support.restore import hand_commit
 from support.world import World
@@ -171,13 +172,12 @@ def test_another_key_starts_the_names_from_one(world):
     assert ledger(world, repo, "dec") == held
 
 
-def test_a_purge_frees_the_key_and_keeps_the_numbers_taken(world):
+def test_an_old_purge_of_the_key_leaves_it_to_the_other_kind(world):
     # refs: AC-623, ADR-1.2, ADR-13.2
     repo = retired(world)
     redeclared(world, repo, DEC, "\n")
     landed(world, repo)
-    digest = ran(world.tessr(repo, "ledger", "purge", "dec", "--plan", "--json")).json()["digest"]
-    ran(world.tessr(repo, "ledger", "purge", "dec", "--confirm", "dec", "--digest", digest))
+    oldrecords.purged(world, repo, "dec")
     redeclared(world, repo, OTHER, OTHER + names("dec"))
     assert first_name(world, repo, "dec") == "NAME-1"
     assert world.ledger_file(world.root / "remote.git", "refs/tessera/floor/DEC", "counter") == "2\n"

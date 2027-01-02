@@ -1,9 +1,5 @@
-"""`tessr setup clear` and the reinstall it leaves for (ADR-13, ADR-26.2.22, ADR-6.2; RUL-159): AC-354, the parts that
-need neither `tessr setup horizon`, the horizon's gate nor the history read's one identity per number.
-
-The invariant under test first: a clear removes what Tessera installed and frees no number; a reinstall reads the
-history again from the horizon the witness records. Every remote is a local bare repository; nothing touches a network
-remote. Every `--plan` proves that it wrote nothing."""
+"""`tessr setup clear` (ADR-13.2): one run that a person answers, which removes what Tessera installed, in the tree and in the
+clone, and keeps every Ledger. Every remote is a local bare repository."""
 
 from __future__ import annotations
 
@@ -11,691 +7,255 @@ import json
 import os
 import re
 import shlex
-import subprocess
-import sys
 from pathlib import Path
 
 import pytest
 
+from support import oldrecords
+from support.clearing import CONFIGURATION, HOOKS, QUESTION, USER_LINE, clear, cleared, installed
 from support.mcp import engine_post
-from support.printed import clear_undo
-from support.recovery import cleared, diff_state, first_run, git_state, next_line, planned, raw_commit, shell
+from support.printed import MISTAKE, clear_undo
+from support.recovery import diff_state, git_state, next_line, shell
+from support.view import ok
 from support.world import write_lf
-from tessr.foundation.gitio import Git
 
-CLEARING = re.compile(r'git commit -m "Clear Tessera" -- (\S.*?) && git push origin main && tessr setup clear --plan')
-"""The line that lands the first run, and the files that it names."""
-
-CLEARED = "refs/tessera/cleared"
-CONFIG = """\
-schema = 15
-
-[project]
-name = "acme"
-
-[registries.adr]
-prefix = "ADR"
-title = "Architecture decision records"
-counter_start = 1
-
-[registries.adr.storage]
-kind = "directory"
-path = "docs/adr"
-
-[global]
-key = "lexicon"
-prefix = "TERM"
-files = ["docs/lexicon.md"]
-
-[global.rows]
-on = "table"
-column = "Name"
-aliases = "Aliases"
-"""
-LEXICON = "# Names\n\n| Name | Aliases |\n|---|---|\n"
-USER_LINE = "My own line, outside Tessera's block."
+EVERY = pytest.mark.parametrize("local", [False, True], ids=["remote", "local"])
+WHOLE = ["llms.txt", ".claude/plugins/.claude-plugin/marketplace.json", ".claude/plugins/tessera/.claude-plugin/plugin.json",
+         ".claude/plugins/tessera/hooks/hooks.json", ".claude/plugins/tessera/skills/tessera-lookup/SKILL.md",
+         ".claude/skills/tessera-map/SKILL.md", ".claude/skills/tessera/SKILL.md"]
 
 
-# -- helpers ----------------------------------------------------------------------------------------------------
-
-def written(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    write_lf(path, text)
-
-
-def payload(result):
-    return json.loads(result.out)
-
-
-def ok(result, what):
-    assert result.code == 0, f"{what}: exit {result.code}\nstdout: {result.out}\nstderr: {result.err}"
-    return payload(result) if result.out.startswith("{") else result
-
-
-def refused(result, code, what):
+def refused(result, code: str) -> dict:
     error = result.error()
-    errors = error if isinstance(error, list) else [error]
-    assert result.code == 1 and [item["code"] for item in errors] == [code], \
-        f"{what}: expected exit 1 and [{code}], found exit {result.code}\nstdout: {result.out}\nstderr: {result.err}"
-    return errors[0]
+    [error] = error if isinstance(error, list) else [error]
+    assert (result.code, error["code"]) == (1, code), result.out + result.err
+    return error
 
 
-def commit_pushed(world, repo: Path, message: str) -> str:
-    world.git(repo, "add", "-A")
-    world.git(repo, "commit", "-q", "--no-verify", "-m", message)
-    world.git(repo, "push", "-q", "origin", "main")
-    return world.git(repo, "rev-parse", "HEAD")
+def shared(world, at) -> dict[str, str]:
+    """The Ledgers and every record beside them, where they are kept: no view of a clone."""
+    return {name: oid for name, oid in world.remote_refs(at.store).items() if "/fetched" not in name}
 
 
-class Fixture:
-    def __init__(self, remote: Path, a: Path, b: Path, s1: str, adopted_at: str):
-        self.remote, self.a, self.b, self.s1, self.adopted_at = remote, a, b, s1, adopted_at
+@EVERY
+def test_the_plan_names_all_that_goes_and_the_ledgers_that_stay_and_writes_nothing(world, local):
+    # refs: AC-354
+    at = installed(world, local)
+    ok(world.tessr(at.a, "status"), "the engine started")
+    before = git_state(world, at.a, at.remote)
+    told = ok(world.tessr(at.a, "setup", "clear", "--plan"), "the plan")
+    assert not diff_state(before, git_state(world, at.a, at.remote)), "a plan wrote"
+    lines = told.out.splitlines()
+    gone = [*world.git(at.a, "ls-files", ".tessera").splitlines(), *WHOLE, *(f".git/hooks/{hook}" for hook in HOOKS),
+            ".git/tessera/"]
+    assert not [name for name in gone if not any(line.startswith("delete ") and name in line for line in lines)], told.out
+    for name in (".gitattributes", "CLAUDE.md"):
+        assert any(line.startswith(("remove ", "delete ")) and name in line for line in lines), (name, told.out)
+    if not local:
+        values = [value for value in world.git(at.a, "config", "--get-all", "remote.origin.fetch").splitlines()
+                  if "refs/tessera/" in value]
+        assert values, "the premise: setup hooks wrote a fetch line"
+        for value in values:
+            assert f"remove remote.origin.fetch {value}, which tessr setup hooks wrote" in lines, told.out
+        for name in world.remote_refs(at.a):
+            assert any(line.startswith("delete ") and name in line for line in lines), (name, told.out)
+    [kept] = [line for line in lines if line.startswith("kept: the ledgers of ")]
+    assert kept.startswith("kept: the ledgers of adr, lexicon, plan") and kept.endswith(
+        ", so an installation later goes on counting") and (local or " on origin," in kept), kept
+    told_of = "\n".join(line for line in (told.out + told.err).splitlines() if not line.startswith("remove remote."))
+    assert not re.search(r"digest|refs/tessera/alloc|\[y/N\]", told_of), told_of
 
 
-def installed(world, horizon: bool = True) -> Fixture:
-    """AC-354's fixture, as far as this build declares it: a remote whose default branch declares `adr` (ADR-1 to ADR-5
-    stated, ADR-4 deleted before the declaration and recorded removed, ADR-3 retired, its file kept) and a Global
-    registry, `[horizon] start` at S1 (the commit adding the documents) unless `horizon` is False, `tessr setup agents`
-    and `tessr setup hooks` run and committed, a user's own line appended to `CLAUDE.md` outside Tessera's block; the
-    clone `a` that did it and the clone `b` that converged, whose high-water marks name the Ledgers' heads."""
-    remote = world.bare()
-    seed = world.repo("seed")
-    for number in range(1, 6):
-        written(seed / f"docs/adr/ADR-{number}.md", f"# ADR-{number} — Decision {number}\n\nBody {number}.\n")
-    written(seed / "docs/lexicon.md", LEXICON)
-    write_lf(seed / "CLAUDE.md", "# Acme\n")
-    s1 = world.commit_all(seed, "S1: the documents")
-    world.git(seed, "rm", "-q", f"docs/adr/ADR-{4}.md")
-    world.commit_all(seed, "ADR-4 deleted")
-    world.write_config(seed, CONFIG + (f'\n[horizon]\nstart = "{s1}"\n' if horizon else ""))
-    world.commit_all(seed, "configuration")
-    world.git(seed, "remote", "add", "origin", str(remote))
-    world.git(seed, "push", "-q", "origin", "main")
-    a = world.clone(remote, "a")
-    ok(world.tessr(a, "setup", "converge", "--json"), "converge in a")
-    ok(world.tessr(a, "retire", "--now", "ADR-3", "--force", "--reason", "done", "--json"), "retire ADR-3")
-    ok(world.tessr(a, "setup", "agents", "--edit", "CLAUDE.md", "--json"), "setup agents")
-    ok(world.tessr(a, "setup", "hooks", "--json"), "setup hooks")
-    with open(a / "CLAUDE.md", "a", encoding="utf-8", newline="\n") as handle:
-        handle.write(USER_LINE + "\n")
-    adopted_at = commit_pushed(world, a, "agents, attributes and a user's line")
-    b = world.clone(remote, "b")
-    ok(world.tessr(b, "setup", "converge", "--json"), "converge in b")
-    assert set(json.loads((b / ".git/tessera/high-water.json").read_text("utf-8"))) == {"adr", "lexicon"}
-    return Fixture(remote, a, b, s1, adopted_at)
-
-
-# -- AC-354: the plan, the refusals, the apply ------------------------------------------------------------------
-
-def test_ac354_the_plan_lists_what_tessera_installed_and_writes_nothing(world):
-    """AC-354 as AC-462 rewrites it: the first plan lists the tree part and each ref of the remote as waiting, outside
-    its digest; once the commit that removes the configuration has landed, the second lists the ledgers, the witness
-    and the clone's part."""
-    fixture = installed(world)
-    a = fixture.a
-    plan = planned(world, a, fixture.remote)
-    tracked = sorted(path for path in world.git(a, "ls-files", ".tessera").splitlines())
-    assert plan["files"] == tracked and ".tessera/registries.toml" in tracked, plan["files"]
-    assert [(item["path"], item["by"], item["whole"]) for item in plan["blocks"]] == [
-        (".gitattributes", "tessr setup converge", True), ("CLAUDE.md", "tessr setup agents", False)], plan["blocks"]
-    assert plan["whole"] == ["llms.txt", ".claude/plugins/.claude-plugin/marketplace.json",
-                             ".claude/plugins/tessera/.claude-plugin/plugin.json",
-                             ".claude/plugins/tessera/hooks/hooks.json",
-                             ".claude/plugins/tessera/skills/tessera-lookup/SKILL.md",
-                             ".claude/skills/tessera-map/SKILL.md", ".claude/skills/tessera/SKILL.md"], plan["whole"]
-    assert plan["hooks"] == [".git/hooks/pre-commit", ".git/hooks/pre-merge-commit", ".git/hooks/post-merge",
-                             ".git/hooks/post-rewrite"], plan["hooks"]
-    assert (plan["runtime"], plan["refs"], plan["remote_refs"], plan["witness"]) == (None, [], [], None), plan
-    remote_refs = world.remote_refs(fixture.remote)
-    assert {item["ref"]: item["head"] for item in plan["waiting"]} == remote_refs, (plan["waiting"], remote_refs)
-    assert sorted(remote_refs) == ["refs/tessera/alloc/adr", "refs/tessera/alloc/lexicon"], remote_refs
-    user = (a / "CLAUDE.md").read_text("utf-8").splitlines().index(USER_LINE) + 1
-    assert [item for item in plan["kept"] if item["path"] == "CLAUDE.md"] == [
-        {"path": "CLAUDE.md", "line": 1, "text": "# Acme"}, {"path": "CLAUDE.md", "line": user, "text": USER_LINE}], \
-        plan["kept"]
-    main = world.git(a, "rev-parse", "origin/main")
-    assert plan["read"] == main and "horizon" not in plan, plan
-
-    text = ok(world.tessr(a, "setup", "clear", "--plan"), "the plan as text").out
-    lines = text.splitlines()
-    for line in (".tessera/registries.toml", ".git/hooks/pre-commit", ".git/hooks/pre-merge-commit",
-                 ".git/hooks/post-merge", ".git/hooks/post-rewrite"):
-        assert any(shown.startswith("delete ") and line in shown for shown in lines), (line, text)
-    for line in ("delete llms.txt, which tessr setup agents wrote", f"keep CLAUDE.md:{user}: {USER_LINE}",
-                 f"digest {plan['digest']}"):
-        assert line in lines, f"the plan lacks {line!r}:\n{text}"
-    assert any(line.startswith("remove lines ") and line.endswith("of CLAUDE.md, the block tessr setup agents wrote")
-               for line in lines), text
-    assert lines[lines.index(f"digest {plan['digest']}") + 1:] == [
-        f"after main declares no registry: delete {ref} at {head} on origin" for ref, head in sorted(remote_refs.items())
-    ], text
-
-    second = first_run(world, a, fixture.remote)
-    assert second["phase"] == "ledgers" and second["runtime"] == ".git/tessera/", second
-    clone_refs = world.git(a, "for-each-ref", "--format=%(refname) %(objectname)", "refs/tessera/").splitlines()
-    assert [f"{item['ref']} {item['head']}" for item in second["refs"]] == clone_refs and clone_refs, second["refs"]
-    assert {item["ref"]: item["head"] for item in second["remote_refs"]} == remote_refs, second["remote_refs"]
-    witness = second["witness"]
-    assert (witness["ref"], witness["parent"], witness["start"]) == (CLEARED, None, fixture.s1), witness
-    assert witness["counters"] == [{"prefix": "ADR", "counter": 5}], witness
-    assert second["not_rebuilt"] == [{"id": "ADR-3", "state": "retired",
-                                      "after": "its file stands: adopted active again"}], second["not_rebuilt"]
-    assert second["read"] == world.git(a, "rev-parse", "origin/main") != main, second
-    text = ok(world.tessr(a, "setup", "clear", "--plan"), "the second plan as text").out
-    lines = text.splitlines()
-    for line in ("delete .git/tessera/, once the engine stops", "ADR-3 retired, its file stands: adopted active again",
-                 f"create {CLEARED} on origin to {witness['commit']}, recording the horizon {fixture.s1} and the "
-                 "counter ADR 5",
-                 f"delete refs/tessera/alloc/adr at {remote_refs['refs/tessera/alloc/adr']} on origin"):
-        assert line in lines, f"the second plan lacks {line!r}:\n{text}"
-    assert lines[-1] == f"digest {second['digest']}", text
-
-
-def test_ac354_the_apply_is_confirmed_removes_what_tessera_installed_and_keeps_the_documents(world):
-    fixture = installed(world)
-    a, remote = fixture.a, fixture.remote
-    plan = planned(world, a, remote)
-    before = world.remote_refs(remote)
+@EVERY
+def test_a_clear_answered_yes_removes_what_tessera_installed_and_keeps_the_rest(world, local):
+    # refs: AC-354
+    at = installed(world, local)
+    a = at.a
+    world.git(a, "config", "--add", *((f"remote.{'origin' if not local else 'other'}.fetch"), "+refs/notes/*:refs/notes/*"))
+    held, marks = shared(world, at), oldrecords.marks(a)
     documents = {path: (a / path).read_bytes() for path in world.git(a, "ls-files", "docs").splitlines()}
-    for argv, code in ((("--json",), "E-CLEAR-CONFIRM"), (("--confirm", "other", "--digest", plan["digest"], "--json"),
-                                                            "E-CLEAR-CONFIRM"),
-                       (("--confirm", "acme", "--json"), "E-CLEAR-CONFIRM"),
-                       (("--confirm", "acme", "--digest", "0" * 16, "--json"), "E-CLEAR-MOVED")):
-        refused(world.tessr(a, "setup", "clear", *argv), code, f"setup clear {argv}")
-        assert world.remote_refs(remote) == before
-    for body in ({"plan": True}, {"plan": False, "confirm": "acme", "digest": plan["digest"]}):
-        status, data = engine_post(world, a, "POST", "/v1/clear", body)
-        assert (status, json.loads(data)["error"]["code"]) == (422, "E-MCP-READONLY"), data
-    assert world.remote_refs(remote) == before
-
-    applied = world.tessr(a, "setup", "clear", "--confirm", "acme", "--digest", plan["digest"])
-    assert applied.code == 0, applied.out + applied.err
-    assert world.remote_refs(remote) == before, "the first run moves nothing on the remote"
-    assert world.git(a, "for-each-ref", "refs/tessera/") != "" and (a / ".git/tessera").is_dir()
-    assert not any((a / ".git/hooks" / hook).exists() for hook in ("pre-commit", "pre-merge-commit", "post-merge", "post-rewrite"))
+    told = ok(clear(world, a), "the clear")
+    assert QUESTION in told.out + told.err and (told.out + told.err).count("[y/N]") == 1, told.out + told.err
+    assert shared(world, at) == held, "a Ledger moved, or went"
+    assert marks and oldrecords.marks(a) == marks, "the clone forgot what it had seen"
+    left = {path.relative_to(a / ".git/tessera").as_posix() for path in (a / ".git/tessera").rglob("*") if path.is_file()}
+    assert left <= {"high-water.json"}, left
+    assert not [hook for hook in HOOKS if (a / ".git/hooks" / hook).exists()]
+    assert not [name for name in world.remote_refs(a) if "/fetched" in name]
     assert {path: (a / path).read_bytes() for path in documents} == documents
-    claude = (a / "CLAUDE.md").read_text("utf-8")
-    assert claude == f"# Acme\n\n{USER_LINE}\n", claude
-    staged = world.git(a, "diff", "--cached", "--name-status").splitlines()
-    assert "M\tCLAUDE.md" in staged and "D\t.tessera/registries.toml" in staged and "D\tllms.txt" in staged, staged
-    assert "D\t.gitattributes" in staged, staged
-    assert not any(line.startswith(("??", " M", " D")) for line in world.git(
-        a, "status", "--porcelain", "--untracked-files=all").splitlines()), "every change is staged"
-    assert applied.out.splitlines()[0] == "clear: staged", "nothing landed: the first run stages"
-    [undo] = [line for line in applied.out.splitlines() if line.startswith("if this clear was a mistake: ")]
-    named = clear_undo(world, a, undo.removeprefix("if this clear was a mistake: "), hooks=True)
-    assert named == sorted(line.split("\t", 1)[1] for line in staged), undo
-    then = next_line(applied.out)
-    then_named = CLEARING.fullmatch(then)
-    assert then_named and sorted(shlex.split(then_named[1])) == named, applied.out
-    shell(world, a, then)
+    assert (a / "CLAUDE.md").read_text("utf-8") == f"# Acme\n\n{USER_LINE}\n"
+    staged = world.git(a, "diff", "--cached", "--name-only").splitlines()
+    assert {*WHOLE, CONFIGURATION, "CLAUDE.md", ".gitattributes"} <= set(staged), staged
+    assert not world.git(a, "diff", "--name-only") and not world.git(a, "ls-files", "-o", "--exclude-standard")
+    assert not re.search(r"ledger purge|push \S+ (:|-d|--delete)|update-ref", told.out + told.err), told.out
 
-    second = planned(world, a, remote)
-    assert second["project"] == "a", second
-    second_applied = world.tessr(a, "setup", "clear", "--confirm", "a", "--digest", second["digest"])
-    assert second_applied.code == 0, second_applied.out + second_applied.err
-    after = world.remote_refs(remote)
-    assert sorted(after) == [CLEARED], after
-    witness = after[CLEARED]
-    assert witness == second["witness"]["commit"], (witness, second["witness"])
-    assert world.ledger_file(remote, witness, "start") == f"{fixture.s1}\n"
-    assert world.ledger_file(remote, witness, "cleared") == "".join(
-        f"{ref}\t{head}\n" for ref, head in sorted(before.items()))
-    assert world.git(a, "ls-remote", "origin", CLEARED).split()[0] == witness
-    assert world.git(a, "for-each-ref", "refs/tessera/") == ""
-    assert not (a / ".git/tessera").exists(), sorted((a / ".git/tessera").rglob("*"))
-    assert "next: " not in second_applied.out, "the second run stages nothing"
+    *_, undo, following = told.out.splitlines()
+    assert undo.startswith(MISTAKE), told.out
+    assert clear_undo(world, a, undo.removeprefix(MISTAKE), hooks=True) == staged
+    named = re.fullmatch(r'next: git commit -m "Clear Tessera" -- (.+?)' + ("" if local else " && git push origin main"),
+                         following)
+    assert named and sorted(shlex.split(named[1])) == staged, following
+    shell(world, a, following.removeprefix("next: "))
+    assert not world.git(a, "status", "--porcelain")
+    if not local:
+        assert world.git(a, "rev-parse", "HEAD") == world.git(at.remote, "rev-parse", "main")
+        world.git(a, "fetch", "-q", "origin")
+        assert not [name for name in world.remote_refs(a) if "/fetched" in name], "a fetch brings Tessera's refs back"
+    values = world.git(a, "config", "--get-regexp", r"remote\..*\.fetch").splitlines()
+    assert [value.split(" ", 1)[1] for value in values] == [
+        *([] if local else ["+refs/heads/*:refs/remotes/origin/*"]), "+refs/notes/*:refs/notes/*"], values
 
-    again = world.tessr(a, "setup", "clear", "--plan")
-    assert (again.code, again.out.strip()) == (0, "nothing to clear"), again.out + again.err
-    quiet = ok(world.tessr(a, "setup", "clear", "--plan", "--json"), "the third plan")
-    assert quiet["nothing"] is True, quiet
-    held = git_state(world, a, remote)
-    ok(world.tessr(a, "setup", "clear", "--confirm", "a", "--digest", quiet["digest"], "--json"), "a third apply")
-    assert not diff_state(held, git_state(world, a, remote)), "a third apply wrote"
-    assert world.remote_refs(remote) == after
+    before = git_state(world, a, at.remote)
+    for argv in (("setup", "clear"), ("setup", "clear", "--plan")):
+        again = world.tessr(a, *argv)
+        assert (again.code, again.out.strip()) == (0, "nothing to clear"), again.out + again.err
+    assert not diff_state({**before, "runtime": None}, {**git_state(world, a, at.remote), "runtime": None})
+    assert shared(world, at) == held and oldrecords.marks(a) == marks
+
+
+@pytest.mark.parametrize("line", ["undo", "next"])
+def test_each_last_line_of_a_clear_run_in_a_subfolder_runs_there_as_printed(world, line):
+    # refs: AC-354
+    at = installed(world)
+    *_, undo, following = ok(clear(world, at.a / "docs"), "the clear").out.splitlines()
+    shell(world, at.a / "docs", undo.removeprefix(MISTAKE) if line == "undo" else following.removeprefix("next: "))
+    assert not world.git(at.a, "status", "--porcelain")
+    assert (at.a / CONFIGURATION).is_file() == (line == "undo")
+
+
+def test_a_clear_is_refused_without_a_yes_and_writes_nothing(world):
+    # refs: AC-354
+    at = installed(world)
+    ok(world.tessr(at.a, "status"), "the engine started")
+    before = git_state(world, at.a, at.remote)
+    for told in (*(clear(world, at.a, typed) for typed in ("n\n", "\n", "acme\n", "")), world.tessr(at.a, "setup", "clear")):
+        assert told.code == 1 and "error[E-CLEAR-CONFIRM]" in told.err, told.out + told.err
+        assert next_line(re.sub(r"(?m)^ +", "", told.err)) == "tessr setup clear --plan", told.err
+    for argv in (("--confirm", "acme"), ("--digest", "0" * 16)):
+        refused(world.tessr(at.a, "setup", "clear", *argv, "--json"), "E-CLI-USAGE")
+    status, data = engine_post(world, at.a, "POST", "/v1/clear", {"plan": False})
+    assert (status, json.loads(data)["error"]["code"]) == (422, "E-MCP-READONLY"), data
+    assert not diff_state(before, git_state(world, at.a, at.remote)), "a refusal wrote"
+
+
+def test_the_second_clone_is_cleared_by_the_same_command_once_it_pulled(world):
+    # refs: AC-354
+    at = installed(world)
+    other = world.clone(at.remote, "other")
+    for argv in (("setup", "converge"), ("setup", "hooks")):
+        ok(world.tessr(other, *argv), " ".join(argv))
+    cleared(world, at.a)
+    held, marks = shared(world, at), oldrecords.marks(other)
+    world.git(other, "pull", "-q", "--ff-only")
+    told = ok(clear(world, other), "the clear of the other clone")
+    assert "git commit" not in told.out, told.out
+    assert not [hook for hook in HOOKS if (other / ".git/hooks" / hook).exists()]
+    assert not world.remote_refs(other) and "refs/tessera/" not in world.git(other, "config", "--get-all", "remote.origin.fetch")
+    assert shared(world, at) == held and oldrecords.marks(other) == marks
+
+
+def test_what_a_person_changed_is_named_and_kept_byte_for_byte(world):
+    # refs: AC-354
+    at = installed(world)
+    for name, mark in (("CLAUDE.md", "<!-- tessera:end"), (".gitattributes", "# tessera:end")):
+        text = (at.a / name).read_text("utf-8")
+        write_lf(at.a / name, text.replace(mark, f"*.png binary\n{mark}"))
+    skill = at.a / ".claude/skills/tessera/SKILL.md"
+    skill.write_bytes(skill.read_bytes()[:-1] + b"!")
+    edited = {path: (at.a / path).read_bytes() for path in ("CLAUDE.md", ".gitattributes", ".claude/skills/tessera/SKILL.md")}
+    world.git(at.a, "add", "-A")
+    world.git(at.a, "commit", "-q", "--no-verify", "-m", "a person's edits")
+    lines = ok(world.tessr(at.a, "setup", "clear", "--plan"), "the plan").out.splitlines()
+    assert not [path for path in edited if not any(line.startswith("keep ") and path in line for line in lines)], lines
+    ok(clear(world, at.a), "the clear")
+    assert {path: (at.a / path).read_bytes() for path in edited} == edited
+
+
+def test_an_uncommitted_edit_of_a_file_that_it_would_write_refuses_the_clear(world):
+    # refs: AC-354
+    at = installed(world)
+    with open(at.a / "CLAUDE.md", "a", encoding="utf-8", newline="\n") as handle:
+        handle.write("Not committed.\n")
+    before = git_state(world, at.a, at.remote)
+    told = clear(world, at.a)
+    assert told.code == 1 and "error[E-REWRITE-DIRTY]" in told.err and "CLAUDE.md" in told.err, told.out + told.err
+    after = git_state(world, at.a, at.remote)
+    assert not [line for line in diff_state(before, after) if not line.startswith("runtime")]
+
+
+@pytest.mark.skipif(os.name == "nt" or not os.geteuid(), reason="this account enters and deletes from every folder")
+@pytest.mark.parametrize("mode", [0o000, 0o500], ids=["closed", "read-only"])
+def test_a_hooks_folder_that_refuses_stops_the_plan_and_the_run(world, mode):
+    # refs: AC-354
+    at = installed(world)
+    folder = at.a / ".git/hooks"
+    held = shared(world, at), world.git(at.a, "status", "--porcelain"), world.git(at.a, "config", "--list", "--local")
+    folder.chmod(mode)
+    try:
+        for told in (world.tessr(at.a, "setup", "clear", "--plan"), clear(world, at.a)):
+            assert told.code == 1 and "error[E-CONVERGE-PATH]" in told.err and ".git/hooks" in told.err, told.out + told.err
+    finally:
+        folder.chmod(0o755)
+    assert held == (shared(world, at), world.git(at.a, "status", "--porcelain"), world.git(at.a, "config", "--list", "--local"))
+    assert all((folder / hook).is_file() for hook in HOOKS)
 
 
 @pytest.mark.skipif(os.name == "nt" or not os.geteuid(), reason="this account deletes from every folder")
-def test_ac354_a_clear_that_landed_prints_its_answer_though_its_runtime_folder_cannot_be_deleted(world):
-    """The remote's part is done, so what it deleted and each Ledger's way back are printed; the folder left is named."""
-    fixture = installed(world)
-    a, remote = fixture.a, fixture.remote
-    shell(world, a, next_line(ok_text(world, a, planned(world, a, remote))))
-    second = planned(world, a, remote)
-    returns = [f"if {second['branch']} declares {item['registry']} again: {item['command']}" for item in second["returns"]]
-    assert returns, "the premise: a Ledger has a way back"
-    kept = a / ".git/tessera/kept"
+def test_a_runtime_folder_that_cannot_be_deleted_is_named_and_the_clear_stands(world):
+    # refs: AC-354
+    at = installed(world)
+    kept = at.a / ".git/tessera/kept"
     kept.mkdir()
     write_lf(kept / "note", "Of the account.\n")
     kept.chmod(0o500)
     try:
-        applied = world.tessr(a, "setup", "clear", "--confirm", second["project"], "--digest", second["digest"])
+        told = ok(clear(world, at.a), "the clear")
     finally:
         kept.chmod(0o755)
-    assert sorted(world.remote_refs(remote)) == [CLEARED], "the premise: the clear landed"
-    assert "Traceback" not in applied.err, applied.out + applied.err
-    assert {"clear: landed", *returns} <= set(applied.out.splitlines()), applied.out + applied.err
-    assert ".git/tessera" in applied.err and "deleted the runtime state" not in applied.out, applied.out + applied.err
+    lines = told.err.splitlines()
+    [at_line] = [n for n, line in enumerate(lines) if line.startswith("tessr: notice[clear]: ")]
+    assert ".git/tessera" in lines[at_line] and " could not be deleted: " in lines[at_line], told.err
+    assert lines[at_line + 1] == "  next: once this account can delete it, delete what is left: tessr setup clear --plan"
+    assert told.out.splitlines()[-1].startswith('next: git commit -m "Clear Tessera" -- '), told.out
 
 
-def ok_text(world, repo: Path, plan: dict) -> str:
-    result = world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"])
-    assert result.code == 0, result.out + result.err
-    return result.out
+def answers(world, repo: Path) -> dict:
+    """What each command that reads says, the commits it read aside."""
+    return {argv: [line for line in world.tessr(repo, *argv).out.splitlines()
+                   if not line.startswith(("stamp: ", "configuration: "))]
+            for argv in (("status",), ("status", "adr"), ("status", "lexicon"), ("check", "--tree", "default"))}
 
 
-def test_ac354_a_reinstall_starts_from_the_witness_and_reopens_no_number(world):
-    fixture = installed(world)
-    a, b = fixture.a, fixture.b
-    plan, _ = cleared(world, a, fixture.remote)
-
-    drafted = world.tessr(a, "init", "--defaults")
-    assert drafted.code == 0, drafted.out + drafted.err
-    lines = drafted.out.splitlines()
-    assert f"horizon: {fixture.s1[:12]}, the newest ever declared on main" in lines, drafted.out
-    assert lines[-2:-1] == ["to move it further: tessr setup horizon <commit>"] and lines[-1].startswith("next: "), \
-        drafted.out
-    assert f'[horizon]\nstart = "{fixture.s1}"\n' in (a / ".tessera/registries.toml").read_text("utf-8")
-    shell(world, a, next_line(drafted.out))
-    ok(world.tessr(a, "setup", "converge", "--json"), "the reinstall converges")
-    entries = world.ledger_file(a, "refs/tessera/fetched/origin/adr", "entries").splitlines()
-    assert [line.split("\t")[:2] for line in entries] == [["1", "active"], ["2", "active"], ["3", "active"],
-                                                        ["4", "removed"], ["5", "active"]], entries
-    assert ok(world.tessr(a, "mint", "adr", "Six", "--json"), "mint in a")["id"] == "ADR-6"
-
-    world.git(b, "pull", "-q", "--ff-only")
-    minted = world.tessr(b, "mint", "adr", "From b", "--json")
-    assert (minted.code, payload(minted).get("id")) == (0, "ADR-7"), minted.out + minted.err
-    marks = json.loads((b / ".git/tessera/high-water.json").read_text("utf-8"))
-    assert "lexicon" not in marks and marks["adr"]["counter"] == 7, marks
-
-
-def reinstalled_behind(world) -> tuple[Fixture, dict]:
-    """AC-354's fixture, `adr`'s Ledger moved on in `a` after `b` last saw it (ADR-6 and ADR-7), then cleared and
-    reinstalled from `a`, so `b` never fetched the head the witness lists as deleted; `b` pulled the reinstall.
-    Returns the fixture and `b`'s marks before its first fetch since the clear."""
-    fixture = installed(world)
-    a, b = fixture.a, fixture.b
-    seen = json.loads((b / ".git/tessera/high-water.json").read_text("utf-8"))
-    assert seen["adr"]["counter"] == 5, seen
-    for title in ("Six", "Seven"):
-        ok(world.tessr(a, "mint", "adr", title, "--json"), f"mint {title} in a")
-    world.git(a, "push", "-q", "origin", "main")
-    cleared(world, a, fixture.remote)
-    listed = world.git(a, "cat-file", "-p", f"{world.remote_refs(fixture.remote)[CLEARED]}:cleared")
-    gone = [line.split()[1] for line in listed.splitlines() if line.split()[0] == "refs/tessera/alloc/adr"]
-    assert gone and world.git(b, "cat-file", "-t", gone[0], check=False) != "commit", (
-        "b never fetched the cleared head", listed)
-    drafted = world.tessr(a, "init", "--defaults")
-    assert drafted.code == 0, drafted.out + drafted.err
-    shell(world, a, next_line(drafted.out))
-    ok(world.tessr(a, "setup", "converge", "--json"), "the reinstall converges")
-    world.git(b, "pull", "-q", "--ff-only")
-    return fixture, seen
-
-
-def test_ac354_a_mark_older_than_the_cleared_head_this_clone_never_fetched_is_dropped(world):
-    """The witness lists the head the clear deleted, which `b` never fetched, so ancestry cannot place `b`'s mark;
-    the witness's counter for ADR, at or above the mark's, does: the reinstall grants no number at or below it. `b`'s
-    fetch drops the mark, and its mint takes the next number, never asked to join the cleared history."""
-    fixture, _ = reinstalled_behind(world)
-    b = fixture.b
-    ok(world.tessr(b, "system", "fetch", "--json"), "b's fetch after the reinstall")
-    marks = json.loads((b / ".git/tessera/high-water.json").read_text("utf-8"))
-    assert marks.get("adr", {}).get("counter") != 5, ("the fetch drops the mark the witness covers", marks)
-    minted = world.tessr(b, "mint", "adr", "From b", "--json")
-    assert (minted.code, payload(minted).get("id")) == (0, "ADR-8"), minted.out + minted.err
-
-
-@pytest.mark.parametrize("key, counter, dropped", [("adr", 7, True), ("adr", 8, False), ("other", 5, False)])
-def test_ac354_a_mark_this_clone_cannot_place_is_dropped_up_to_the_witness_counter_and_refused_otherwise(
-        world, key, counter, dropped):
-    """The witness records ADR at counter 7. A mark of `adr` at 7 is covered, as at 5, and dropped. A mark above it
-    names numbers the witness does not hold, and a mark of another Registry is no clear the witness lists: the fetch
-    refuses either `E-ALLOC-REGRESSION`, keeping the mark, and writes one other alone: `adr`'s, where the clone has none,
-    at the head its view held before the fetch (AC-130). The mark is written by hand, as a clone that saw a head
-    another history granted would hold it."""
-    fixture, seen = reinstalled_behind(world)
-    b = fixture.b
-    path = b / ".git/tessera/high-water.json"
-    held = {name: mark for name, mark in json.loads(path.read_text("utf-8")).items() if name != "adr"}
-    of_other = {"counter": f"{counter}\n", "registry": "other\n", "prefixes": "OTH\n"}
-    head = seen["adr"]["ledger"] if key == "adr" else raw_commit(world, b, of_other, f"Ledger other at {counter}")
-    written_marks = {**held, key: {"ledger": head, "counter": counter}}
-    write_lf(path, json.dumps(written_marks))
-    viewed = world.git(b, "rev-parse", "refs/tessera/fetched/origin/adr")
-    brought = {"ledger": viewed, "counter": int(world.ledger_file(b, viewed, "counter"))}
-    fetched = world.tessr(b, "system", "fetch", "--json")
-    marks = json.loads(path.read_text("utf-8"))
-    if dropped:
-        ok(fetched, f"b's fetch, its mark of {key} at {counter}")
-        assert marks.get(key, {}).get("ledger") != seen["adr"]["ledger"], ("the fetch drops the covered mark", marks)
-        return
-    error = refused(fetched, "E-ALLOC-REGRESSION", f"a mark of {key} at {counter}")
-    assert error["location"] == f"refs/tessera/alloc/{key}", error
-    assert marks == (written_marks if key == "adr" else {**written_marks, "adr": brought}), ("the refused fetch keeps the mark", marks)
-
-
-@pytest.mark.parametrize("prefixes", [("ADR", "XDR"), ()])
-def test_ac354_a_mark_whose_ledger_records_a_prefix_the_witness_does_not_or_none_is_refused(world, prefixes):
-    """The witness covers a mark it cannot place only for every prefix the mark's Ledger records: one that records
-    XDR beside ADR names numbers under XDR the witness holds no counter for, and one that records no prefix, which
-    only a pre-release build wrote, names none the witness can be read for. The fetch refuses either
-    `E-ALLOC-REGRESSION`, keeping the mark; each Ledger head is written with git's plumbing alone."""
-    fixture, _ = reinstalled_behind(world)
-    b = fixture.b
-    files = {"counter": "5\n", "registry": "adr\n", **({"prefixes": "".join(f"{p}\n" for p in prefixes)} if prefixes
-                                                         else {})}
-    head = raw_commit(world, b, files, "Ledger adr at 5")
-    path = b / ".git/tessera/high-water.json"
-    written_marks = {**json.loads(path.read_text("utf-8")), "adr": {"ledger": head, "counter": 5}}
-    write_lf(path, json.dumps(written_marks))
-    error = refused(world.tessr(b, "system", "fetch", "--json"), "E-ALLOC-REGRESSION",
-                    f"a mark whose Ledger records {list(prefixes)}")
-    assert error["location"] == "refs/tessera/alloc/adr", error
-    assert json.loads(path.read_text("utf-8")) == written_marks, "the refused fetch keeps the mark"
-
-
-def test_ac354_a_mark_the_witness_lists_deleted_and_does_not_cover_is_refused_with_the_resets_plan(world):
-    """ADR-13.2, rule 4: the witness lists the Global registry's Ledger deleted, the reinstall did not declare it
-    again, and `b`'s mark of it names a head the witness neither lists nor covers (it records no counter for TERM). The
-    fetch refuses `E-ALLOC-REGRESSION`, keeping the mark, its `next:` the reset's plan, never the push of the head."""
-    fixture, _ = reinstalled_behind(world)
-    b = fixture.b
-    assert "refs/tessera/alloc/lexicon" not in world.remote_refs(fixture.remote), "the reinstall declared no Global registry"
-    head = raw_commit(world, b, {"counter": "1\n", "registry": "lexicon\n", "prefixes": "TERM\n"}, "Ledger lexicon")
-    path = b / ".git/tessera/high-water.json"
-    written_marks = {**json.loads(path.read_text("utf-8")), "lexicon": {"ledger": head, "counter": 1}}
-    write_lf(path, json.dumps(written_marks))
-    fetched = world.tessr(b, "system", "fetch", "--json")
-    error = refused(fetched, "E-ALLOC-REGRESSION", "a mark the witness lists deleted and does not cover")
-    assert (error["location"], error["next"]) == ("refs/tessera/alloc/lexicon", "tessr ledger reset lexicon --plan"), \
-        error
-    assert "git push" not in fetched.out and "update-ref" not in fetched.out, fetched.out
-    assert json.loads(path.read_text("utf-8")) == written_marks, "the refused fetch keeps the mark"
-
-
-def test_ac354_with_no_horizon_the_witness_holds_no_start_and_the_reinstall_reads_from_the_root(world):
-    fixture = installed(world, horizon=False)
-    a = fixture.a
-    plan, _ = cleared(world, a, fixture.remote)
-    assert plan["witness"]["start"] is None, plan["witness"]
-    witness = world.remote_refs(fixture.remote)[CLEARED]
-    assert world.ledger_file(fixture.remote, witness, "start") is None
-    drafted = world.tessr(a, "init", "--defaults")
-    assert drafted.code == 0 and "horizon:" not in drafted.out, drafted.out
-    assert "[horizon]" not in (a / ".tessera/registries.toml").read_text("utf-8")
-    shell(world, a, next_line(drafted.out))
-    ok(world.tessr(a, "setup", "converge", "--json"), "the reinstall converges")
-    assert ok(world.tessr(a, "mint", "adr", "Six", "--json"), "mint")["id"] == "ADR-6"
-    removed = f"docs/adr/ADR-{4}.md"
-    write_lf(a / removed, "# ADR-4 — Again\n\nBody.\n")
-    refused(world.tessr(a, "adopt", removed, "--json"), "E-ADOPT-NUMBER-TAKEN", "adopting ADR-4 again")
-
-
-def spawned_by(monkeypatch) -> list[tuple[str, ...]]:
-    """Every git process started from now on, by its arguments, the `git rev-parse` that says where an object store
-    lies (ADR-29.2.5) aside, at most one for each."""
-    spawned: list[tuple[str, ...]] = []
-    located: list[str] = []
-    real = Git.popen
-
-    def popen(self, args, *rest):
-        if "--show-object-format" not in args:
-            spawned.append(tuple(args))
-        else:
-            located.append(str(self.worktree))
-            assert len(set(located)) == len(located), f"asked twice where a store lies: {located}"
-        return real(self, args, *rest)
-
-    monkeypatch.setattr(Git, "popen", popen)
-    return spawned
-
-
-def subcommands(spawned: list[tuple[str, ...]]) -> list[str]:
-    return [next(arg for arg in args if not arg.startswith("-") and "=" not in arg) for args in spawned]
-
-
-def test_ac354_the_newest_horizon_reads_the_clones_view_of_the_witness_offline_and_walks_only_without_one(
-        world, monkeypatch):
-    """In the second clone, whose fetch brought the witness, the read starts no `git log` and opens no connection to
-    the remote, an unreachable remote included; in the clearing clone, whose refs the clear removed, it walks the
-    configuration's history once and finds the same start."""
-    from tessr.citations.horizon import newest_horizon
-
-    fixture = installed(world)
-    a, b = fixture.a, fixture.b
-    plan, _ = cleared(world, a, fixture.remote)
-    world.git(b, "fetch", "-q", "origin", "+refs/tessera/cleared:refs/tessera/fetched-cleared/origin")
-    world.git(b, "remote", "set-url", "origin", str(world.root / "unreachable.git"))
-    main = world.git(b, "rev-parse", "origin/main")
-    spawned = spawned_by(monkeypatch)
-    assert newest_horizon(Git(b), "origin", main) == fixture.s1
-    verbs = subcommands(spawned)
-    assert "log" not in verbs and "ls-remote" not in verbs and "fetch" not in verbs, spawned
-    spawned.clear()
-    assert newest_horizon(Git(a), "origin", world.git(a, "rev-parse", "origin/main")) == fixture.s1
-    walked = subcommands(spawned)
-    assert walked.count("log") == 1 and walked[walked.index("log") + 1:] == ["cat-file"], spawned
-    monkeypatch.undo()
-
-
-
-def test_ac354_a_clone_holding_a_ledger_head_still_walks_the_history_for_a_reinstalls_start(world, monkeypatch):
-    """ADR-6.2: while the Desired state holds no configuration, the gate always walks: Ledger heads fetched before a
-    clear are records of an older state, so the second clone, which holds them and has not fetched the witness, reads
-    the history once, one path-limited `git log`, and refuses a start older than the newest it finds."""
-    from tessr.citations.horizon import reinstall_refusal
-
-    fixture = installed(world)
-    a, b = fixture.a, fixture.b
-    plan, _ = cleared(world, a, fixture.remote)
-    world.git(b, "fetch", "-q", "origin", "main")
-    assert world.git(b, "for-each-ref", "refs/tessera/fetched/origin/"), "the second clone holds no Ledger head"
-    spawned = spawned_by(monkeypatch)
-    judged = {"allocator": {"remote": "origin"}, "horizon": {"start": fixture.s1}}
-    assert reinstall_refusal(Git(b), judged, None, world.git(b, "rev-parse", "origin/main")) is None
-    assert subcommands(spawned).count("log") == 1, spawned
-    monkeypatch.undo()
-
-
-def test_ac354_a_reinstalls_start_is_the_newest_of_the_ledger_heads_and_the_witness_with_no_history_to_walk(world):
-    """ADR-6.2: the gate takes the newest of the clone's Ledger heads, its view of the witness and the history's start.
-    With no history to walk, the second clone, holding Ledger heads that record S1, and the clearing clone, holding
-    the witness's view alone once fetched, each refuse a configuration that declares no start, the key removed."""
-    from tessr.citations.horizon import reinstall_refusal
-
-    fixture = installed(world)
-    a, b = fixture.a, fixture.b
-    plan, _ = cleared(world, a, fixture.remote)
-    judged = {"allocator": {"remote": "origin"}}
-    assert world.git(b, "for-each-ref", "refs/tessera/fetched/origin/"), "the second clone holds no Ledger head"
-    by_heads = reinstall_refusal(Git(b), judged, None, None)
-    assert by_heads is not None and by_heads.code == "E-CHECK-START", by_heads
-    assert world.git(a, "for-each-ref", "refs/tessera/") == ""
-    world.git(a, "fetch", "-q", "origin", "+refs/tessera/cleared:refs/tessera/fetched-cleared/origin")
-    by_witness = reinstall_refusal(Git(a), judged, None, None)
-    assert by_witness is not None and by_witness.code == "E-CHECK-START", by_witness
-
-# -- AC-354: Local mode, and a clear interrupted between its two parts ------------------------------------------
-
-def test_ac354_in_local_mode_the_remote_part_is_one_transaction_and_the_witness_stays(world):
-    repo = world.repo("local")
-    for number in (1, 2):
-        written(repo / f"docs/adr/ADR-{number}.md", f"# ADR-{number} — Decision\n\nBody.\n")
-    written(repo / "docs/lexicon.md", LEXICON)
-    world.write_config(repo, CONFIG, "")
-    world.commit_all(repo, "configuration")
-    ok(world.tessr(repo, "setup", "converge", "--json"), "converge")
-    heads = world.remote_refs(repo, "refs/tessera/")
-    first = planned(world, repo, None)
-    assert first["mode"] == "local" and first["phase"] == "tree", first
-    assert {item["ref"]: item["head"] for item in first["waiting"]} == heads, first["waiting"]
-    applied = ok(world.tessr(repo, "setup", "clear", "--confirm", "acme", "--digest", first["digest"]),
-                 "the first run in local mode")
-    assert next_line(applied.out) == \
-        'git commit -m "Clear Tessera" -- .tessera/registries.toml && tessr setup clear --plan', applied.out
-    assert world.remote_refs(repo, "refs/tessera/") == heads, "the first run deletes no ledger"
-    shell(world, repo, next_line(applied.out))
-    plan = planned(world, repo, None)
-    assert plan["mode"] == "local" and plan["phase"] == "ledgers" and plan["refs"] == [], plan
-    assert {item["ref"]: item["head"] for item in plan["remote_refs"]} == heads, plan["remote_refs"]
-    ok(world.tessr(repo, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"], "--json"),
-       "the second run in local mode")
-    refs = world.remote_refs(repo, "refs/tessera/")
-    assert sorted(refs) == [CLEARED], refs
-    assert world.ledger_file(repo, refs[CLEARED], "cleared") == "".join(
-        f"{ref}\t{head}\n" for ref, head in sorted(heads.items()))
-    assert ok(world.tessr(repo, "setup", "clear", "--plan", "--json"), "the second plan")["nothing"] is True
-
-
-UNQUARANTINED = "env -u GIT_QUARANTINE_PATH -u GIT_OBJECT_DIRECTORY -u GIT_ALTERNATE_OBJECT_DIRECTORIES git"
-"""git as a `pre-receive` hook may run it to move a ref: outside the quarantine of the push it judges, which forbids
-ref updates."""
-
-LEXICON_REF = "refs/tessera/alloc/lexicon"
-
-
-@pytest.mark.parametrize("case", ["refused", "moved", "landed in part", "landed whole"])
-def test_ac354_a_push_that_does_not_land_whole_is_judged_by_its_read_back_and_clears_nothing_in_the_clone(world, case):
-    """The red buttons judge a push by its `ls-remote` read-back, never by git's report (AC-354: "one atomic push
-    [...] read back by `ls-remote`"). The remote's `pre-receive` hook refuses the clear's push:
-    - `refused`, with no other act: nothing landed and the refusal is the remote's, `E-ALLOC-REMOTE`;
-    - `moved`, after moving the lexicon's Ledger ref itself: nothing of the clear landed and a ref moved,
-      `E-CLEAR-MOVED`;
-    - `landed in part`, after deleting that ref itself, as the clear would: `E-ALLOC-REMOTE` naming the ref that landed;
-    - `landed whole`, after writing the whole clear itself, the push's objects taken out of its quarantine: every ref
-      reads back as planned, yet the push exited 1, so it is no landing either, `E-ALLOC-REMOTE` naming every ref.
-    Each refusal is located at the first ref of the plan, its `found` the read-back of every ref in the plan's order,
-    and the clone part never runs. The push is the second run's (AC-462)."""
-    fixture = installed(world)
-    a, remote = fixture.a, fixture.remote
-    plan = first_run(world, a, remote)
-    before = world.remote_refs(remote)
-    adr, witness = before["refs/tessera/alloc/adr"], plan["witness"]["commit"]
-    names = [item["ref"] for item in plan["remote_refs"]] + [CLEARED]
-    act, after_hook, code, landed = {
-        "refused": ("", before, "E-ALLOC-REMOTE", None),
-        "moved": (f"{UNQUARANTINED} update-ref {LEXICON_REF} {adr}\n", {**before, LEXICON_REF: adr}, "E-CLEAR-MOVED",
-                  None),
-        "landed in part": (f"{UNQUARANTINED} update-ref -d {LEXICON_REF}\n",
-                           {ref: head for ref, head in before.items() if ref != LEXICON_REF}, "E-ALLOC-REMOTE",
-                           LEXICON_REF),
-        "landed whole": ('cp -R "$GIT_QUARANTINE_PATH"/. objects/\n'
-                         + "".join(f"{UNQUARANTINED} update-ref -d {ref}\n" for ref in sorted(before))
-                         + f"{UNQUARANTINED} update-ref {CLEARED} {witness}\n",
-                         {CLEARED: witness}, "E-ALLOC-REMOTE", ", ".join(names)),
-    }[case]
-    hook = remote / "hooks/pre-receive"
-    write_lf(hook, f"#!/bin/sh\nset -e\n{act}echo 'test: the clear is refused' >&2\nexit 1\n")
-    hook.chmod(0o755)
-    clone_refs = world.git(a, "for-each-ref", "refs/tessera/")
-    result = world.tessr(a, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"], "--json")
-    after = world.remote_refs(remote)
-    assert after == after_hook, f"the hook left {after}, expected {after_hook}"
-    error = result.error()
-    assert (result.code != 0, error["code"], error["location"]) == (True, code, names[0]), result.out
-    shown = "read back: " + ", ".join(f"{name} at {after.get(name) or 'no ref'}" for name in names)
-    if case == "refused":
-        assert error["found"].startswith(f"{shown}; "), (error["found"], shown)
+@EVERY
+@pytest.mark.parametrize("landed", [False, True], ids=["before-its-commit", "after-its-commit"])
+def test_a_clear_is_undone_by_the_line_it_prints_and_by_a_revert(world, local, landed):
+    # refs: AC-450, AC-354
+    at = installed(world, local)
+    before = answers(world, at.a)
+    told = ok(clear(world, at.a), "the clear")
+    if landed:
+        shell(world, at.a, next_line(told.out))
+        world.git(at.a, "revert", "--no-edit", "HEAD")
+        if not local:
+            world.git(at.a, "push", "-q", "origin", "main")
+        ok(world.tessr(at.a, "setup", "hooks"), "the hooks")
     else:
-        assert error["found"] == shown, (error["found"], shown)
-    if landed is not None:
-        assert error["message"] == f"the clear's push did not complete as one transaction: {landed} landed", \
-            error["message"]
-    assert (a / ".git/tessera").is_dir(), "the clone part ran after a remote part that did not land"
-    assert world.git(a, "for-each-ref", "refs/tessera/") == clone_refs, "the clone's refs moved"
+        [undo] = [line for line in told.out.splitlines() if line.startswith(MISTAKE)]
+        shell(world, at.a, undo.removeprefix(MISTAKE))
+    assert not world.git(at.a, "status", "--porcelain")
+    assert answers(world, at.a) == before
+    assert ok(world.tessr(at.a, "mint", "plan", "Four", "--json"), "mint").json()["id"] == "PLN-4"
 
 
-def test_ac354_an_apply_interrupted_after_the_remote_part_plans_the_clone_part_alone(world, monkeypatch):
-    from tessr.engine.service import Service
-    from tessr.recovery import clear as clearing
-
-    fixture = installed(world)
-    a = fixture.a
-    first_run(world, a, fixture.remote)
-    ok(world.tessr(a, "system", "engine", "stop"), "stop the engine")
-    plan = planned(world, a, fixture.remote)
-    ok(world.tessr(a, "system", "engine", "stop"), "stop the engine again")
-
-    real = clearing.Clear._remote_part
-
-    def interrupted(self, plan):
-        raise RuntimeError("interrupted after the remote part")
-
-    monkeypatch.setattr(clearing.Clear, "_remote_part", lambda self, plan: (real(self, plan), interrupted(self, plan)))
-    with pytest.raises(RuntimeError):
-        Service(a).clear({"confirm": plan["project"], "digest": plan["digest"]}, False)
-    monkeypatch.undo()
-    assert sorted(world.remote_refs(fixture.remote)) == [CLEARED]
-    rest = ok(world.tessr(a, "setup", "clear", "--plan", "--json"), "the plan after the interruption")
-    assert (rest["remote_refs"], rest["witness"]) == ([], None), rest
-    assert rest["refs"] and rest["runtime"] and not rest["nothing"], rest
-    ok(world.tessr(a, "setup", "clear", "--confirm", rest["project"], "--digest", rest["digest"], "--json"),
-       "the clone's part")
-    assert sorted(world.remote_refs(fixture.remote)) == [CLEARED]
-
-
-# -- AC-354: the interactive prompt ------------------------------------------------------------------------------
-
-def test_ac354_interactive_prompt(world):
-    pty = pytest.importorskip("pty", reason="Windows has no pseudo-terminal, which an interactive prompt needs")
-    fixture = installed(world)
-    a = fixture.a
-    ok(world.tessr(a, "status"), "start the engine")
-    before = world.remote_refs(fixture.remote)
-    for typed, code in (("ACME\n", 1), ("acme\n", 0)):
-        master, slave = pty.openpty()
-        proc = subprocess.Popen([sys.executable, "-m", "tessr", "setup", "clear"], cwd=a, env=world.env,
-                                stdin=slave, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        os.close(slave)
-        os.write(master, typed.encode())
-        out, err = proc.communicate(timeout=120)
-        os.close(master)
-        assert proc.returncode == code, (typed, out, err)
-        assert b"type the project's name (acme) to apply this clear: " in out, out
-        if code:
-            assert b"E-CLEAR-CONFIRM" in err and world.remote_refs(fixture.remote) == before, err
-        else:
-            assert world.remote_refs(fixture.remote) == before, "the first run moves nothing on the remote"
-            assert CLEARING.fullmatch(next_line(out.decode("utf-8"))), out
-
-
-def test_ac354_an_edited_block_or_file_is_kept_whole_and_left_byte_unchanged(world):
-    """The agent block this fixture's `setup agents` writes is CLAUDE.md's, which stands for AGENTS.md's."""
-    fixture = installed(world)
-    a = fixture.a
-    agents = a / "CLAUDE.md"
-    text = agents.read_text("utf-8")
-    end = text.index("<!-- tessera:end")
-    written(agents, text[:end] + "A line of mine inside the block.\n" + text[end:])
-    attributes = (a / ".gitattributes").read_text("utf-8")
-    end = attributes.index("# tessera:end")
-    written(a / ".gitattributes", attributes[:end] + "*.png binary\n" + attributes[end:])
-    skill = a / ".claude/skills/tessera/SKILL.md"
-    data = skill.read_bytes()
-    skill.write_bytes(data[:-1] + (b"!" if data[-1:] != b"!" else b"?"))
-    edited = {path: (a / path).read_bytes() for path in ("CLAUDE.md", ".gitattributes", ".claude/skills/tessera/SKILL.md")}
-    plan = planned(world, a, fixture.remote)
-    kept = {item["path"] for item in plan["kept"]}
-    assert set(edited) <= kept, plan["kept"]
-    ok(world.tessr(a, "setup", "clear", "--confirm", "acme", "--digest", plan["digest"], "--json"), "the clear")
-    assert {path: (a / path).read_bytes() for path in edited} == edited
-
-
-@pytest.mark.parametrize("route", ["declare", "branch"])
-def test_ac354_a_first_draft_that_writes_the_horizon_prints_how_to_move_it_just_before_its_next(world, route):
-    """After a clear, the first draft writes the witness's horizon and prints `to move it further: tessr setup
-    horizon <commit>` just before its `next:`, the last line: by `tessr setup declare`, and by `tessr init` whose
-    chain ends at its draft, off the default branch."""
-    fixture = installed(world)
-    a = fixture.a
-    cleared(world, a, fixture.remote)
-    if route == "branch":
-        world.git(a, "checkout", "-q", "-b", "feature")
-    drafted = world.tessr(a, *(("setup", "declare", "docs/adr") if route == "declare" else ("init", "--defaults")))
-    assert drafted.code == 0, drafted.out + drafted.err
-    lines = drafted.out.splitlines()
-    assert lines[-2:-1] == ["to move it further: tessr setup horizon <commit>"] and lines[-1].startswith("next: "), \
-        drafted.out
+def test_a_clone_that_saw_a_lost_number_still_refuses_to_give_it_after_a_clear(world):
+    # refs: AC-354, AC-130
+    """The remote went back to PLN-2; `a` alone saw PLN-3. The clear keeps that mark, and the same key declared again stops."""
+    at = installed(world)
+    plan = oldrecords.ALLOC + "plan"
+    world.git(at.remote, "update-ref", plan, world.git(at.remote, "rev-parse", f"{plan}^"))
+    if int(world.ledger_file(at.remote, plan, "counter")) >= 3:
+        world.git(at.remote, "update-ref", plan, world.git(at.remote, "rev-list", "--max-parents=0", plan))
+    cleared(world, at.a)
+    world.git(at.a, "revert", "--no-edit", "HEAD")
+    world.git(at.a, "push", "-q", "origin", "main")
+    assert refused(world.tessr(at.a, "mint", "plan", "Four", "--json"), "E-ALLOC-REGRESSION")["location"] == plan

@@ -1,18 +1,14 @@
-"""AC-354: after a clear, a clone's Ledger heads may record an older horizon than the witness it fetched, or a newer one
-than the view it holds of an earlier clear's witness; the newest of them judges the reinstall, so no deleted number
-opens again."""
+"""AC-354, ADR-6.2: where the default branch declares no configuration, the start that the clone's Ledger heads record judges
+an installation, whatever an earlier build's clear recorded as its own."""
 
 from __future__ import annotations
-
-import pytest
 
 from support.recovery import raw_commit
 from support.world import write_lf
 from tessr.config.config import SCHEMA_VERSION
 
 
-@pytest.mark.parametrize("newer", ["witness", "head"])
-def test_a_reinstall_at_the_older_of_two_recorded_horizons_is_refused_by_the_newer_one(world, newer):
+def test_a_reinstall_at_an_older_start_than_a_ledger_records_is_refused_beside_an_old_clears_witness(world):
     # refs: AC-354
     remote = world.bare()
     clone = world.repo("a")
@@ -24,10 +20,9 @@ def test_a_reinstall_at_the_older_of_two_recorded_horizons_is_refused_by_the_new
     world.git(clone, "push", "-q", "-u", "origin", "main")
     world.git(clone, "remote", "set-head", "origin", "main")
     old, new = starts
-    recorded = {"head": old, "witness": old, newer: new}
-    head = raw_commit(world, clone, {"start": f"{recorded['head']}\n"}, "a Ledger head this clone fetched")
-    witness = raw_commit(world, clone, {"cleared": f"refs/tessera/alloc/adr\t{head}\n",
-                                        "start": f"{recorded['witness']}\n"}, "the witness it fetched")
+    head = raw_commit(world, clone, {"start": f"{new}\n"}, "a Ledger head this clone fetched")
+    witness = raw_commit(world, clone, {"cleared": f"refs/tessera/alloc/adr\t{head}\n", "start": f"{old}\n"},
+                         "the witness it fetched")
     world.git(clone, "update-ref", "refs/tessera/fetched/origin/adr", head)
     world.git(clone, "update-ref", "refs/tessera/fetched-cleared/origin", witness)
     world.write_config(clone, f"""\

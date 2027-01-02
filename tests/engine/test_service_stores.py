@@ -469,7 +469,7 @@ LIFETIME = {
     "tessr.config.template.BoundTemplate", "tessr.config.template.Field", "tessr.config.template.Template",
     "tessr.registries.entries.EntryState", "tessr.registries.entries.Judgement",
     "tessr.registries.index.FrozenDict", "tessr.registries.index.FrozenList",
-    "tessr.registries.ledger.LedgerHead", "tessr.registries.ledger.Row", "tessr.registries.names.NamesJudgement",
+    "tessr.registries.ledger.LedgerHead", "tessr.registries.ledger.Records", "tessr.registries.ledger.Row", "tessr.registries.names.NamesJudgement",
     "tessr.registries.drafted.Overlay", "tessr.foundation.leftout.Left",
     "tessr.registries.trees.Tree", "tessr.registries.trees.StoredTree", "tessr.registries.trees.CommitTree",
     "tessr.registries.trees.IndexTree", "tessr.registries.trees.WorktreeTree", "tessr.registries.trees.IndexListing",

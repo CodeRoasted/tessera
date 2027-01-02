@@ -516,7 +516,7 @@ def test_paste_defects_names_each_shape_of_defect(text, defect):
 @pytest.mark.parametrize("text", [
     "git remote set-head origin --auto && tessr init",
     "correct the id, or mint the entry with tessr mint notes \"<title>\"",
-    "tessr ledger purge {} --plan",
+    "tessr ledger reset {} --plan",
     "if ADR-9 is a typo, correct it; else fetch the ledgers: tessr sync --plan",
 ])
 def test_paste_defects_passes_a_command_that_pastes(text):
@@ -802,7 +802,7 @@ def line_defects(text: str) -> list[str]:
     ("list them: tessr status --json; then fix each, and remove check_links = false", "a then clause that ends on words"),
     ("or create the conventional one: mkdir -p docs/adr", "an alternative before its command"),
     ("make it the first command of that hook: tessr system pre-commit || exit $?", None),
-    ("read the plan: tessr ledger purge a --plan, then tessr ledger purge a --confirm a", "prose after its command"),
+    ("read the plan: tessr ledger reset a --plan, then tessr ledger reset a --confirm a", "prose after its command"),
     ("tessr sync, then tessr check", "prose after its command"),
 ])
 def test_the_reader_of_a_clause_names_each_shape_of_defect(text, defect):
@@ -866,9 +866,8 @@ def test_the_reader_of_a_clause_passes_a_reason_a_quoted_title_and_a_quoted_line
 ROUTED = (
     "if this clone should reach the remote: git ls-remote origin; if you work offline: run the command again with "
     "--provisional",
-    "if it is that registry: declare it again in [registries.decisions]; if nothing cites that ledger's ids: tessr "
-    "ledger purge decisions --plan; if something does: choose another prefix",
-    "if nothing cites the purged ids: tessr setup horizon 8c329f8a8354; if something does: choose another prefix",
+    "if it is that registry: declare it again in [registries.decisions]; if not: choose another "
+    "prefix",
     "if your documents are in a folder, as a not declared: line above names it: tessr setup declare <folder> --prefix "
     "<PREFIX>; if you have none yet: mkdir -p docs/adr && tessr setup declare docs/adr",
     "to restore it: put docs/decisions/DEC-1-use-postgres.md back; to bind it to another file: tessr relink DEC-1 "
@@ -1008,10 +1007,10 @@ def test_a_floor_left_to_the_reader_is_read_as_a_number_and_another_word_there_i
 
 
 def test_each_routed_line_opens_as_a_text_of_the_package_does():
-    """The ruled lines are an instrument: there are 25, the 23 rows' and the two forms rows 22 and 23 gained for a
+    """The ruled lines are an instrument: there are 24, the 22 rows' and the two forms rows 22 and 23 gained for a
     request sent again, and each is printed by its own text, so no line of the list stands for another."""
     printing = [{template.text for template in held(line)} for line in ROUTED]
-    assert len(ROUTED) == 25 and all(printing), [line for line, texts in zip(ROUTED, printing) if not texts]
+    assert len(ROUTED) == 24 and all(printing), [line for line, texts in zip(ROUTED, printing) if not texts]
 
 
 @pytest.mark.parametrize("line, defect", [

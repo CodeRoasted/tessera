@@ -37,7 +37,7 @@ Sixteen top-level words. Five of them hold subcommands; `fix` also acts alone (s
 | `tessr fix name [<old> <new>] [--plan]` | `readdress (--plan \| --apply)` |
 | `tessr registry move <registry> --path <path> [--template <t>] [--plan]` | `move (--plan \| --apply)` |
 | `tessr registry migrate <registry> [--plan]` | `migrate (--plan \| --apply)` |
-| `tessr ledger reset …`, `tessr ledger purge …` | `reset`, `purge`, their typed confirmation unchanged |
+| `tessr ledger reset …` | `reset`, its typed confirmation unchanged |
 | `tessr system mcp`, `lsp`, `hint`, `engine status\|stop` | `mcp`, `lsp`, `hint`, `engine` |
 | `tessr system index rebuild` | `index --rebuild` |
 | `tessr system fetch [--plan]` | `fetch`, for CI and scripts (section 2.7) |
@@ -89,7 +89,7 @@ may filter on and what each filter leaves, with no text.
     resolve    the file and the lines one address points to
     draft      draft every act of a branch, shared only once validated
     registry   move a registry's files, or migrate them to a new form
-    ledger     reset, purge or restore a ledger, once you type the registry's key
+    ledger     reset or restore a ledger, once you type the registry's key
     kb         export one view of the knowledge base at a commit, or print a file
     system     what editors, agents, shells, the commit hook and CI run
 
@@ -102,11 +102,11 @@ may filter on and what each filter leaves, with no text.
   day uses, `mint`, `check`, `fix`, `brief`, `status` and `explain`, and `sync`, `retire`, `adopt`, `relink` and
   `resolve` lead "Now and then".
 
-  *Amended* on 2026-12-05, from a plain-language review of the printed output: `ledger`'s line says what its three
-  actions do and what they ask, "reset, purge or restore a ledger, once you type the registry's key", where "red
+  *Amended* on 2026-12-05, from a plain-language review of the printed output: `ledger`'s line says what its
+  actions do and what they ask, "reset or restore a ledger, once you type the registry's key", where "red
   buttons, applied once you type its key" named a word `tessr explain` does not answer, and its "its key" had no noun
   to refer to.
-  `ledger reset -h` and `ledger purge -h` no longer open on "A red button:", `ledger reset -h` adds "A reset cannot be
+  `ledger reset -h` no longer opens on "A red button:", `ledger reset -h` adds "A reset cannot be
   undone." (UC-6.12), and `ledger restore -h` says that with `--now` it "writes the ledger at once".
 
   *Amended* on 2026-12-14 (ADR-36.2.3, ADR-30.2.8; decided): `find` joins "Every day", after `brief`, the read it
@@ -324,8 +324,8 @@ may filter on and what each filter leaves, with no text.
   (`AGENTS.md`, `CLAUDE.md`, `llms.txt`, `.claude/`), and its bytes depend on the build, so it is redone at every
   upgrade: a redo step by nature, and one a user opts into. The chain writes only what the gate needs.
 - **`converge` is a setup step, never a `ledger` subcommand.** It is idempotent, safe and part of every set-up;
-  `ledger` holds nothing but the red buttons of a Ledger, so that the word means "a typed key follows"; `setup clear`,
-  the one red button that is no Ledger's, sits with the acts it undoes (section 2.22).
+  `ledger` holds nothing but the red buttons of a Ledger, so that the word means "a typed key follows". `setup clear`
+  touches no Ledger, and sits with the acts it undoes (section 2.22).
 
 ### 2.4. `status`
 
@@ -423,7 +423,7 @@ may filter on and what each filter leaves, with no text.
 ### 2.6. `registry`, `ledger` and `system`
 
 - **`tessr registry move|migrate`** take today's operands and options, `--apply` aside (section 2.9).
-- **`tessr ledger reset|purge`** keep their flow byte for byte: alone, the plan, its digest and, on a terminal, the
+- **`tessr ledger reset`** keeps its flow byte for byte: alone, the plan, its digest and, on a terminal, the
   prompt for the typed key; `--confirm <registry> --digest <hex>` from a script; `--plan` the plan alone.
 - **`tessr system`** holds what a program runs, never a person on an ordinary day: `mcp`, `lsp`, `hint`, `graph`
   (ADR-30.2.1), `engine status|stop`, `index rebuild`, `fetch`, `pre-commit`, `completion` and `complete`
@@ -604,9 +604,8 @@ staged tree never fetches for that, whoever judges it.
   branch, and prints what the write would do; it exits 0, except `fix --plan`, which exits as `check` judges the
   tree (section 2.5). `--apply` leaves every command: `setup detect`, `fix renumber`,
   `fix name`, `registry move` and `registry migrate` write without it.
-- **A typed key confirms the red buttons only**: `ledger reset`, `ledger purge` and `setup clear` (section 2.22),
-  whose key is the project's name. `sync --digest` takes
-  no key (section 2.7).
+- **A typed key confirms the red buttons only**: `ledger reset` and `ledger restore --now`. `setup clear` asks a yes at a
+  terminal (ADR-13.2). `sync --digest` takes no key (section 2.7).
 - **No command keeps a required `--plan | --apply`.** That choice guarded a user who expected a preview and got a
   write. For the two commands that rewrite a whole Registry, `registry move` and `registry migrate`, the guard that
   matters is that git can undo the write exactly: each refuses `E-REWRITE-DIRTY`, writing nothing, when a file it
@@ -756,7 +755,7 @@ and the command's own output each say that an agent drafts (ADR-34.2.11.8).
   - A document in a registry's folder that is no record of it, such as meeting notes, goes into that registry's `exclude`, in the same commit: never adopt it to pass the check.
   - Commit the file `tessr mint` writes (an entry file, or the registry file it adds a row to), on your branch; the number is already owned.
   - `tessr status` lists the registries and their counters.
-  - `tessr retire`, `tessr ledger reset` and `tessr ledger purge` end or rewrite what others rely on: run them only when the human asks, `ledger reset` and `ledger purge` only with `--plan`, and show the plan to the human, who decides.
+  - `tessr retire` and `tessr ledger reset` end or rewrite what others rely on: run them only when the human asks, `ledger reset` only with `--plan`, and show the plan to the human, who decides.
   ```
 
   The placeholders stay in code spans: the block is written into files `check` judges, and a sample id in prose
@@ -791,7 +790,7 @@ and the command's own output each say that an agent drafts (ADR-34.2.11.8).
 
   ## Ask the human first
   - `tessr retire <id>` ends an entry for good; its number is never reused.
-  - `tessr ledger reset` rewrites a declared registry's ledger, and `tessr ledger purge` deletes the ledger of a registry no longer declared: only with `--plan`, and the human decides.
+  - `tessr ledger reset` rewrites a declared registry's ledger: only with `--plan`, and the human decides.
   - Never delete or rename an entry's file to remove or renumber it.
   ```
 
@@ -916,7 +915,7 @@ Built on 2026-11-14, with section 2.2's help and UG-19.4's colour table rewritte
   | `check`'s verdict line, exit 0 | green, `ESC[32m` |
   | `check`'s verdict line, exit 1 or 2 | red, `ESC[31m` |
   | the `notice[<kind>]` label of every notice | yellow, `ESC[33m` (as today) |
-  | the `error[<CODE>]` label of every refusal, the typed-key line of `ledger reset` and `ledger purge` | red, `ESC[31m` (as today) |
+  | the `error[<CODE>]` label of every refusal, the typed-key line of `ledger reset` | red, `ESC[31m` (as today) |
   | on every `next:` line, the text after `next: ` | bold, `ESC[1m` |
   | `status`'s header rows (`KEY PREFIX …`) | bold, `ESC[1m` |
   | `status`'s Registry keys, in the key column of each row | cyan, `ESC[36m` |
@@ -2213,8 +2212,7 @@ Built on 2026-11-18 (RUL-158, RUL-159, the names `horizon` and `setup horizon` R
   what the gate would: `E-CHECK-START` for a commit that is no first-parent commit of the default branch or does not
   descend from the current start, `E-HORIZON-MIXED` for a working tree whose configuration holds another change. A
   `<commit>` is any revision git resolves; the key holds the 40 hexadecimal digits.
-- **`tessr setup clear [--plan] [--confirm <project> --digest <hex>]`** clears what Tessera installed, the red
-  button of ADR-13.
+- **`tessr setup clear [--plan]`** clears what Tessera installed, and no Ledger (ADR-13.2).
 - **Why under `setup`.** `setup` holds the acts that install Tessera into a repository and change its declaration:
   `declare`, `detect`, `validate`, `converge`, `hooks`, `agents`. Moving the start is a declaration, as `declare` is,
   and clearing undoes exactly what those acts installed, so both are `setup` actions. **Alternatives rejected:**
@@ -2503,18 +2501,6 @@ RUL-167.2. Each item is a line that was false where the newcomer met it. Built o
       and what it holds, where it was not moved.
     - **Rejected:** `git restore --staged --worktree -- <path>…`, which wiped an edit of `CLAUDE.md` made after the
       clear. Rejected too: `git stash push -- <path>…`, which fails on a path that the index no longer holds.
-  - **The undo of the clear's second run says where to run it**: `if this clear was a mistake, on an up-to-date main
-    with nothing uncommitted: git push origin <head>:<ref> … && git revert --no-edit <K> && git push origin main`
-    (ADR-34.2.6). `git revert` refuses over a staged file, over an edit of a file that it writes, and during an
-    operation. On another branch it makes its commit there, and `main` stays cleared. The words hold in every clone,
-    whatever its state when the clear ran, since the reader runs the line later. Run elsewhere, it loses nothing: the
-    ledgers are back, git takes the same push again, and the line can run again once the words hold.
-    - **The limit:** where a later commit on `main` changed the same lines as K, `git revert` stops on a conflict, the
-      ledgers already pushed. No work is lost. The reader resolves it, then runs `git revert --continue` and `git push
-      origin main`, not the line again, whose revert would find nothing left to do.
-    - **Rejected:** words chosen by the clone's state when the clear prints them, which is not the state the reader
-      runs the line in. Rejected too: the revert before the ledgers' push. A push that fails then leaves the revert
-      made, and the second run of the line stops on it.
   - **`setup clear` and `registry move` refuse `E-REWRITE-DIRTY`** where a file they would write holds an uncommitted
     change: their commit would take it. git reports no change in a file marked `--assume-unchanged` or
     `--skip-worktree`, so a marked file that stands in the working tree is refused too: `git update-index
@@ -3287,11 +3273,8 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | 12 | `E-CHECK-LEDGER`'s undecided row of a File registry, on a branch | `land the declaration without the unnumbered rows of docs/tasks.md, or with each row stating its number; then tessr setup converge, and tessr adopt docs/tasks.md` | `land the declaration without the unnumbered rows of docs/tasks.md, or with each row stating its number; then converge and adopt it: tessr setup converge && tessr adopt docs/tasks.md` |
     | 13 | the same, for a file of a directory Registry | `land the declaration without docs/notes/kickoff.md, or with a name stating its number; then tessr setup converge, and tessr adopt docs/notes/kickoff.md` | `land the declaration without docs/notes/kickoff.md, or with a name stating its number; then converge and adopt it: tessr setup converge && tessr adopt docs/notes/kickoff.md` |
     | 14 | `E-MOVE-KIND` | `move its one file with tessr registry move tasks --path <path>` | `move its one file: tessr registry move tasks --path <path>` |
-    | 15 | `E-PURGE-DECLARED` | `remove [registries.decisions] from the configuration on the default branch first, or run tessr ledger reset decisions --plan` | `remove [registries.decisions] from the configuration on the default branch first, or reset it and keep it declared` |
     | 16 | `E-RESET-HISTORY`, in Local mode | `restore commit 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e, then tessr ledger reset decisions --plan --include 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e` | `restore commit 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e, then plan the reset with it: tessr ledger reset decisions --plan --include 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e` |
     | 17 | `E-SYNC-CONFLICT` | ``restore the first line `# DEC-draft-3f9a1c-2 — <title>`, then run tessr sync`` | `restore the first line "# DEC-draft-3f9a1c-2 — <title>", then sync again: tessr sync`, its value between double quotes (section 2.24.11) |
-    | 18 | `E-PURGE-PREFIX` | `restore [registries.decisions] on the default branch and converge once, which records its prefix, then remove its declaration and tessr ledger purge decisions --plan` | `restore [registries.decisions] on the default branch and converge once, which records its prefix, then remove its declaration and plan the purge again: tessr ledger purge decisions --plan` |
-    | 19 | `E-ALLOC-REGRESSION`, a malformed floor | `restore refs/tessera/floor/DEC to a floor commit this build wrote with git push, or purge again` | `restore refs/tessera/floor/DEC to a floor commit this build wrote, by a push, or purge again` |
     | 20 | `E-ALLOC-REGRESSION`, a floor ref that holds no floor | `restore refs/tessera/floor/DEC to the last floor commit of its prefix with git push` | `restore refs/tessera/floor/DEC to the last floor commit of its prefix, by a push` |
     | 21 | `E-ALLOC-REGRESSION`, a counter ref that holds another Ledger | `restore refs/tessera/alloc/decisions to the last ledger commit of decisions with git push` | `restore refs/tessera/alloc/decisions to the last ledger commit of decisions, by a push` |
     | 22 | `E-CLI-USAGE`, `retire --name` beside an id or a reason | `retire the entry with tessr retire <id>, or the name with tessr retire --name "<name>"` | `retire the entry by its id alone, or the name with --name alone` |
@@ -3311,25 +3294,6 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     - Row 5 names the read whose findings carry each command: every unbound Entry and every Unregistered file has
       its own `next:`, with its id and its path filled.
     - Rows 9 and 10 keep section 2.24.1's choice. Row 10 loses `, which cites a removed entry`: its message says so.
-  - **The route a landed purge prints** ends each clause on one command. The first clause ends on the move of the
-    Horizon, the step that makes it the first route: a clause that ended on the declaration would give, run first,
-    the second route, and keep the numbers taken. For a directory Registry, before and as ruled:
-
-    ```
-      next: to number DEC from 1 again: tessr setup horizon 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e, land it, then mkdir -p docs/decisions && tessr setup declare docs/decisions --key decisions --prefix DEC; to keep its numbers taken: mkdir -p docs/decisions && tessr setup declare docs/decisions --key decisions --prefix DEC
-      next: to number DEC from 1 again, move the horizon and land that move before you declare it again: tessr setup horizon 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e; to keep its numbers taken, declare it again: mkdir -p docs/decisions && tessr setup declare docs/decisions --key decisions --prefix DEC
-    ```
-
-    For a File registry or the Global registry, which no command declares, the first clause is the same, and the
-    second reads:
-
-    ```
-      to keep its numbers taken, restore the table declaring tasks, which this prints, and land it: git show 3975a3f3a4adce3b75d4a3ca6376f87a0393ba5e:.tessera/registries.toml
-    ```
-
-    The route is a named choice, and enters the table above as the row of `tessr ledger purge`, once it has landed: the
-    Horizon moved before the declaration, or the declaration alone. Whether the purged numbers are given again is the
-    owner's decision (ADR-6.2), and no input the engine reads says it.
   - **`E-ADOPT-KNOWN`, for a retired Entry's file with no successor recorded** (UG-9.3), before and as ruled:
 
     ```
@@ -3349,7 +3313,6 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | `E-RETIRE-STATE`, its second route | `to keep the move, land the line on main, then record it: tessr sync, then retire it: tessr retire ADR-3 --reason obsolete --force` | `to keep the move, land the line on main, then record it and retire it: tessr sync && tessr retire ADR-3 --reason obsolete --force` |
     | `E-MIGRATE-FORM`, and the form line of `setup detect` | `correct the citations this form moves in the same commit, and renumber each E-CITE-IDENTITY the fix leaves: tessr fix, then tessr fix renumber --plan <address>=<its new address>` | `correct the citations this form moves in the same commit: tessr fix; then renumber each E-CITE-IDENTITY the fix leaves: tessr fix renumber --plan <address>=<its new address>` |
     | `E-CONFIG-SOURCE`, a Global registry declared before any Registry | `declare your registries first, then the Global registry: tessr init, then tessr setup declare docs/lexicon.md --global` | `declare your registries first: tessr init; then the global registry: tessr setup declare docs/lexicon.md --global` |
-    | `E-PURGE-CONFIRM`, and the same line of `ledger reset` and of `setup clear` | `read the plan, then confirm it with its digest: tessr ledger purge decisions --plan, then tessr ledger purge decisions --confirm decisions --digest <its digest>` | `read the plan: tessr ledger purge decisions --plan; then confirm it with its digest: tessr ledger purge decisions --confirm decisions --digest <its digest>` |
     | `E-CLI-USAGE`, `--by` beside `--release` | `retire it by "Cache" now, and release it once the working tree declares only "Cache": tessr retire --name "Cahce" --by "Cache", then tessr retire --name "Cahce" --release` | `retire it by "Cache" now: tessr retire --name "Cahce" --by "Cache"; then release it, once the working tree declares only "Cache": tessr retire --name "Cahce" --release` |
 
     In the landing lines of section 2.19's table that end on a command, built from their parts at run time, `, then `
@@ -3374,14 +3337,14 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     command after a comma, a command in prose with no `: `, a second command in the prose of a clause that ends on one,
     an alternative before a command, a line to write that starts with `tessr` and stands in no quotes, a reason after
     the last `: `, which passes, and a quoted title that holds `: ` and `; `, which passes. The lines of the two tables
-    above, of `notice[hook]`, of the purge and of `E-ADOPT-KNOWN` are fixtures, byte for byte. The other clauses of the
+    above, of `notice[hook]` and of `E-ADOPT-KNOWN` are fixtures, byte for byte. The other clauses of the
     test above stand.
   - **What breaks if this is wrong.** If the list of command words lacks a program a line starts a command with,
     a reader takes that command for prose and runs nothing: the build's lines start a command with these seven and
     no other, and an eighth enters through this section. If a clause that offers a choice ends on one branch's
     command, an agent runs that branch: `E-MINT-EXISTS`'s line would retire a number to answer a file it could
     have kept. And a `then` clause whose command runs before its step is done must refuse or change nothing, or
-    the route has skipped a landing in silence: the purge's first route ends on the Horizon for that reason.
+    the route has skipped a landing in silence.
   - **The User guide, once built.** UG-7.1's third item reads: "its last line, `next:`, what to do. The line is
     one clause, or several joined by `; `. A clause that starts with `tessr`, `git`, `mv`, `mkdir`, `pip`, `lsof` or
     `uv`
@@ -3513,7 +3476,6 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | 9 | a file whose name states a number off the template, registries/adoption.py, both writers | `to adopt it as DEC-9, the number its name states: mv docs/decisions/0009-retry-budget.md docs/decisions/DEC-9-retry-budget.md && tessr adopt docs/decisions/DEC-9-retry-budget.md; or declare …` | the same, each `&& tessr adopt <path>` followed by ` --plan` |
     | 10 | `E-RELINK-STATE`, a released Entry, registries/adoption.py | `adopt the document, which receives a new id: tessr adopt docs/decisions/DEC-9.md` | the same, `tessr adopt docs/decisions/DEC-9.md --plan` |
     | 11 | `E-CHECK-LEDGER`'s undecided items, `_refusal` and `_unadopted` in citations/check.py | `tessr setup converge && tessr adopt docs/tasks.md`, and the `then converge and adopt it:` clauses | each `tessr setup converge && tessr adopt <path> --plan` |
-    | 12 | the `after` column of `setup clear`'s plan, recovery/clear.py | `its file never on main: the number stays taken; once its file lands after a reinstall: tessr adopt docs/decisions/DEC-4.md` | the same, `tessr adopt docs/decisions/DEC-4.md --plan` |
     | 13 | `E-ENTRY-UNREGISTERED` above the view after a fetch, citations/check.py | `DEC-3 was never granted, though the ledgers were just fetched: correct it, or claim it with git merge --ff-only origin/main && tessr adopt docs/decisions/DEC-3-queue-jobs.md --plan` | `DEC-3 was never granted, though the ledgers were just fetched: claim it: git merge --ff-only origin/main && tessr adopt docs/decisions/DEC-3-queue-jobs.md --plan` |
     | 14 | `E-RESOLVE-REMOVED` and the Citation of a removed Entry of a Temporary registry, registries/entries.py | `read its last text with git show 8c329f8a8354^:docs/tasks.md` | `read its last text: git show 8c329f8a8354^:docs/tasks.md` |
     | 15 | `E-RESOLVE-PENDING` and `E-CITE-PENDING`, outside Local mode, registries/entries.py | `merge the branch that holds its document first, or fetch origin/main with tessr system fetch, on which it may have landed since this clone last fetched it; if this tree holds the document under another name: tessr relink DEC-3 <its file in this tree>` | `fetch origin/main, on which it may have landed since this clone last fetched it: tessr system fetch; if it has not landed there, merge the branch that holds its document; if this tree holds the document under another name: tessr relink DEC-3 <its file in this tree>`; in Local mode, as built |
@@ -3564,8 +3526,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     | | Code, source | Before | Ruled |
     |---|---|---|---|
     | 1 | `E-ALLOC-REMOTE`, registries/allocator.py | `pass --provisional, or check that this clone reaches the remote: git ls-remote origin` | `if this clone should reach the remote: git ls-remote origin; if you work offline: run the command again with --provisional` |
-    | 2 | `E-CONVERGE-PREFIX`, a ledger no longer declared, registries/converge.py | `declare it in [registries.decisions] to resume that ledger, choose another prefix, or free it by purging that ledger: tessr ledger purge decisions --plan` | `if it is that registry: declare it again in [registries.decisions]; if nothing cites that ledger's ids: tessr ledger purge decisions --plan; if something does: choose another prefix` |
-    | 3 | `E-CONVERGE-PREFIX`, a floor, registries/converge.py | `choose another prefix, or free the floor's numbers by moving the horizon past its purge: tessr setup horizon {read}` | `if nothing cites the purged ids: tessr setup horizon {read}; if something does: choose another prefix` |
+    | 2 | `E-CONVERGE-PREFIX`, a ledger no longer declared, registries/converge.py | `declare it in [registries.decisions] to resume that ledger, choose another prefix, or free it by purging that ledger: tessr ledger purge decisions --plan` | `if it is that registry: declare it again in [registries.decisions]; if not: choose another prefix` |
     | 4 | `E-INIT-EMPTY`, engine/service.py | `declare the folder that holds your documents, as a not declared: line above names it: tessr setup declare <folder> --prefix <PREFIX>; or create the conventional one: mkdir -p docs/adr && tessr setup declare docs/adr` | `if your documents are in a folder, as a not declared: line above names it: tessr setup declare <folder> --prefix <PREFIX>; if you have none yet: mkdir -p docs/adr && tessr setup declare docs/adr` |
     | 5 | `E-ENTRY-UNBOUND`, its file gone, no landed copy, registries/entries.py | `restore docs/decisions/DEC-1-use-postgres.md, retire DEC-1, or bind it: tessr relink DEC-1 docs/decisions/DEC-1-postgres.md` | `to restore it: put docs/decisions/DEC-1-use-postgres.md back; to bind it to another file: tessr relink DEC-1 docs/decisions/DEC-1-postgres.md; to end it, drafted, if it is superseded: tessr retire DEC-1 --by <its successor>; if it is withdrawn for good: tessr retire DEC-1 --force`, the form the same code takes where its Default branch holds the file |
     | 6 | `E-ENTRY-UNBOUND`, the index holding its exact move, registries/entries.py | `the index holds its exact move: commit it alone first: git commit -m "Move ADR-1", then commit the edit; or bind it: tessr relink ADR-1 docs/adr/ADR-1-one.md` | `to keep the move git proves, commit it alone, then the edit: git commit -m "Move ADR-1"; to bind it to the new path instead: tessr relink ADR-1 docs/adr/ADR-1-one.md` |
@@ -3622,8 +3583,7 @@ choice in 158 of 747: the line names two actions or more, and leaves the reader 
     guide's values, by the paste test, and pasted whole its first clause's command runs in bash and zsh. The judge
     is proven on rows 1, 5 and 10 as they read before, each refused, and as ruled, each passing.
   - **What breaks if this is wrong.** A reader or an agent that runs the command a clause ends on runs one branch
-    for everyone: on row 1, `git ls-remote` for a writer who meant to work offline, which is harmless; on row 2, a
-    purge plan for a writer who meant to resume the Registry; on row 21, a `symbolic-ref` that moves the clone's own
+    for everyone: on row 1, `git ls-remote` for a writer who meant to work offline, which is harmless; on row 21, a `symbolic-ref` that moves the clone's own
     `HEAD`. A choice tells each reader which route is his before the command.
 
 #### 2.24.8. `did you mean:` is one line per suggestion
@@ -4645,7 +4605,7 @@ which change only where their output is quoted.
 - AC-287 — check, brief and resolve fetch the ledgers once, at the first id above the view, and their stamp says so
 - AC-288 — tessr sync fetches before it syncs, tessr system fetch only fetches, and a refresh names tessr system fetch
 - AC-289 — tessr fix rewrites every finding that has exactly one rewrite, and --plan prints that diff
-- AC-290 — A command writes by default and --plan writes nothing; only ledger reset, ledger purge and setup clear ask for a typed key
+- AC-290 — A command writes by default and --plan writes nothing; only ledger reset and ledger restore ask for a typed key
 - AC-291 — The plugin, the extension and the commit hook launch the commands where this surface puts them
 - AC-296 — tessr setup agents writes the [mcp] table the project has not written, and its next line commits what it wrote
 - AC-297 — The agents block teaches minting, citing, checking and following next lines, and the tessera skill is the how-to, described by the declared registries

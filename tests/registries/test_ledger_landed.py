@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from support import oldrecords
 from support.ledgerlanded import ADR, CONFIG, REGISTRIES, TASKS, configured, intact, land, mint, write_lf
 from support.question import at_a_console
 from support.racing import Raced, raced
@@ -450,7 +451,7 @@ def test_the_files_moved_to_another_folder_refuse_nobody(world):
     assert mint(world, world.clone(remote, "fresh"), "x") == ["DOC-5"]
 
 
-@pytest.mark.parametrize("cover", ["a floor", "a clear's witness", "a horizon"])
+@pytest.mark.parametrize("cover", ["a floor", "a clear's witness"])
 def test_numbers_that_something_covers_refuse_nobody(world, cover):
     # refs: AC-621
     """DOC-1 to DOC-4 are removed from the Default branch, whose history states them, and `adr` is started again."""
@@ -460,20 +461,12 @@ def test_numbers_that_something_covers_refuse_nobody(world, cover):
         path.unlink()
     if cover == "a clear's witness":
         land(world, a, "no documents")
-        for _ in range(2):
-            plan = ok(world.tessr(a, "setup", "clear", "--plan", "--json"), "clear plan").json()
-            ok(world.tessr(a, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
-            if world.git(a, "status", "--porcelain"):
-                land(world, a, "Clear Tessera")
+        oldrecords.cleared(world, a)
     else:
         table = REGISTRIES[REGISTRIES.index("[registries.adr]"):REGISTRIES.index("[registries.notes]")]
         land(world, a, "adr is removed", configured(a, table, ""))
-        plan = ok(world.tessr(a, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
-        ok(world.tessr(a, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+        oldrecords.purged(world, a, "adr")
     land(world, a, "adr again", {CONFIG: declared})
-    if cover == "a horizon":
-        ok(world.tessr(a, "setup", "horizon", "HEAD"), "horizon")
-        land(world, a, "the horizon alone")
     assert ADR not in world.remote_refs(remote), "the premise: its Ledger ended"
     fresh = world.clone(remote, "fresh")
     first = world.tessr(fresh, "mint", "adr", "x", "--json")
@@ -497,16 +490,11 @@ def recorded_above(world, end: str, put_back: bool = True) -> tuple[Path, Path]:
     (a / "docs/adr/002-two.md").unlink()
     declared = (a / CONFIG).read_text("utf-8")
     if end == "a clear":
-        for _ in range(2):
-            plan = ok(world.tessr(a, "setup", "clear", "--plan", "--json"), "clear plan").json()
-            ok(world.tessr(a, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"]), "clear")
-            if world.git(a, "status", "--porcelain"):
-                land(world, a, "Clear Tessera")
+        oldrecords.cleared(world, a)
     else:
         table = REGISTRIES[REGISTRIES.index("[registries.adr]"):REGISTRIES.index("[registries.notes]")]
         land(world, a, "adr is removed", configured(a, table, ""))
-        plan = ok(world.tessr(a, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
-        ok(world.tessr(a, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
+        oldrecords.purged(world, a, "adr")
     land(world, a, "adr again", {CONFIG: declared})
     assert ADR not in world.remote_refs(remote), "the premise: its Ledger ended"
     if put_back:
@@ -594,13 +582,13 @@ def test_a_ledger_put_back_below_the_counter_that_ended_it_gives_the_number_afte
     assert given == ["1", "3"], given
 
 
-def test_a_horizon_past_the_purge_frees_the_numbers_its_floor_recorded(world):
-    # refs: AC-621
+def test_a_horizon_past_the_purge_frees_no_number_that_its_floor_recorded(world):
+    # refs: AC-621, AC-130
     remote, _ = recorded_above(world, "a purge")
     fresh = world.clone(remote, "fresh")
     ok(world.tessr(fresh, "setup", "horizon", "HEAD"), "horizon")
     land(world, fresh, "the horizon alone")
-    assert mint(world, fresh, "x") == ["DOC-2"]
+    assert mint(world, fresh, "x") == ["DOC-3"]
 
 
 def gits(world, repo: Path, *argv: str) -> list[str]:

@@ -1,22 +1,22 @@
-"""A plan of `tessr adopt` under a configuration whose horizon is older than the one a clear recorded."""
+"""A repository that an earlier build cleared, installed again at an older start by a commit that no check judged."""
 
 from __future__ import annotations
 
-import pytest
-
+from support import oldrecords
 from support.cleared import reinstalled_at_an_older_start
-from support.premises import premises
+from support.view import ok
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="the plan simulates the first grant without the start of "
-                   "the clear's witness, so it exits 0 and its next: names a command that refuses E-CONVERGE-START")
-def test_the_plan_of_an_adoption_refuses_the_older_start_its_apply_refuses(world):
-    """A plan refuses what its command refuses (ADR-26.2.24.3). The cause is `Service._simulated_first`
-    (src/tessr/engine/service.py:7216), which computes a missing Ledger's first commit and never reads the witness, as
-    `converge.plan` does (src/tessr/registries/converge.py:871)."""
-    with premises():
-        repo, _, _ = reinstalled_at_an_older_start(world)
-        applied = world.tessr(repo, "adopt", "docs/dec", "--json")
-        assert (applied.code, applied.error()["code"]) == (1, "E-CONVERGE-START"), applied.out + applied.err
-    planned = world.tessr(repo, "adopt", "docs/dec", "--plan", "--json")
-    assert planned.code == 1 and planned.error()["code"] == "E-CONVERGE-START", planned.out + planned.err
+def test_an_older_start_that_landed_after_an_old_clear_gives_no_number_again(world):
+    # refs: AC-130, ADR-6.2
+    """ADR-26.2.24.3 beside it: the plan of the adoption answers as the adoption does."""
+    repo, _, _ = reinstalled_at_an_older_start(world, lost=2)
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "installed again at the older start")
+    witness = oldrecords.records(world, repo)
+    assert list(witness) == [oldrecords.CLEARED], "the premise: the witness alone counts DEC"
+    counted = world.ledger_file(repo, oldrecords.CLEARED, "counters").split("\t")[:2]
+    assert counted == ["DEC", "3"], counted
+    ok(world.tessr(repo, "adopt", "docs/dec", "--plan"), "the plan")
+    ok(world.tessr(repo, "adopt", "docs/dec"), "the adoption")
+    assert ok(world.tessr(repo, "mint", "dec", "Another", "--json"), "mint").json()["id"] == "DEC-4"
+    assert oldrecords.records(world, repo) == witness

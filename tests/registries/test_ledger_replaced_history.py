@@ -3,28 +3,22 @@ answer about a missing Ledger: it stays refused `E-ALLOC-ABSENT` as a lost one, 
 Every remote is a local bare repository.
 
 `Lost`: DOC-1 to DOC-4 minted and landed, a commit landed after them, then the Ledger of `adr` deleted on the remote and
-in the view of `b`, a clone no `tessr` ran in, so that no High-water mark of it says that the Ledger existed.
-`restarted`: those numbers ended by a purge or a clear and freed by a horizon moved past it, then DOC-1 minted and landed
-again and that second Ledger lost the same way."""
+in the view of `b`, a clone no `tessr` ran in, so that no High-water mark of it says that the Ledger existed."""
 
 from __future__ import annotations
 
 import json
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
 
-from support.ledgerlanded import ADR, REGISTRIES, configured, intact, land, mint
+from support.ledgerlanded import ADR, intact, land
 from support.question import at_a_console
-from support.recovery import cleared
-from support.view import ok
 from support.world import Result
 
 VIEW = "refs/tessera/fetched/origin/adr"
 ANSWER = "[y/N]"
-TABLE = REGISTRIES[REGISTRIES.index("[registries.adr]"):REGISTRIES.index("[registries.notes]")]
 COMMANDS = [("setup", "converge", "--plan"), ("mint", "adr", "Five"), ("setup", "converge")]
 
 
@@ -53,33 +47,6 @@ def without_its_ledger(world, remote: Path) -> Path:
     world.git(b, "update-ref", "-d", VIEW)
     assert not (b / ".git/tessera/high-water.json").exists(), "the premise: `b` never saw the Ledger"
     return b
-
-
-def restarted(world, end: str) -> tuple[Lost, str]:
-    """The second Ledger lost, and the horizon, a commit after the one the purge or the clear read."""
-    remote, a = intact(world)
-    without = configured(a, TABLE, "")
-    shutil.rmtree(a / "docs/adr")
-    if end == "purge":
-        land(world, a, "adr is removed", without)
-        plan = ok(world.tessr(a, "ledger", "purge", "adr", "--plan", "--json"), "purge plan").json()
-        ok(world.tessr(a, "ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"]), "purge")
-    else:
-        land(world, a, "the documents are removed")
-        cleared(world, a, remote)
-        land(world, a, "installed again", without)
-    horizon = land(world, a, "a note of no registry", {"NOTES.md": "Nothing numbered.\n"})
-    ok(world.tessr(a, "setup", "horizon", horizon), "horizon")
-    land(world, a, "the horizon")
-    declared = land(world, a, "adr is declared again", configured(a, "", f"\n{TABLE}"))
-    ok(world.tessr(a, "setup", "converge", "--new-ledger", "adr"), "the second Ledger")
-    assert mint(world, a, "Again") == ["DOC-1"], "the premise: the horizon freed the numbers"
-    landed = land(world, a, "DOC-1 again")
-    b = without_its_ledger(world, remote)
-    kept = {"purge": "refs/tessera/floor/DOC", "clear": "refs/tessera/cleared"}[end]
-    assert kept in world.remote_refs(remote), "the premise: the record of the counter 4 stands"
-    world.owned.discard(remote)  # the harness gives no word for a Ledger a purge or a clear ended
-    return Lost(remote, b, declared, landed, landed, "DOC-1"), horizon
 
 
 def nothing(world, fx: Lost) -> None:
@@ -136,18 +103,4 @@ def test_a_lost_ledger_is_refused_whatever_a_replace_ref_hides(world, hide):
     first = world.git(fx.b, "rev-list", "--first-parent", "origin/main").split()
     assert first == {nothing: [fx.tip, fx.landed, fx.declared], rootless: [fx.tip, fx.landed],
                      skipped: [fx.tip, fx.declared], emptied: [fx.tip]}[hide], "the premise: what plain git reads"
-    every_command_refuses(world, fx)
-
-
-@pytest.mark.parametrize("grafted", [False, True], ids=["control", "grafted"])
-@pytest.mark.parametrize("end", ["purge", "clear"])
-def test_a_counter_the_horizon_freed_stays_freed_whatever_a_replace_ref_hides(world, end, grafted):
-    # refs: AC-460, ADR-2.2, ADR-5.2
-    """The horizon is grafted to a root, so plain git no longer finds the commit the purge or the clear read behind it:
-    read so, their counter 4 is in force again, and DOC-1, below it, shows no lost Ledger."""
-    fx, horizon = restarted(world, end)
-    if grafted:
-        world.git(fx.b, "replace", "--graft", horizon)
-    behind = world.git(fx.b, "rev-list", horizon).split()[1:]
-    assert bool(behind) != grafted, "the premise: what plain git reads behind the horizon"
     every_command_refuses(world, fx)

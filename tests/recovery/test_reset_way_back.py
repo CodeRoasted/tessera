@@ -1,9 +1,9 @@
-"""The way back of a Ledger that a clear or a purge deleted and the default branch declares (ADR-13.2, *The limit*;
-ADR-34.2.6): the line that the command prints, right as it is, in the clone that ran it. What the old Ledger alone held
-comes back, and no number is given twice.
+"""The way back of a Ledger that an earlier build's purge or clear deleted and that the default branch declares (ADR-13.2,
+ADR-34.2.6): a clone that holds the old head joins it by a reset, which tessr names. What the old Ledger alone held comes back,
+and no number is given twice.
 
 The world (`deleted`): `adr` (DEC) at counter 3, DEC-1 retired by DEC-2, both landed, and DEC-3 never landed; its
-declaration removed; its Ledger deleted; then the revert of that removal landed by a colleague."""
+declaration removed; its Ledger deleted, as the earlier build recorded it; then `adr` declared again."""
 
 from __future__ import annotations
 
@@ -12,12 +12,10 @@ from pathlib import Path
 
 import pytest
 
+from support import oldrecords
 from support.installed import CONFIGURATION, edit, land, ok, run_line
 from support.landed import HEAD, landed_repo
-from support.printed import SECOND_MISTAKE
 from support.world import World, write_lf
-from tessr.foundation.gitio import Git
-from tessr.registries import ledger
 
 ALLOC = "refs/tessera/alloc/adr"
 FLOOR = "refs/tessera/floor/DEC"
@@ -29,68 +27,23 @@ JOBS = TABLE.format(key="job", prefix="JOB") + 'kind = "directory"\npath = "docs
 ROWS = "# Decisions\n\n| Term | Meaning |\n|---|---|\n"
 LOOSE = "docs/adr/loose.md"
 STATED, UNSTATED, KEYED = "names that state the number", "a name that states none", "rows keyed by their text"
-CLEAR, PURGE = ("setup", "clear"), ("ledger", "purge", "adr")
-buttons = pytest.mark.parametrize("button", [pytest.param(CLEAR, id="clear"), pytest.param(PURGE, id="purge")])
+CLEAR, PURGE = "clear", "purge"
+buttons = pytest.mark.parametrize("button", [CLEAR, PURGE])
 
 
 @dataclass
 class Deleted:
-    """The clone that ran the command, the remote, the colleague's clone, the head deleted, and what the plan and the
-    apply printed."""
+    """The clone where the Ledger was deleted, the remote, a colleague's clone, and the head deleted."""
     repo: Path
     remote: Path
     colleague: Path
     head: str
-    plan: str
-    apply: str
 
 
-def pressed(world: World, repo: Path, button: tuple[str, ...]) -> tuple[str, str]:
-    """`button` planned, then confirmed: what each printed."""
-    plan = ok(world, repo, *button, "--plan", "--json").json()
-    return ok(world, repo, *button, "--plan").out, ok(world, repo, *button, "--confirm", plan.get("project") or
-                                                      plan["registry"], "--digest", plan["digest"]).out
-
-
-def undeclared(world: World, repo: Path, button: tuple[str, ...], adr: str = DIRECTORY) -> None:
-    """`adr`'s declaration removed from the tree: by the clear's first run, or its table alone."""
-    if button == CLEAR:
-        pressed(world, repo, CLEAR)
-    else:
-        edit(repo / CONFIGURATION, adr, "")
-
-
-def raised(world: World, repo: Path) -> str:
-    """The floor of DEC raised to 9 by the purge of another Registry, `old`; the commit that purge read."""
-    git, read = Git(repo), world.git(repo, "rev-parse", "HEAD")
-    built = ledger.build_floor(git, "DEC", 9, (("old", read, 9, read),), None)
-    built.write(git)
-    world.git(repo, "push", "-q", "origin", f"{built.commit}:{FLOOR}")
-    return read
-
-
-def freed(world: World) -> Path:
-    """A clone where the horizon was moved past the purge that raised the floor of DEC to 9, and `adr` declared since:
-    it numbers from 1 again."""
-    repo = landed_repo(world, HEAD + JOBS, {"README.md": "# It\n"})
-    read = raised(world, repo)
-    ok(world, repo, "setup", "horizon", read)
-    land(world, repo, "Move the horizon")
-    ok(world, repo, "setup", "converge")
-    edit(repo / CONFIGURATION, JOBS, DIRECTORY + JOBS)
-    land(world, repo, "Declare adr")
-    ok(world, repo, "setup", "converge")
-    return repo
-
-
-def deleted(world: World, button: tuple[str, ...], kind: str = STATED, *, rewound: bool = False, floor: str = "",
-            landed: bool = True) -> Deleted:
-    """This file's world. With `rewound`, the remote's Ledger was put back, before the plan, to its head at counter 2;
-    with `floor`, the purge of another Registry had raised the floor of DEC to 9, which "holds", or which a horizon
-    "freed" (`freed`); `landed` false leaves the revert to a line the command printed."""
+def deleted(world: World, button: str, kind: str = STATED, *, rewound: bool = False) -> Deleted:
+    """This file's world. With `rewound`, the remote's Ledger was put back to its head at counter 2 before it was deleted."""
     adr = BY_TEXT if kind == KEYED else DIRECTORY
-    repo = freed(world) if floor == "freed" else landed_repo(
-        world, HEAD + adr + JOBS, {"docs/adr.md": ROWS} if kind == KEYED else {"README.md": "# It\n"})
+    repo = landed_repo(world, HEAD + adr + JOBS, {"docs/adr.md": ROWS} if kind == KEYED else {"README.md": "# It\n"})
     remote = world.root / "remote.git"
     ok(world, repo, "mint", "adr", "One")
     if kind == UNSTATED:
@@ -104,31 +57,25 @@ def deleted(world: World, button: tuple[str, ...], kind: str = STATED, *, rewoun
     assert ok(world, repo, "mint", "adr", "Three", "--json").json()["id"] == "DEC-3"
     world.git(repo, "checkout", "-q", "--", "docs")
     world.git(repo, "clean", "-qfd", "docs")
-    undeclared(world, repo, button, adr)
-    land(world, repo, "adr is no longer declared")
-    colleague = world.clone(remote, "colleague")
-    world.git(colleague, "revert", "--no-edit", "HEAD")
+    if button == PURGE:
+        edit(repo / CONFIGURATION, adr, "")
+        land(world, repo, "adr is no longer declared")
     if rewound:
         world.git(remote, "update-ref", ALLOC, earlier)
-    if floor == "holds":
-        raised(world, repo)
     head = world.remote_refs(remote)[ALLOC]
-    assert world.ledger_file(remote, head, "counter") == ("2\n" if rewound else "3\n")
-    plan, apply = pressed(world, repo, button)
+    if button == PURGE:
+        oldrecords.purged(world, repo, "adr")
+    else:
+        oldrecords.cleared(world, repo)
     assert ALLOC not in world.remote_refs(remote), world.remote_refs(remote)
-    if landed:
-        world.git(colleague, "push", "-q", "origin", "main")
-    return Deleted(repo, remote, colleague, head, plan, apply)
+    colleague = world.clone(remote, "colleague")
+    world.git(colleague, "revert", "--no-edit", "HEAD")
+    world.git(colleague, "push", "-q", "origin", "main")
+    return Deleted(repo, remote, colleague, head)
 
 
 def reset_of(head: str, floor: int = 3) -> str:
     return f"tessr ledger reset adr --plan --include {head} --floor {floor}"
-
-
-def way_back(button: tuple[str, ...], commands: str) -> str:
-    """The line the command prints, which ends on `commands`."""
-    return ("if main declares adr again: " if button == CLEAR else "if this purge was a mistake: declare adr again and "
-            "land it; then, in a clone that holds this Ledger: ") + commands
 
 
 def ran(world: World, repo: Path, line: str) -> str:
@@ -153,65 +100,12 @@ def came_back(world: World, repo: Path) -> None:
     assert ok(world, repo, "mint", "adr", "Four", "--json").json()["id"] == "DEC-4"
 
 
-# -- the line printed -------------------------------------------------------------------------------------------------
-
-@pytest.mark.parametrize("rewound", [False, True], ids=["a sound remote", "a rewound remote"])
-@buttons
-def test_the_plan_and_the_apply_print_the_way_back_with_the_recorded_counter(world, button, rewound):
-    # refs: AC-620, AC-450, ADR-34.2.6
-    fx = deleted(world, button, rewound=rewound)
-    line = way_back(button, f"git pull origin main && {reset_of(fx.head)}")
-    for printed in (fx.plan, fx.apply):
-        assert line in printed.splitlines(), f"expected {line}\n{printed}"
-
-
-@buttons
-def test_in_local_mode_the_way_back_holds_no_pull(world, button):
-    # refs: AC-620, AC-450, ADR-34.2.6
-    repo = world.repo("local")
-    world.write_config(repo, HEAD + DIRECTORY + JOBS, remote="")
-    world.commit_all(repo, "Declare")
-    ok(world, repo, "setup", "converge")
-    ok(world, repo, "mint", "adr", "One")
-    world.commit_all(repo, "One")
-    undeclared(world, repo, button)
-    world.commit_all(repo, "adr is no longer declared")
-    line = way_back(button, reset_of(world.git(repo, "rev-parse", ALLOC), 1))
-    for printed in pressed(world, repo, button):
-        assert line in printed.splitlines(), f"expected {line}\n{printed}"
-        assert "git pull" not in printed, printed
-
-
-def test_the_way_back_holds_the_floor_that_another_purge_had_raised(world):
-    # refs: AC-620, ADR-34.2.6
-    fx = deleted(world, PURGE, floor="holds")
-    purged = world.git(fx.remote, "show", f"{FLOOR}:purged").splitlines()
-    assert [line.split("\t")[:3] for line in purged if line.startswith("adr\t")] == [["adr", fx.head, "3"]], purged
-    line = way_back(PURGE, f"git pull origin main && {reset_of(fx.head, 9)}")
-    for printed in (fx.plan, fx.apply):
-        assert line in printed.splitlines(), f"expected {line}\n{printed}"
-
-
-@buttons
-def test_a_floor_that_a_horizon_freed_is_left_out_of_the_way_back(world, button):
-    # refs: AC-620, ADR-34.2.6
-    # With --floor 9, the plan would write an epoch, and release DEC-2, whose file states no number.
-    fx = deleted(world, button, UNSTATED, floor="freed")
-    line = way_back(button, f"git pull origin main && {reset_of(fx.head)}")
-    for printed in (fx.plan, fx.apply):
-        assert line in printed.splitlines(), f"expected {line}\n{printed}"
-    plan = ran(world, fx.repo, f"git pull -q origin main && {reset_of(fx.head)}")
-    assert "released 0" in plan.splitlines() and plan.splitlines()[-1].endswith(f"git push origin {fx.head}:{ALLOC}"), plan
-    ran(world, fx.repo, f"git push origin {fx.head}:{ALLOC}")
-    came_back(world, fx.repo)
-
-
 # -- it runs as printed -----------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("kind", [STATED, UNSTATED, KEYED])
 @buttons
 def test_where_no_ledger_stands_nothing_is_released_and_the_plan_ends_on_the_push(world, button, kind):
-    # refs: AC-620, ADR-13.2
+    # refs: AC-450, ADR-13.2
     fx = deleted(world, button, kind)
     plan = ran(world, fx.repo, f"git pull -q origin main && {reset_of(fx.head)}")
     assert "released 0" in plan.splitlines(), plan
@@ -224,7 +118,7 @@ def test_where_no_ledger_stands_nothing_is_released_and_the_plan_ends_on_the_pus
 
 @buttons
 def test_where_a_new_ledger_started_the_apply_joins_the_old_one_to_it(world, button):
-    # refs: AC-620, ADR-13.2
+    # refs: AC-450, ADR-13.2
     # After a purge, a convergence refuses each file at or below the floor: a new Ledger starts once the files are gone.
     fx = deleted(world, button)
     if button == PURGE:
@@ -238,14 +132,14 @@ def test_where_a_new_ledger_started_the_apply_joins_the_old_one_to_it(world, but
 
 @buttons
 def test_from_a_rewound_remote_a_number_is_never_given_again(world, button):
-    # refs: AC-620, ADR-13.2
+    # refs: AC-450, ADR-13.2
     fx = deleted(world, button, rewound=True)
     applied(world, fx.repo, fx.head, ran(world, fx.repo, f"git pull -q origin main && {reset_of(fx.head)}"))
     came_back(world, fx.repo)
 
 
 def test_the_refusal_at_the_floor_names_the_same_reset(world):
-    # refs: AC-620, AC-450, ADR-34.2.6
+    # refs: AC-450, ADR-34.2.6
     fx = deleted(world, PURGE, rewound=True)
     world.git(fx.repo, "pull", "-q", "origin", "main")
     refused = world.tessr(fx.repo, "setup", "converge", "--json").error()
@@ -255,41 +149,36 @@ def test_the_refusal_at_the_floor_names_the_same_reset(world):
         f"if the purge of adr was a mistake, put its ledger back: {reset_of(fx.head)}; else "), refused
 
 
-def test_a_clear_made_by_mistake_pushes_back_no_ledger_below_its_recorded_counter(world):
-    # refs: AC-620, AC-450, ADR-34.2.6
-    # A Ledger pushed back at counter 2 where DEC-3 was given would give it again.
-    fx = deleted(world, CLEAR, rewound=True, landed=False)
-    [line] = [line.split(": ", 1)[1] for line in fx.apply.splitlines() if line.startswith(SECOND_MISTAKE)]
-    assert f":{ALLOC}" not in line and line.endswith(f" && {reset_of(fx.head)}"), line
-    plan = ran(world, fx.repo, line)
-    assert "[registries.adr]" in world.git(fx.remote, "show", f"main:{CONFIGURATION}")
-    applied(world, fx.repo, fx.head, plan)
-    came_back(world, fx.repo)
-
-
-# -- with the terminal closed -----------------------------------------------------------------------------------------
-
-def test_after_a_purge_the_remote_holds_the_old_head_and_the_counter(world):
-    # refs: AC-620, ADR-13.2
-    fx = deleted(world, PURGE, rewound=True)
-    lines = ran(world, fx.colleague, f"git fetch -q origin {FLOOR} && git show FETCH_HEAD:purged FETCH_HEAD:counter"
-                ).splitlines()
-    assert lines[-2].split("\t")[:2] == ["adr", fx.head] and lines[-1] == "3", lines
-
-
-def test_after_a_second_clear_the_remote_holds_the_last_head_and_the_counter(world):
-    # refs: AC-620, ADR-13.2
-    fx = deleted(world, CLEAR)
+@buttons
+def test_declared_again_the_refusals_name_the_reset_first_in_a_clone_that_holds_the_old_head_alone(world, button):
+    # refs: AC-450, ADR-34.2.6
+    fx = deleted(world, button)
     world.git(fx.repo, "pull", "-q", "origin", "main")
-    ok(world, fx.repo, "setup", "converge")
-    assert ok(world, fx.repo, "mint", "adr", "Four", "--json").json()["id"] == "DEC-4"
-    world.git(fx.repo, "clean", "-qfd", "docs")
-    last = world.remote_refs(fx.remote)[ALLOC]
-    pressed(world, fx.repo, CLEAR)
-    land(world, fx.repo, "Clear Tessera again")
-    pressed(world, fx.repo, CLEAR)
-    shown = ran(world, fx.colleague, "git fetch -q origin refs/tessera/cleared && git show --format= FETCH_HEAD -- cleared")
-    heads = [line[1:].split() for line in shown.splitlines() if line.startswith("+refs/")]
-    assert [ALLOC, last] in heads and fx.head not in [head for _, head in heads], shown
-    counters = ran(world, fx.colleague, "git show FETCH_HEAD:counters").splitlines()
-    assert ["DEC", "4"] in [line.split("\t")[:2] for line in counters], counters
+    ok(world, fx.repo, "system", "fetch")
+    first = reset_of(fx.head)
+    fresh = world.clone(fx.remote, "fresh")
+    ok(world, fresh, "system", "fetch")
+    if button == CLEAR:  # the check judges a cleared Registry by its files, unless it cannot know that they are all
+        for repo in (fx.repo, fresh):
+            world.git(repo, "remote", "set-url", "origin", str(world.root / "gone.git"))
+    for argv in [("check",)] + [("setup", "converge")] * (button == PURGE):
+        told = world.tessr(fx.repo, *argv)
+        nexts = [line.strip() for line in told.err.splitlines() if line.startswith("  next: ")]
+        assert told.code and any(first in line.split("; else ")[0] for line in nexts), (argv, told.out + told.err)
+        other = world.tessr(fresh, *argv)
+        assert "--include" not in other.out + other.err, other.out + other.err
+
+
+def test_the_floor_and_every_row_stand_after_the_push_that_the_plan_ends_on(world):
+    # refs: AC-450
+    fx = deleted(world, PURGE)
+    floor = world.git(fx.remote, "rev-parse", FLOOR)
+    world.git(fx.repo, "pull", "-q", "origin", "main")
+    lines = ok(world, fx.repo, *reset_of(fx.head).split()[1:]).out.splitlines()
+    assert {"retired 1: DEC-1", "kept 2: DEC-2, DEC-3"} <= set(lines), "\n".join(lines)
+    push = lines[-1].split("git push", 1)
+    assert lines[-1].startswith("next: ") and "--force" not in lines[-1] and "+" not in push[1], lines[-1]
+    ran(world, fx.repo, "git push" + push[1])
+    assert world.ledger_file(fx.remote, ALLOC, "entries") == world.ledger_file(fx.remote, fx.head, "entries")
+    assert ok(world, fx.repo, "system", "fetch") and ok(world, fx.repo, "check", "--tree", "default")
+    assert world.git(fx.remote, "rev-parse", FLOOR) == floor

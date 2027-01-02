@@ -9,18 +9,15 @@ from __future__ import annotations
 
 import json
 import os
-import re
-import shutil
 import signal
 import time
-from pathlib import Path
 
 import pytest
 
 from support.environment import ended, engine_pid, left_running, stopped
 from support.marks import LOCKED_SECONDS, Marks, Steps
 from support.view import ok
-from support.world import FETCH_LEDGERS, WAIT_SECONDS, write_lf
+from support.world import WAIT_SECONDS
 
 pytestmark = pytest.mark.skipif(os.name == "nt", reason="the gate is a POSIX shell script")
 FETCH, MINT, SYNC, CHECK = ("system", "fetch"), ("mint", "dec", "Of this clone"), ("sync",), ("check",)
@@ -370,40 +367,6 @@ def test_a_reset_that_landed_moves_no_mark_back(world, step):
     world.git(made.remote, "update-ref", "refs/tessera/alloc/dec", reset)
     again = made.read("mint", "dec", "On the rewound remote")
     assert again.code and b"E-ALLOC-REGRESSION" in again.err and made.heads()["dec"] == reset, f"given again: {again}"
-
-
-@pytest.mark.parametrize("read", [True, False], ids=["a read tells a newer number", "no read"])
-def test_a_purge_that_landed_ends_no_mark_that_a_read_moved(world, read):
-    # refs: AC-663
-    """The purge has landed, and waits before it takes its Ledger out of the view. Git brings one that grants a number past
-    the head that it deleted, and a `status` tells it: the purge ends no mark of that number."""
-    steps = Steps(world, git="first", asked="update-ref --stdin")
-    made = Marks(world, steps)
-    newer = Path(shutil.copytree(made.remote, world.root / "newer.git"))
-    ok(world.tessr(world.clone(newer, "third"), "mint", "dec", "Past the head"), "mint on the copy")
-    head = world.git(newer, "rev-parse", "refs/tessera/alloc/dec")
-    registries = made.other / ".tessera/registries.toml"
-    declared = [part for part in re.split(r"(?m)^(?=\[)", registries.read_text("utf-8")) if not part.startswith("[registries.dec")]
-    write_lf(registries, "".join(declared))
-    world.commit_all(made.other, "dec is declared no more")
-    world.git(made.other, "push", "-q", "origin", "main")
-    world.git(made.clone, "pull", "-q", str(made.remote), "main")
-    ok(made.read("system", "fetch"), "the withdrawal, fetched")
-    planned = made.read("ledger", "purge", "dec", "--plan", "--json")
-    steps.arm()
-    held = made.runs("ledger", "purge", "dec", "--confirm", "dec", "--digest", json.loads(planned.out)["digest"])
-    try:
-        assert steps.reached(held) is not None and "dec" not in made.heads(), f"the premise: a purge that landed: {ended(held)}"
-        assert "dec" in made.marks(), "the premise: its mark not ended yet"
-        if read:
-            world.git(made.clone, "fetch", "-q", "--no-tags", str(newer), *FETCH_LEDGERS)
-            ok(made.read("status"), "a read of the newer Ledger")
-            assert made.marks()["dec"] == head, "the premise: the read moves the mark"
-    finally:
-        steps.end()
-    done = ended(held)
-    assert done is not None and done.code == 0, done
-    assert made.marks().get("dec") == (head if read else None), f"the mark once the purge ended: {made.marks()}"
 
 
 # -- a process killed on the way -------------------------------------------------------------------------------------------

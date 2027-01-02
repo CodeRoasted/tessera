@@ -16,7 +16,8 @@ from __future__ import annotations
 
 import hashlib
 import secrets
-from collections.abc import Collection
+from collections.abc import Collection, Iterable
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
@@ -31,7 +32,7 @@ from ..foundation.numbers import number_of
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
-from ..registries.allocator import Allocator, lease, restoring
+from ..registries.allocator import Allocator, ConvergenceRefusal, lease, restoring
 from ..registries.held_head import Choice, Known
 from ..registries.entries import judge, proven_path, relink_path, stated_number
 from ..registries.granted import committer_day, stamped_days
@@ -91,9 +92,8 @@ def fetched_reset_prefix(remote: str, registry: str) -> str:
 
 
 def digest_of(plan: dict[str, Any]) -> str:
-    """The first 16 hex digits of the SHA-256 of the plan's canonical JSON without the digest, nor `undo`, the way back
-    that a purge's plan names and does not do (ADR-34.2.6)."""
-    body = {key: value for key, value in plan.items() if key not in ("digest", "undo")}
+    """The first 16 hex digits of the SHA-256 of the plan's canonical JSON without the digest."""
+    body = {key: value for key, value in plan.items() if key != "digest"}
     return hashlib.sha256(canonical_json(body)).hexdigest()[:DIGEST_HEX]
 
 
@@ -180,12 +180,6 @@ def verified(state: DesiredState) -> str:
     return f"verify refs/heads/{state.default_branch} {state.coordinate}\n"
 
 
-def pulling(state: DesiredState) -> str:
-    """What a way back run once a Registry is declared again starts with (ADR-34.2.6): the pull of the default branch
-    that declares it; nothing in Local mode, whose default branch is the clone's own."""
-    return "" if state.local_mode else f"git pull {operand(state.remote)} {operand(state.default_branch)} && "
-
-
 def branch_moved(git: Git, state: DesiredState, code: str, what: str, again: str) -> TesseraError | None:
     """The refusal of `what`, whose push landed nothing, when the default branch no longer stands at the commit read
     (`unmoved`, `verified`); None when it does."""
@@ -232,12 +226,10 @@ class Reset:
         self._above: dict[str, tuple[str, ...]] = {}
         """The parents of each commit that a history read so far reaches (`_histories`)."""
 
-    def _put_back(self, key: str, seen: str) -> str:
-        """The `next` of a plan that has only `key`'s last-seen head to put back: the push, where a floor or the clear's
-        witness holds every counter a grant could give again, else a fetch's refusal of the same state (`gone_next`)."""
-        if self._ended(key):
-            return restoring(self.state, key, seen, None)
-        return gone_next(self.git, self.state, key)
+    def _put_back(self, key: str, seen: str, gone: bool) -> str:
+        """The `next` of a plan that has only `key`'s last-seen head to put back: a fetch's refusal of the same state
+        (`gone_next`), or the push, where an old record covers that head (ADR-13.2)."""
+        return gone_next(self.git, self.state, key) if gone else restoring(self.state, key, seen, None)
 
     @staticmethod
     def _raising(key: str, request: Request, greatest: int) -> str:
@@ -248,12 +240,14 @@ class Reset:
         return (f"raise --floor above {greatest}, the greatest number this plan reads: tessr ledger reset {operand(key)} "
                 f"{' '.join(typed)}")
 
-    def _ended(self, key: str) -> bool:
-        """Whether a purge or a clear recorded the end of `key`'s Ledger: by the remote's own records as `_remote` read them,
-        since a clone's clear deletes its view, and by this clone's in Local mode."""
+    def _covered(self, key: str, heads: Iterable[tuple[str, int | None]]) -> bool:
+        """Whether an old record covers each of `heads`, a head of `key`'s Ledger by its counter, None where it does not read:
+        of the remote's records as `_remote` read them, since a clone's clear deletes its view, or of this clone's in Local
+        mode."""
         allocator = Allocator(self.git, self.runtime, self.state)
-        return allocator.ended(key, None if self.state.local_mode else
-                               {allocator.view_of(ref): commit for ref, commit in self._records.items()})
+        covered = allocator.covered(allocator.fetched_refs() if self.state.local_mode else
+                                    {allocator.view_of(ref): commit for ref, commit in self._records.items()})
+        return all(counter is not None and covered(key, head, counter) for head, counter in heads)
 
     def _refuse_unjoined(self, registry: Registry | GlobalRegistry, request: Request, remote_head: str | None,
                          history: Collection[str], numbers: set[int]) -> None:
@@ -436,6 +430,10 @@ class Reset:
             raise ledger.foreign_head(self.git, self.state.remote, key, remote_head, None)
         if remote_head is not None:  # a key the other kind of registry took: its epoch would replace the holder's rows
             check_unaccepted(self.git, self.state, key, remote_head)
+        allocator = Allocator(self.git, self.runtime, self.state)
+        guarded = allocator.guarded(key, remote_head, allocator.fetched_view())
+        if guarded is not None:
+            raise guarded
         seen = mark["ledger"] if mark else None
         seen_missing = seen is not None and not self.git.has_commit(seen)
         if isinstance(registry, Registry) and registry.is_file and self.state.coordinate is not None:
@@ -486,7 +484,9 @@ class Reset:
         set_by = next((WITNESSES[index][0] for index, (value, _) in enumerate(witnesses) if value == floor),
                       "counter_start")
         others = max([registry.counter_start - 1, *(value for value, _ in witnesses[:-1] if value is not None)])
-        absent = remote_head is None and (bool(parents) or mark is not None) and not self._ended(key)
+        absent = remote_head is None and (bool(parents) or mark is not None) and not self._covered(key, [
+            *((commit, head.counter if head is not None else None) for commit, _, head in parents),
+            *([(seen, mark["counter"])] if mark is not None else [])])
         raising = (self._raising(key, request, others) if absent and request.floor is not None and request.floor <= others
                    else None)
         gone = absent and bool(parents)
@@ -545,7 +545,7 @@ class Reset:
                          for number, reason in released],
             "already_released": [registry.entry_id(number) for number in carried],
             "citations": self._citations({registry.entry_id(number) for number, _ in released}),
-            "next": ([raising or (self._put_back(key, parents[0][0]) if restorable else "nothing to do")] if empty else
+            "next": ([raising or (self._put_back(key, parents[0][0], gone) if restorable else "nothing to do")] if empty else
                      ([adoption(registry.path)] if any(rows[number].locator
                                                                              for number, _ in released) else [])
                      + ["tessr check --tree default"]),
@@ -634,7 +634,7 @@ class Reset:
             "nameless": [registry.entry_id(number) for number in joined.nameless],
             "declared": list(joined.declared),
             "citations": self._citations({registry.entry_id(number) for number, _ in released}),
-            "next": ([raising or (self._put_back(registry.key, parents[0][0]) if restorable else "nothing to do")]
+            "next": ([raising or (self._put_back(registry.key, parents[0][0], gone) if restorable else "nothing to do")]
                      if empty else ["tessr check --tree default"]),
             "steps": [], "empty": empty, **(self._unseen(registry, heads, rows, counter) if gone and not stopped else {}),
         }
@@ -872,6 +872,12 @@ class Reset:
         back = read_back(self.git, self.state, [alloc, created], "the reset")
         if result.returncode == 0 and back[created] == built.commit and self._holds(built.commit, alloc, back[alloc]):
             self._record(key, plan, built.commit)
+            head = ledger.read_head(self.git, plan.remote_head) if plan.remote_head is not None else None
+            if head is None or registry.prefix not in head.prefixes:
+                allocator = Allocator(self.git, self.runtime, self.state)
+                with suppress(ConvergenceRefusal):  # another Ledger's loss, which its own acts refuse
+                    allocator.read_back()
+                allocator.judged(key, plan.remote_head, allocator.fetched_view())
             return {"plan": False, "registry": key, "epoch": plan.epoch, "ledger": built.commit,
                     "counter": plan.counter, "refs": [alloc, created], "digest": plan.digest,
                     "released": [item["id"] for item in plan.json["released"]], "next": plan.json["next"]}

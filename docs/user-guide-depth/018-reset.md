@@ -106,7 +106,7 @@ report of the push says. It succeeds only when the push exits 0, the reset ref r
 the Ledger reads back at the reset commit or at a commit built on it. Such a commit is another clone's mint that
 landed after your reset and before the read-back, counting from the reset's counter.
 
-A refused push to `refs/tessera/*` quotes git's words the same way for a mint, a publish, a reset and a purge:
+A refused push to `refs/tessera/*` quotes git's words the same way for a mint, a publish and a reset:
 
 1. it takes every line of git's standard error, then each line of its standard output that starts with `!`, a refused
    ref with its reason;
@@ -233,7 +233,7 @@ plan alone says what unblocks the clone:
 
 | Case | `next:` |
 |---|---|
-| the remote holds no Ledger, and the parent is this clone's last-seen head | the `next:` of `E-ALLOC-REGRESSION` (UG-17.5): the way out of a fork, or `tessr setup converge`, which asks before it puts that head back. After a purge or a clear, `git push <remote> <head>:refs/tessera/alloc/<registry>` |
+| the remote holds no Ledger, and the parent is this clone's last-seen head | the `next:` of `E-ALLOC-REGRESSION` (UG-17.5): the way out of a fork, or `tessr setup converge`, which asks before it puts that head back. After a purge or a clear by an earlier build, `git push <remote> <head>:refs/tessera/alloc/<registry>` |
 | the remote holds no Ledger, and the `--floor` you gave is not above every other witness | `raise --floor above n, the greatest number this plan reads: tessr ledger reset <registry> --floor <a number above n> --plan`, with the options you typed |
 | no Ledger exists anywhere, or the remote's head is the one parent | `nothing to do` |
 
@@ -618,10 +618,8 @@ Read this section when a plan surprises you.
 
 ## 14. When git stops the undo of a clear
 
-Each run of `tessr setup clear` prints a line that undoes it, beginning `if this clear was a mistake`. Where git stops
-that line, no work is lost.
-
-The first run's line puts the files back with `git apply`:
+`tessr setup clear` prints a line that undoes it, beginning `if this clear was a mistake`. Where git stops that line, no
+work is lost. The line puts the files back with `git apply`:
 
 - **git refuses it whole.** You edited one of its files since, and nothing changed. Take that edit out, keeping a copy,
   then run the line again.
@@ -631,11 +629,3 @@ The first run's line puts the files back with `git apply`:
   2. Run the line with `--cached` in place of `--index`.
   3. Run `git checkout-index -- <each file of the line>`, which writes the missing files. It says `already exists` of
      each other one, and writes over none.
-
-The second run's line pushes the ledgers back, then reverts the clear on your Default branch. Run it there, up to date
-and with nothing uncommitted:
-
-- **`git revert` refuses to start.** Commit your changes, or finish the merge or the rebase under way, then run the line
-  again.
-- **`git revert` stops on a conflict.** Resolve it, then run `git revert --continue` and push that branch. Do not run
-  the line again: its revert would find nothing left to do.

@@ -2,7 +2,7 @@
 the engine runs the plan of the endpoint it names, never its act.
 
 The defect this pins lived in the engine's dispatch: a plan body with `staged_if_policy` fell through to the apply of
-`mint`, `adopt`, `migrate`, `move`, `renumber`, `confirm`, `reset` and `purge`. So the property is read where it is
+`mint`, `adopt`, `migrate`, `move`, `renumber`, `confirm` and `reset`. So the property is read where it is
 decided, from `Engine.dispatch` over every endpoint that has a plan, each body that asks for one, against a service
 that records the member the dispatched job calls and its arguments and runs nothing (`_Recorder`). Whether that job
 runs on the request's thread or the serial queue is the client's concern (`test_client_lost_answer.py`); here both
@@ -51,7 +51,6 @@ def _planned(body: dict[str, Any]) -> dict[str, tuple[str, tuple[Any, ...]]]:
         "/v1/confirm": ("confirm", (["DEC-1"], True)),
         "/v1/fix": ("fix", (True, ["docs/dec/a.md"])),
         "/v1/reset": ("reset", (body, True)),
-        "/v1/purge": ("purge", (body, True)),
         "/v1/restore": ("restore", (body, True)),
         "/v1/clear": ("clear", (body, True)),
         "/v1/detect": ("detect", (["dec"], True, False)),
@@ -173,7 +172,7 @@ def test_a_plan_body_of_a_staged_adopt_leaves_the_ledgers_and_the_tree_unchanged
 # -- AC-237: a body the engine can read, and every field that classes a request a boolean -------------------------
 
 PLAN_READERS = ("/v1/adopt", "/v1/migrate", "/v1/move", "/v1/renumber", "/v1/readdress", "/v1/confirm", "/v1/fix",
-                "/v1/reset", "/v1/purge", "/v1/restore", "/v1/clear", "/v1/detect", "/v1/declare", "/v1/horizon", "/v1/mint", "/v1/retire",
+                "/v1/reset", "/v1/restore", "/v1/clear", "/v1/detect", "/v1/declare", "/v1/horizon", "/v1/mint", "/v1/retire",
                 "/v1/fetch",
                 "/v1/converge")
 """The endpoints that require `plan` as a boolean, as AC-237 lists them, `fetch`, a plan row, and `fix`, a
@@ -209,7 +208,7 @@ def _raw(world, repo: Path, path: str, data: bytes) -> tuple[int, dict[str, Any]
 
 
 def test_ac237_a_body_the_engine_cannot_class_is_refused_at_its_path_and_changes_nothing(world):
-    """Each of the eighteen endpoints that read `plan`, without it and with `plan` neither `true` nor `false`; each plan
+    """Each of the seventeen endpoints that read `plan`, without it and with `plan` neither `true` nor `false`; each plan
     row with `staged_if_policy` neither `true` nor `false`; and a read row and a plan row sent each body AC-237 lists
     that is not a JSON object: each is refused `E-CLI-USAGE` at the endpoint's path, never `E-ENGINE-INTERNAL`, a body
     that is not an object naming its JSON type or why it cannot be read, and the working tree, the index and every ref
@@ -221,7 +220,7 @@ def test_ac237_a_body_the_engine_cannot_class_is_refused_at_its_path_and_changes
         (path, body, None) for path in PLAN_READERS for body in NO_PLAN]
     cases += [(row.path, {"plan": True, "staged_if_policy": 1}, "1") for row in ENDPOINTS if row.cls == PLAN]
     cases += [(path, data, found) for path in NOT_AN_OBJECT_ON for data, found in NOT_AN_OBJECT.items()]
-    assert len(cases) == 18 * 4 + 17 + 2 * 8, len(cases)
+    assert len(cases) == 17 * 4 + 16 + 2 * 8, len(cases)
     for path, sent, found in cases:
         status, answer = (client.request("POST", path, sent) if isinstance(sent, dict)
                           else _raw(world, repo, path, sent))

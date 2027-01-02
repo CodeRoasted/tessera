@@ -75,12 +75,12 @@ def test_ac445_a_drafted_restore_ends_with_the_commit_of_its_line_and_the_moves_
     assert "notice[moves]" not in world.tessr(clone, "status").out, "a line before its branch lands is no such line"
 
 
-def test_ac352_a_move_that_frees_no_number_says_so_and_its_plan_says_what_it_would_write(world):
+def test_ac352_a_move_that_leaves_no_number_unread_says_so_and_its_plan_says_what_it_would_write(world):
     _, clone = decisions_fixture(world)
     head = world.git(clone, "rev-parse", "HEAD")
     planned = ok(world.tessr(clone, "setup", "horizon", head, "--plan"), "horizon --plan")
-    assert planned.out.splitlines()[:2] == [f"the horizon {head[:12]} would free no number",
+    assert planned.out.splitlines()[:2] == [f"the horizon {head[:12]} would leave no number unread",
                                             "would write the working-tree configuration"], planned.out
     moved = ok(world.tessr(clone, "setup", "horizon", head), "horizon")
-    assert moved.out.splitlines()[:2] == [f"the horizon {head[:12]} frees no number",
+    assert moved.out.splitlines()[:2] == [f"the horizon {head[:12]} leaves no number unread",
                                           "wrote the working-tree configuration (not committed)"], moved.out

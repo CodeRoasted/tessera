@@ -1282,8 +1282,8 @@ DUPLICATE_NEXT = "; ".join(
      *(f"if docs/notes/{name} is no record: {exclusion('notes', name, refused=False)}"
        for name in ("NOTE-1-again.md", "NOTE-1-first.md"))])
 """`E-CONVERGE-DUPLICATE`'s own `next:`."""
-PREFIX_NEXT = ("if it is that registry: declare it again in [registries.old]; if nothing cites that ledger's ids: tessr "
-               "ledger purge old --plan; if something does: choose another prefix")
+PREFIX_NEXT = ("if it is that registry: declare it again in [registries.old]; if not: choose another "
+               "prefix")
 """`E-CONVERGE-PREFIX`'s own `next:` for a prefix a withdrawn Ledger records."""
 
 

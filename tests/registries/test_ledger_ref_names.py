@@ -9,6 +9,7 @@ import re
 import shutil
 from pathlib import Path
 
+from support import oldrecords
 from support.world import World, local_repo_with, write_lf
 
 CONFIG = ".tessera/registries.toml"
@@ -106,34 +107,19 @@ def test_ac470_every_ref_written_is_in_the_grammar_and_distinct_once_lower_cased
     assert world.tessr(first, "ledger", "reset", "plan", "--floor", "5", "--confirm", "plan", "--digest",
                        reset["digest"]).code == 0
     assert world.tessr(first, "retire", "--now", "NOTE-1", "--force", "--reason", "withdrawn").code == 0
-    assert world.tessr(second, "system", "fetch").code == 0, "the second clone saw the head the purge deletes"
+    assert world.tessr(second, "system", "fetch").code == 0, "the second clone saw the head that an earlier build deleted"
     shutil.rmtree(first / "docs/notes")
     write_lf(first / CONFIG, (first / CONFIG).read_text("utf-8").replace(NOTES, ""))
     world.commit_all(first, "withdraw notes")
     world.git(first, "push", "-q", "origin", "main")
     assert world.tessr(first, "setup", "converge").code == 0
-    purge = world.tessr(first, "ledger", "purge", "notes", "--plan", "--json").json()
-    purged = world.tessr(first, "ledger", "purge", "notes", "--confirm", "notes", "--digest", purge["digest"])
-    assert purged.code == 0, purged.out + purged.err
+    oldrecords.purged(world, first, "notes")
     for clone in (first, second):
         assert world.tessr(clone, "system", "fetch").code == 0
     for repo, mirrored in ((remote, False), (first, True), (second, True)):
         names = tessera_refs(world, repo)
         assert any("reset/" in name for name in names) and any("floor/" in name for name in names), names
         assert defects(names, mirrored) == [], (repo.name, names)
-
-    copy = world.root / "copy"
-    shutil.copytree(world.root, copy, symlinks=True, ignore=shutil.ignore_patterns("copy", "tessera"))
-    cleared_remote, cleared = copy / remote.name, copy / first.name
-    world.git(cleared, "remote", "set-url", "origin", str(cleared_remote))
-    world.git(cleared, "rm", "-q", "-r", ".tessera")
-    world.git(cleared, "commit", "-q", "-m", "Remove Tessera")
-    world.git(cleared, "push", "-q", "origin", "main")
-    plan = world.tessr(cleared, "setup", "clear", "--plan", "--json").json()
-    done = world.tessr(cleared, "setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"])
-    assert done.code == 0, done.out + done.err
-    for repo, mirrored in ((cleared_remote, False), (cleared, True)):
-        assert defects(tessera_refs(world, repo), mirrored) == [], tessera_refs(world, repo)
 
 
 def test_ac470_in_local_mode_every_ref_is_its_own_and_in_the_grammar(world):

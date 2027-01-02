@@ -215,11 +215,10 @@ def test_a_side_effect_whose_answer_is_cut_is_not_sent_again(world, key):
 
 LEDGER_WRITERS = frozenset({
     "/v1/mint", "/v1/adopt", "/v1/retire", "/v1/relink", "/v1/restore", "/v1/sync", "/v1/draft/stop", "/v1/init",
-    "/v1/converge", "/v1/reset", "/v1/purge"})
+    "/v1/converge", "/v1/reset"})
 """The side effects that may write a Ledger on the remote while the repository keeps its configuration: those that grant,
-end, bind or return a number, those that record what a branch drafted, those that start a Ledger, and the two red buttons
-that rewrite one or delete it. `setup clear` is none of them: it deletes the Ledgers of a repository whose
-configuration is gone, where `tessr system fetch` refuses `E-CONFIG-SOURCE`."""
+end, bind or return a number, those that record what a branch drafted, those that start a Ledger, and the red button
+that rewrites one. `setup clear` is none of them: it deletes no Ledger and writes none."""
 
 
 @pytest.mark.parametrize("key", [key for key in SIDE_EFFECTS if json.loads(key[2]) != BODIES[2]], ids=_case)
