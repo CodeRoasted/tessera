@@ -824,7 +824,7 @@ def _was_reset(git: Git, state: DesiredState, key: str) -> bool:
     return any(ledger.ref_epoch(prefix, name) is not None for prefix in prefixes for name in git.refs(prefix))
 
 
-def _gave(git: Git, state: DesiredState, head: ledger.LedgerHead) -> bool:
+def gave_a_number(git: Git, state: DesiredState, head: ledger.LedgerHead) -> bool:
     """Whether the Ledger at `head` gave a number, or may have: one whose commits tell of no grant and that was reset or
     has a row not released (ADR-1.2)."""
     return (any(row.state != ledger.RELEASED for row in head.rows) or _was_reset(git, state, head.registry)
@@ -855,7 +855,7 @@ def prefix_error(git: Git, state: DesiredState, heads: dict[str, str], key: str,
                  table: str | None = None) -> TesseraError | None:
     """`E-CONVERGE-PREFIX` when the ledger `key` may not take the prefix `prefix` beside the ledgers `heads`, else None;
     `table` is the declaring table, `registries.<key>` unless named (`global` for the global registry). Another ledger
-    that owns a prefix (`ledger.owned_prefixes`) guards it, and so does one that may have given a number (`_gave`) where
+    that owns a prefix (`ledger.owned_prefixes`) guards it, and so does one that may have given a number (`gave_a_number`) where
     the ledger of `key` does not record the prefix (ADR-1.2). Ownership is read only where another ledger records it; a
     ref that holds no ledger guards none."""
     recorded = ledger.recorded_prefixes(git, heads)
@@ -865,7 +865,7 @@ def prefix_error(git: Git, state: DesiredState, heads: dict[str, str], key: str,
         return None
     own = prefix in recorded.get(key, ())
     guards = [other for other, head in others.items()
-              if (ledger.owned_prefixes(git, heads[other]) if own else _gave(git, state, head))]
+              if (ledger.owned_prefixes(git, heads[other]) if own else gave_a_number(git, state, head))]
     if not guards:
         return None
     table = table or f"registries.{key}"
@@ -1673,8 +1673,7 @@ def _record_removed(allocator: Allocator, key: str, heads: dict[str, str]) -> di
 def _record_prefix(allocator: Allocator, key: str, prefix: str, raised: int | None,
                    heads: dict[str, str]) -> dict[str, str]:
     """Stamp the declared prefix on a ledger head that lacks it: one commit, op `prefix <P>` (UGD-17), which also
-    raises an ungranted ledger's counter to the prefix's floor (`raised`). A ledger that gave no number records its last
-    prefix alone (ADR-1.2)."""
+    raises an ungranted ledger's counter to the prefix's floor (`raised`)."""
 
     def compute(head: ledger.LedgerHead) -> tuple[ledger.BuiltCommit | None, str]:
         if prefix in head.prefixes:
@@ -1687,9 +1686,8 @@ def _record_prefix(allocator: Allocator, key: str, prefix: str, raised: int | No
                            "a ledger that has granted no number", f"a ledger at counter {head.counter}",
                            "converge again, which judges the ledger as it now stands: tessr setup converge")
             counter = raised
-        former = head.prefixes if _gave(allocator.git, allocator.state, head) else ()
         built = allocator.child(head, counter, list(head.rows), f"prefix {prefix}\n",
-                                f"Record prefix {prefix} of {key}\n", prefixes=ledger.with_prefix(former, prefix))
+                                f"Record prefix {prefix} of {key}\n", prefixes=allocator.recording(head, prefix))
         return built, built.commit
 
     commit, _ = allocator.write({key: compute}, heads)[key]

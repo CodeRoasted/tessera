@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import secrets
 from collections.abc import Collection, Iterable
+from contextlib import suppress
 from dataclasses import dataclass, replace
 from typing import Any, Callable
 
@@ -31,7 +32,7 @@ from ..foundation.numbers import number_of
 from ..foundation.runtime import Runtime
 from ..foundation.wire import canonical_json
 from ..registries import ledger, moves
-from ..registries.allocator import Allocator, lease, restoring
+from ..registries.allocator import Allocator, ConvergenceRefusal, lease, restoring
 from ..registries.held_head import Choice, Known
 from ..registries.entries import judge, proven_path, relink_path, stated_number
 from ..registries.granted import committer_day, stamped_days
@@ -429,6 +430,10 @@ class Reset:
             raise ledger.foreign_head(self.git, self.state.remote, key, remote_head, None)
         if remote_head is not None:  # a key the other kind of registry took: its epoch would replace the holder's rows
             check_unaccepted(self.git, self.state, key, remote_head)
+        allocator = Allocator(self.git, self.runtime, self.state)
+        guarded = allocator.guarded(key, remote_head, allocator.fetched_view())
+        if guarded is not None:
+            raise guarded
         seen = mark["ledger"] if mark else None
         seen_missing = seen is not None and not self.git.has_commit(seen)
         if isinstance(registry, Registry) and registry.is_file and self.state.coordinate is not None:
@@ -867,6 +872,12 @@ class Reset:
         back = read_back(self.git, self.state, [alloc, created], "the reset")
         if result.returncode == 0 and back[created] == built.commit and self._holds(built.commit, alloc, back[alloc]):
             self._record(key, plan, built.commit)
+            head = ledger.read_head(self.git, plan.remote_head) if plan.remote_head is not None else None
+            if head is None or registry.prefix not in head.prefixes:
+                allocator = Allocator(self.git, self.runtime, self.state)
+                with suppress(ConvergenceRefusal):  # another Ledger's loss, which its own acts refuse
+                    allocator.read_back()
+                allocator.judged(key, plan.remote_head, allocator.fetched_view())
             return {"plan": False, "registry": key, "epoch": plan.epoch, "ledger": built.commit,
                     "counter": plan.counter, "refs": [alloc, created], "digest": plan.digest,
                     "released": [item["id"] for item in plan.json["released"]], "next": plan.json["next"]}

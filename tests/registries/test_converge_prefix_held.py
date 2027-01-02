@@ -245,7 +245,6 @@ def test_a_ledger_whose_every_number_a_reset_wrote_holds_its_prefix_against_one_
     scene.guarded("NEW")
 
 
-@pytest.mark.xfail(strict=True, reason="the grant of a first number keeps the prefix that a slip recorded")
 def test_a_first_number_records_the_prefix_it_is_told_under_alone(scene):
     # refs: AC-129, ADR-1.2
     """NEW is a slip that `adr`'s empty Ledger records just before a clone that read RFC pushes RFC-1. The slip corrected,
@@ -266,7 +265,6 @@ def test_a_first_number_records_the_prefix_it_is_told_under_alone(scene):
     assert (recorded, taken.code) == ("RFC\n", 0), taken.err
 
 
-@pytest.mark.xfail(strict=True, reason="a reset records the declared prefix, and no rule judges it")
 def test_a_reset_records_no_prefix_that_another_ledger_owns(scene):
     # refs: AC-129, ADR-1.2
     """`other` gave NEW-1 and is declared no more, and `main` then gives NEW to `adr`. Convergence refuses it; a reset of
