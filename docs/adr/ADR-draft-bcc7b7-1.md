@@ -104,7 +104,38 @@ refused `E-CHECK-START` while a Citation of a section is refused at the commit n
 ignore list included. Each is listed, its `next:` the repair of its own finding, landed first. An accepted Citation of
 an Entry, or of an id that no Ledger gave, stops nothing: it means the same on both sides.
 
-### 2.6. What it does not cover
+### 2.6. Two Registries never give numbers under one prefix
+
+Decided on 2027-01-02, on the condition that a trial on GitHub shows the first point there. Not built.
+
+- **The push by which a Ledger that gave no number (ADR-1.2) gives one also moves `refs/tessera/prefix/<PREFIX>` to that
+  commit**, only where the ref is still as the clone read it, absent included. The remote takes both or neither: the
+  push is `--atomic`, as a reset's is (ADR-13.1). So of two such pushes under one prefix, the second is refused whole. A
+  mint, an adoption, a publication and a reset do it alike. A step that writes several Ledgers and gives one its first
+  number is pushed so as a whole, the one exception to ADR-2.2. In Local mode, one `git update-ref --stdin` transaction
+  does it.
+- **The ref is read by each fetch of the engine, and never told.** No command of a person names it. It says one thing:
+  which commit gave the last first number under that prefix. Whether a prefix is guarded is still read in the Ledgers.
+- **Two reads at different moments.** Where the ref names a commit that the Ledger of its `registry` file does not hold,
+  as fetched, the command fetches again once. Where that still holds, the prefix is that other Registry's, and the push
+  is not made: `E-CONVERGE-PREFIX`, its `next:` the one of a guarded prefix.
+- **A push that lost by the ref is a race lost**: the command fetches and judges again, as for a Ledger that moved. It
+  then finds the other Ledger, and refuses. No number was given, so none is released.
+- **Nothing is read again for the prefix after a push.** A prefix recorded with no number harms nobody, since an empty
+  Ledger guards nothing.
+- **A Ledger that already gave a number gets no ref.** Each later first number under that prefix comes after a fetch
+  that shows that Ledger.
+- **A reset** of a Ledger that gave a number leaves the ref. **A Scope** reads the Ledgers of another repository, and
+  never this ref. **`tessr setup clear`** keeps it, as it keeps the Ledgers.
+- **A remote that refuses the ref, or an atomic push**, refuses the whole push. No first number is given there, and its
+  words are told, `E-ALLOC-REMOTE`. A Ledger that gave a number goes on.
+- **A clone that never fetched the ref** reads the Ledgers, and its push is refused because the ref stands.
+- **What it does not cover.** A clone of an earlier build moves no ref. A Ledger lost, then started again by the same
+  Registry: nothing says what it had given (ADR-13).
+
+`models/first-number` tries every order of these steps, for three clones that may be killed after any of them.
+
+### 2.7. What it does not cover
 
 - **A word on a late branch that became an id.** The branch wrote `ISO-1` as a word. Meanwhile the Default branch
   declared a Registry `ISO`, which gave the number 1. The merge reads the word as that Entry, and nothing is asked.
@@ -116,9 +147,9 @@ an Entry, or of an id that no Ledger gave, stops nothing: it means the same on b
 - **A Row form changed by a commit that no check read**, with `--no-verify` and no CI. The Ledger does not say under
   which form it wrote a key, so the next commit is compared with the changed one, and two rows may have exchanged their
   ids.
-- **A second Ledger under a prefix**, which a command killed between its push and its release leaves. It gives nothing
-  and stops nothing while the Registry of that prefix is declared. Where that one is taken out, and the other declared
-  under the prefix in its place, the second counts its own numbers, and gives some twice.
+- **A second Ledger under a prefix**, which a command of an earlier build, killed between its push and its release,
+  left. It gives nothing and stops nothing while the Registry of that prefix is declared. Where that one is taken out,
+  and the other declared under the prefix in its place, the second counts its own numbers, and gives some twice.
 - **A line of bare ids reworded, or its list changed, after a `tessr fix`.** It reads as its author's new line.
 
 ## 3. Why
@@ -136,6 +167,11 @@ an Entry, or of an id that no Ledger gave, stops nothing: it means the same on b
 - **Why a Row form that never changes.** Two rows whose two columns cross exchange their numbers, and every check
   passes: with words exchanged for ids, and with one column of words for another, where no history shows it. In 53
   public repositories no table of records had changed its column of ids.
+- **Why a ref for the first number.** Two Ledgers are two refs, and no push of one sees the other. A second look after
+  the push finds the race too late: a command killed before its release leaves two Ledgers under one prefix, and a third
+  clone can be told a number of the one about to be released. One ref that both pushes move makes them meet.
+- **Why not the release alone, nor the other Ledger.** A lease on the other Ledger sees no Ledger that is new. Ledgers
+  named by their prefix would do it with no ref more, and would move the numbers of every repository.
 - **Why refuse an id left behind.** Read as text, it is green, leads nowhere, and comes back to life with the next
   Registry of that prefix. It is refused at the one moment when its author can still say what it was for.
 - **Why not compare with the Default branch.** Its tip moves while a branch is written. A branch would turn red for what

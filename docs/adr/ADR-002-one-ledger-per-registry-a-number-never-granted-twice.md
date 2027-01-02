@@ -25,9 +25,9 @@ discover it at merge.
   | Refs | What varies | Its letters |
   |---|---|---|
   | `refs/tessera/alloc/<key>`, `refs/tessera/reset/<key>/<epoch>` | a Registry's key, an epoch | lower-case letters, digits and `-`; digits |
-  | `refs/tessera/floor/<PREFIX>` | a prefix | upper-case letters and digits |
+  | `refs/tessera/floor/<PREFIX>`, `refs/tessera/prefix/<PREFIX>` | a prefix | upper-case letters and digits |
   | `refs/tessera/cleared` | nothing | |
-  | a clone's mirrors under `refs/tessera/fetched/<R>/`, `fetched-reset/<R>/`, `fetched-floor/<R>/` and `fetched-cleared/<R>` | the remote's name, then the name mirrored | the remote's name is the user's, as under git's own `refs/remotes/<R>/` |
+  | a clone's mirrors under `refs/tessera/fetched/<R>/`, `fetched-reset/<R>/`, `fetched-floor/<R>/`, `fetched-prefix/<R>/` and `fetched-cleared/<R>` | the remote's name, then the name mirrored | the remote's name is the user's, as under git's own `refs/remotes/<R>/` |
 
   Every fixed segment is lower-case, and within a family two names differ only by a part written in one case, so two
   names equal under case folding are equal.
@@ -261,10 +261,10 @@ discover it at merge.
       | none; the read-back fails | landed, no file written | landed, no file written | 1; `E-ALLOC-REMOTE` |
 
       In each, the next attempt grants what the table leaves ungranted, and gives no Ledger that landed a commit.
-    - **Why not `--atomic`.** It would keep RUL-67's order, at a price: a race lost in any one Ledger loses the
-      step in all of them, so a step's chance of losing an attempt grows with its number of registries, and a
-      validation that touches a busy Registry retries in every other. `--atomic` also does not cover a refusal made
-      before the ref transaction (ADR-13.4), so the read-back would judge each ref all the same.
+    - **Why not `--atomic`**, but for a first number (ADR-draft-bcc7b7-1.2.6). A race lost in any one Ledger would lose
+      the step in all of them, and a validation that touches a busy Registry would retry in every other. `--atomic` also
+      does not cover a refusal made before the ref transaction (ADR-13.4), so the read-back would judge each ref all the
+      same.
     - **What it saves.** Each Registry after the first cost a fetch, a push and a read-back, each a connection of its
       own: the three operations that are 96 % of section 4's 3.3 s mint against GitHub. With one push, a step's
       round trips are the same for one Registry and for many.

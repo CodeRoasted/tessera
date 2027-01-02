@@ -38,12 +38,9 @@ about which registries exist, and so about which numbers they own.
   - **A Ledger that gave no number guards nothing.** Its prefix is free to any other key, and it stays inert for it
     (*One prefix, one Registry*, below). `ADR` declared on the wrong folder costs nothing until a number is given:
     declare it on the right one.
-  - **The read-back judges the prefix again.** A clone that has not fetched can give the first number of such a Ledger
-    while another key takes its prefix. So each push that gives a number or records a prefix is judged again, on every
-    Ledger that its read-back brings. Where another guards the prefix, no number of that push is told, its next commit
-    releases them or takes the prefix out, and the act is refused `E-CONVERGE-PREFIX`. Each clone reads back after its
-    own push, so of two at least one sees the other. **What breaks if this is wrong:** `adr` takes the prefix
-    `IDL` of the empty `idle`, and each gives `IDL-1`.
+  - **Two clones cannot give the first number of two Ledgers under one prefix.** That push also moves the ref of the
+    prefix, so the second is refused whole (ADR-draft-bcc7b7-1.2.6). **What breaks if this is wrong:** `adr` takes the
+    prefix `IDL` of the empty `idle`, and each gives `IDL-1`.
   - **A Registry that still owns an active number is declared again first.** Where the configuration has no table of its
     key, as after a clear and a new draft, the `next:` of `E-CONVERGE-REMOVED` names the table's last text: `git show
     <C>:.tessera/registries.toml`, C the last commit of the Default branch that declared it.
@@ -117,10 +114,10 @@ about which registries exist, and so about which numbers they own.
   guarded prefix. Both are refused `E-CONVERGE-PREFIX`.
   - *A Ledger gave a number* where its head holds a row that is not released, or where it was reset. Its history is not
     read.
-  - *Two Ledgers that each gave a number under one prefix* are what a command killed between its push and its release
-    can leave. The prefix is that of the Registry whose table declares it, and the other Ledger's record of it counts
-    for no rule. With no prefix left, that Ledger guards nothing, its active rows stop no command, and its Registry may
-    take any free prefix.
+  - *Two Ledgers that each gave a number under one prefix* are what a killed command of an earlier build can leave. The
+    prefix is that of the Registry whose table declares it, and the other Ledger's record of it counts for no rule. With
+    no prefix left, that Ledger guards nothing, its active rows stop no command, and its Registry may take any free
+    prefix.
   - *`check` and convergence read the same facts*, the judged configuration and each Ledger as the clone holds it. So
     a configuration that one refuses the other refuses, at the same key with the same message, but for a copy, which
     convergence alone refuses (above). `check` runs these refusals on every Judged tree, the default branch's included.
@@ -613,7 +610,7 @@ about which registries exist, and so about which numbers they own.
 
 ## 5. Alternatives rejected
 
-- **Closing for good a prefix that gave no number.** A slip would cost the prefix, and the read-back sees the race.
+- **Closing for good a prefix that gave no number.** A slip would cost the prefix.
 - **Guarding only the prefixes that a Ledger gave a number under.** A clone behind a change of prefix tells `RFC-1` of a
   Ledger that is now `NEW`.
 - **YAML.** Significant indentation and implicit typing make a hand-written declaration easy to

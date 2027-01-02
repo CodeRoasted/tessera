@@ -2756,17 +2756,28 @@ goes, or takes another prefix, and a new registry `tasks` declares `TSK` on the 
 and its first mint returns `TSK-1`, whether `wrong` is still declared or not. Where it is, each of them then goes on giving
 numbers.
 
-**The read-back judges the prefix.** `adr` takes the prefix `IDL` of an empty registry `idle`, whose table goes, and gives
-`IDL-1`. A clone that has not fetched that still declares `idle`, and its mint in `idle` reaches the remote just after. The
-mint is refused `E-CONVERGE-PREFIX`, exit 1, naming `refs/tessera/alloc/adr`, its `next:` `choose another prefix`. It
-prints no id and writes no file, and its Ledger's last commit releases the number. `tessr mint adr` then gives `IDL-2`,
-and no clone is refused. Where that clone is stopped before the release, `adr` and `idle` are the two Ledgers of AC-129.
+**A first number takes its prefix.** Decided, not built (ADR-draft-bcc7b7-1.2.6). `adr` takes the prefix `IDL` of an
+empty registry `idle`, whose table goes, and gives `IDL-1`: that push also creates `refs/tessera/prefix/IDL`, at the
+same commit. A clone that has not fetched that still declares `idle`, and its mint in `idle` reaches the remote just
+after. The remote takes nothing of it, and the mint is refused `E-CONVERGE-PREFIX`, exit 1, naming
+`refs/tessera/alloc/adr`. It prints no id, writes no file, and adds no commit to `refs/tessera/alloc/idle`. `tessr mint
+adr` then gives `IDL-2`.
 
-- **The other order.** `adr` gave no number. `tessr setup converge`, which records `IDL` for it, reaches the remote just after
-  `idle` gave `IDL-1`: it is refused so, and the last commit of `adr` takes `IDL` out. Declared under `ADR` again, `adr` gives
+- **Stopped at any step.** With that clone killed at each of its git commands in turn, one Ledger at most holds a number
+  under `IDL`.
+- **Every act that gives a first number does so**: a mint, an adoption in a first Ledger, a publication from Local mode,
+  a reset, and a mint over two registries, one of them empty, which then gives both or neither. In Local mode one
+  transaction moves both refs.
+- **The other order.** `adr` gave no number. `tessr setup converge`, which records `IDL` for it, reaches the remote just
+  after `idle` gave `IDL-1`. The next `check` refuses `adr` as AC-129 says. Declared under `ADR` again, `adr` gives
   `ADR-1`, and `idle`, declared again, gives `IDL-2`.
 - **A clone behind the change.** An empty registry becomes `NEW` from `RFC`. A clone that has not fetched that mints in it:
   `RFC-1` is told to nobody, or `RFC` is then refused to every other key.
+- **A number released.** `adr` gave `IDL-1` alone, and released it for a name that the default branch had given. `idle`
+  declared under `IDL` then gives `IDL-1`.
+- **A remote that refuses the ref**, by a hook on `refs/tessera/prefix/*`: the first mint in `adr` exits 1 with
+  `E-ALLOC-REMOTE` and the hook's words, and the remote holds no new ref. A Registry that gave a number goes on giving
+  some.
 
 ## AC-134 — An absent Ledger is judged as its initialisation
 
@@ -19748,9 +19759,10 @@ the job that runs the model, do not.
 - **It fails on a broken code.** Each of these turns it red: an id of a Registry that left read as a word; an earlier
   prefix read as a name of its Registry; an id refused on a branch for a Registry that the Default branch alone
   declares.
-- **The model.** The first line of each configuration file of `models/core-rules` says what its run ends with. Each
-  `pass-*.cfg` ends with no error and the count of distinct states that it states. Each `broken-*.cfg`, one rule taken
-  out, and each `found-*.cfg`, one limit not let in, ends with the violation that it states.
+- **The models.** The first line of each configuration file of `models/core-rules` and of `models/first-number` says
+  what its run ends with. Each `pass-*.cfg` ends with no error and the count of distinct states that it states. Each
+  `broken-*.cfg`, one rule taken out, and each `found-*.cfg`, one limit not let in, ends with the violation that it
+  states.
 - **The model's questions, put to the code.** Each tree that the model's smallest configuration reaches is built on a
   store in memory, and the function gives the verdict of the model for each of its lines.
 

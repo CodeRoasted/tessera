@@ -5,10 +5,12 @@ an Entry gets, and the files and messages of a Ledger commit.
 
 ## 1. The view `tessr status` reads
 
-Each Registry's Ledger is the ref `refs/tessera/alloc/<registry>` on the remote that `allocator.remote` names. A
-`git clone` does not bring the ledgers, and a `git fetch` brings them only in a clone where `tessr setup hooks` ran.
-Every `tessr` command that mints, converges or syncs fetches the ledgers into your clone's view,
-`refs/tessera/fetched/<remote>/*`. One that gives a number fetches your Default branch in the same run.
+Each Registry's Ledger is the ref `refs/tessera/alloc/<registry>` on the remote that `allocator.remote` names. A `git
+clone` does not bring the ledgers, and a `git fetch` brings them only in a clone where `tessr setup hooks` ran. Every
+`tessr` command that mints, converges or syncs fetches the ledgers into your clone's view,
+`refs/tessera/fetched/<remote>/*`. One that gives a number fetches your Default branch in the same run. The push that
+gives a Registry its first number also moves `refs/tessera/prefix/<PREFIX>`, so that no other Registry can give one
+under that prefix at the same moment.
 
 `tessr check`, `tessr brief` and `tessr resolve` read that view. They fetch the ledgers once when they meet a number
 above it (UGD-7.1). `tessr check --tree staged`, which the commit hook runs, does so only for a commit refused for nothing
@@ -380,8 +382,9 @@ commit that adopted nothing. Its lines:
 - `release-name <n> <name>`, a name's release, after the lines of the retirement that retires it in the same act
   (UG-12.4);
 - `relink <n>`, `retire <n>[ <reason>]`, `supersede <n> <address>`, `record-move <n>…`, `confirm <address>…`, `remove
-  <n>`, `prefix <P>`, `unprefix <P>` (a prefix that another Ledger guards, taken out), `reset <k>` with `release <n>` lines, and `release <n>` alone, before the `mint` or `adopt` line
-  that replaces that number.
+  <n>`, `prefix <P>`, `unprefix <P>` (written by an earlier build: a prefix that another Ledger guards, taken out),
+  `reset <k>` with `release <n>` lines, and `release <n>` alone, before the `mint` or `adopt` line that replaces that
+  number.
 
 `minter` holds `<clone-id> <nonce>`. It is absent on the initial commit.
 
@@ -441,8 +444,8 @@ is the one its preview read.
 
 `tessr setup hooks`, and so `tessr init`, adds four values to `remote.<R>.fetch` in your clone's own git configuration,
 `<R>` the remote your configuration's `allocator.remote` names, after the values it already holds. They are refspecs
-that `tessr system fetch` passes, in this order; it also passes one for `refs/tessera/identity*`, which these lines
-leave out:
+that `tessr system fetch` passes, in this order; it also passes one for `refs/tessera/identity*` and one for
+`refs/tessera/prefix/*`, which these lines leave out:
 
 <!-- replay: shows git config --get-all remote.origin.fetch | grep refs/tessera -->
 
