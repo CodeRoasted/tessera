@@ -191,9 +191,10 @@ TWIN, THIRD = ("Beta", "Another text."), ("Beta", "A third text.")
     ((ALPHA, BETA), (NEW, ALPHA, BETA), (NEW, ALPHA, OTHER, BETA, TWIN)),
     ((ALPHA, BETA), (NEW, ALPHA, BETA), (NEW, ALPHA, OTHER, TWIN, THIRD)),
     ((ALPHA, BETA, TWIN), (NEW, ALPHA, BETA, TWIN), (NEW, ALPHA, OTHER, TWIN)),
-    ((ALPHA, BETA, TWIN), (NEW, ALPHA, BETA, TWIN), (NEW, ALPHA, OTHER, BETA, TWIN))],
+    ((ALPHA, BETA, TWIN), (NEW, ALPHA, BETA, TWIN), (NEW, ALPHA, OTHER, BETA, TWIN)),
+    ((ALPHA, BETA), (NEW, ALPHA, BETA), (NEW, ALPHA, ("Other", BETA[1])))],
     ids=["moved on beside one of its title", "replaced beside two of its title", "replaced, one of its title in HEAD",
-         "moved on, one of its title in HEAD"])
+         "moved on, one of its title in HEAD", "another title over its text"])
 def test_a_line_that_names_a_section_of_another_title_is_asked_about_wherever_the_cited_title_stands(world, head, shifted, end):
     # refs: AC-draft-bcc7b7-7
     """Its title stands, but not at the Address of the line: only an Address that holds the title is its author's choice of one."""
@@ -207,6 +208,35 @@ def test_a_line_that_names_a_section_of_another_title_is_asked_about_wherever_th
     assert len(found) == 1, found
     [error] = found
     assert error["location"] == f"{PLAN}:1:11" and '"Other"' in error["message"] and '"Beta"' in error["message"], error
+
+
+@pytest.mark.parametrize("head, shifted, end", [
+    ((ALPHA, BETA, TWIN), (NEW, ALPHA, BETA, TWIN), (NEW, ALPHA, TWIN)),
+    ((ALPHA, BETA), (ALPHA, TWIN, BETA), (ALPHA, TWIN, ("Beta", "The text of Beta, said better.")))],
+    ids=["its namesake slides to the address", "its text is edited"])
+def test_a_line_whose_address_holds_the_cited_title_over_another_text_is_asked_about_once(world, head, shifted, end):
+    # refs: AC-draft-bcc7b7-7
+    """Two sections have the title: the author writes the Address of the right one, then the page changes again in the same change.
+    Each printed answer ends the question in one step, and it is not asked again once landed."""
+    repo = landed(world, {**pages(head, (GAMMA,)), PLAN: LINE})
+    kept, parent = LINE.replace("1.2", "1.3"), world.git(repo, "rev-parse", "HEAD")
+    write(repo, {**pages(shifted, (GAMMA,)), PLAN: kept})
+    assert errors(world, repo) == []
+    write(repo, pages(end, (GAMMA,)))
+    error = finding(world, repo, "E-CITE-STALE")
+    assert "gone" not in error["message"], error
+    now, before, no_word = error["next"].split("; ")
+    assert "DEC-1.3" in now and "HEAD" not in now and now.endswith(": add to this line a word that no such line holds"), error
+    assert "HEAD" in before and "DEC-" not in before and before.endswith(": take this citation out"), error
+    assert no_word.startswith("where the file takes no word: commit without this line"), error
+    for answer in ([kept.replace("here", "here now")], ["We follow it here.\n"], ["Nothing yet.\n", kept]):
+        for text in answer:
+            write_lf(repo / PLAN, text)
+            assert errors(world, repo) == [], text
+            landing = commit(world, repo, "an answer")
+            assert landing.returncode == 0, landing.stdout
+        assert errors(world, repo, "--tree", "HEAD") == []
+        world.git(repo, "reset", "-q", "--soft", parent)
 
 
 def test_the_line_of_a_section_that_head_had_lost_already_takes_the_address_its_author_writes(world):
