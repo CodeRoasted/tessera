@@ -19,8 +19,7 @@ The module, `tessr.citations.meaning`, and the names below are chosen here, in t
 - `enters(written, fork, after, address)`: the place in `after`, the versions from the rewritten commit that brought an old line
   on, of the one that the version `written`, where the line was written, is first compared with. `fork`: the version where the old
   work and the new part, None where the Entry had no page there.
-- `page(files, came)`: which file of an old commit was the page, `files` each with whose the record says it is, `came` those
-  that a merge brought in: `Found(path)`, `Absent(proof)` or `Untold(files)`.
+- `page(files)`: which file of an old commit was the page, `files` each with whose the record says it is: `Found(path)`, `Absent(proof)` or `Untold(files)`.
 - `vouched(page, parents)`: whether an answer counts at the merge whose page is `page`. `parents`: for each parent that
   holds the citing line, its page and a callable, whether it is asked.
 - `copies(versions, version, answer)`: how many times the last version must hold `answer` to answer what `version` asks."""
@@ -30,6 +29,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from functools import cache
 from importlib import import_module
+from inspect import signature
 from typing import Any
 
 OURS, ANOTHERS, NOBODYS = "ours", "another's", "nobody's"
@@ -78,9 +78,15 @@ def told(versions: Sequence[Any], number: int) -> tuple:
     raise AssertionError(f"`follow` answers {found!r}")
 
 
-def page(files: Mapping[str, str], came: Iterable[str] = ()) -> tuple[str, str | None]:
+def paged(files: Mapping[str, str]) -> Any:
+    """`page`'s own answer, whose second parameter, always empty, may leave."""
+    called = core().page
+    return called(files, *[()] * (len(signature(called).parameters) - 1))
+
+
+def page(files: Mapping[str, str]) -> tuple[str, str | None]:
     """`("found", path)`, `("absent", None)` or `("not told", None)`."""
-    names, found = core(), core().page(files, frozenset(came))
+    names, found = core(), paged(files)
     match found:
         case names.Found():
             return "found", found.path

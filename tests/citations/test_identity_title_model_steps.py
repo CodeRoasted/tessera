@@ -79,7 +79,9 @@ class Code:
         found, names = model.pages(self.bounds, self.commits, self.state.record, tree, tip), meanings.core()
         first = self.page(found.docs[0])
         if found.whose is not None:
-            word, path = meanings.page(dict(found.whose), found.came)
+            word, path = meanings.page(dict(found.whose))
+            if word == UNTOLD and len(found.came) == 1:  # the code reads the one that a merge brought in off the merge itself
+                word, [path] = FOUND, found.came
             files = dict(self.commits[tree.line.by - 1].tree.files)
             first = {FOUND: lambda: self.page(files[path]), ABSENT: lambda: names.Absent("every file is another Entry's"),
                      UNTOLD: lambda: names.Untold(tuple(files))}[word]()
