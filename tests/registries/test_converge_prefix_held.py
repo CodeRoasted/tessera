@@ -325,3 +325,50 @@ def test_a_first_ledger_refused_its_prefix_leaves_by_the_lines_that_are_printed(
     scene.land(adr="RFC", other="NEW")
     scene.ok("setup", "converge")
     assert [scene.give("other"), scene.give("adr")] == ["NEW-2", "RFC-1"]
+
+
+def test_a_reset_that_lands_after_another_ledger_gave_under_its_prefix_takes_the_prefix_out(scene):
+    # refs: AC-129, ADR-1.2
+    """`main` gives NEW to `adr`, which holds RFC-1, while `other` recorded NEW and gave nothing. `other` gives NEW-1 just
+    before the reset of `adr` lands, which would name RFC-1 as NEW-1."""
+    slow, before, after = crossed(scene)
+    other = ALLOC + "other"
+    empty = scene.world.git(scene.remote, "rev-parse", other)
+    for name, commit in before.items():
+        scene.world.git(scene.remote, "update-ref", name, commit)
+    assert scene.give("other", at=slow) == "NEW-1"
+    gave = scene.world.git(scene.remote, "rev-parse", other)
+    scene.world.git(scene.remote, "update-ref", other, empty)
+    scene.world.git(scene.remote, "update-ref", "refs/heads/main", after["refs/heads/main"])
+    late = scene.world.clone(scene.remote, "late")
+    plan = scene.ok("ledger", "reset", "adr", "--floor", "3", "--plan", "--json", at=late).json()
+    ran = raced(scene.world, late, scene.remote, "ledger", "reset", "adr", "--floor", "3", "--confirm", "adr",
+                "--digest", plan["digest"], at="push", steps=put({other: gave}))
+    assert ran.acted and ran.result.code == 1 and GUARDED in ran.result.err, f"NEW-1 is two documents: {ran.result}"
+    assert scene.world.ledger_file(scene.remote, ALLOC + "adr", "prefixes") == "RFC\n", "adr holds no NEW-1"
+
+
+def test_a_published_ledger_whose_prefix_another_took_as_it_was_pushed_says_so(scene):
+    # refs: AC-129, ADR-1.2
+    """`adr` gave RFC-1 in Local mode. `other` gives RFC-1 on the remote just before the publication lands: two documents
+    have it, so the publication is no success."""
+    world, config = scene.world, HEAD + declared("adr", "RFC")
+    scene.land(other="RFC")
+    world.first_ledgers(scene.a, "other")
+    assert scene.give("other") == "RFC-1"
+    gave = world.git(scene.remote, "rev-parse", ALLOC + "other")
+    for name in world.remote_refs(scene.remote):
+        world.git(scene.remote, "update-ref", "-d", name)
+    own = world.repo("own")
+    world.write_config(own, config, "")
+    world.commit_all(own, "Local mode")
+    world.first_ledgers(own, "adr")
+    assert scene.give("adr", at=own) == "RFC-1"
+    world.git(own, "remote", "add", "origin", str(scene.remote))
+    world.write_config(own, config)
+    world.commit_all(own, "a remote")
+    world.git(own, "push", "-q", "--force", "origin", "main")
+    world.git(own, "remote", "set-head", "origin", "--auto")
+    ran = raced(world, own, scene.remote, "setup", "converge", at="push", steps=put({ALLOC + "other": gave}))
+    assert ran.acted and ALLOC + "adr" in world.remote_refs(scene.remote), f"the premise: the publication landed: {ran.result}"
+    assert ran.result.code == 1 and GUARDED in ran.result.err, f"RFC-1 is two documents: {ran.result}"
