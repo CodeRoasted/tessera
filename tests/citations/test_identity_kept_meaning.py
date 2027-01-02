@@ -171,3 +171,25 @@ def test_an_address_that_its_author_wrote_by_hand_is_no_question(world):
     assert errors(world, repo) == []
     write(repo, {**pages((ALPHA,), (GAMMA,)), PLAN: LINE.replace("1.2", "2.1")})
     assert errors(world, repo) == []
+
+
+def test_an_address_written_by_hand_where_the_title_stands_twice_is_no_question(world):
+    # refs: AC-draft-bcc7b7-7, AC-646
+    """The cited section stands, below a new one of its title: it is not gone, and its author alone can say which one is meant."""
+    repo = started(world)
+    write(repo, pages((ALPHA, ("Beta", "Another text."), BETA), (GAMMA,)))
+    assert [code for code, _ in errors(world, repo)] == ["E-CITE-IDENTITY"]
+    write(repo, {PLAN: LINE.replace("1.2", "1.3")})
+    assert errors(world, repo) == []
+    assert commit(world, repo, "the right address").returncode == 0
+
+
+def test_the_line_of_a_section_that_head_had_lost_already_takes_the_address_its_author_writes(world):
+    # refs: AC-draft-bcc7b7-7, AC-646
+    repo = started(world)
+    write(repo, pages((ALPHA, OTHER), (GAMMA,)))
+    world.git(repo, "add", "-A")
+    world.git(repo, "commit", "-q", "--no-verify", "-m", "past the hook")
+    assert [code for code, _ in errors(world, repo)] == ["E-CITE-IDENTITY"]
+    write(repo, {PLAN: LINE.replace("1.2", "1.1")})
+    assert errors(world, repo) == []

@@ -92,8 +92,10 @@ def test_a_question_of_a_later_commit_than_the_one_named_stops_no_move(world):
     assert done.code == 0, done.out + done.err
 
 
-def test_a_move_past_many_questions_names_five_and_counts_the_others(world):
+@pytest.mark.parametrize("lines", [6, 8])
+def test_a_move_past_many_questions_names_five_and_counts_the_others(world, lines):
     # refs: AC-draft-bcc7b7-5
-    repo, at = accepted(world, {PLAN: "".join(f"{n}. We do DEC-1.2 here.\n" for n in range(1, 9))})
+    repo, at = accepted(world, {PLAN: "".join(f"{n}. We do DEC-1.2 here.\n" for n in range(1, lines + 1))})
     said = moved(world, repo, at)["message"]
-    assert [f"{PLAN}:{n}:" in said for n in range(1, 9)] == [True] * 5 + [False] * 3 and "3 more" in said, said
+    assert [f"{PLAN}:{n}:" in said for n in range(1, lines + 1)] == [True] * 5 + [False] * (lines - 5), said
+    assert f"{lines - 5} more" in said, said

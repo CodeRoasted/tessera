@@ -47,7 +47,7 @@ from .drafts import row_draft
 from . import moved_storage
 from .file_names import FileNames, gather, landed
 from .kept_places import MOST_NAMED, Retitled, SecondDocument, keep, landed_rows, says_number_alone
-from .recorded_documents import RecordedDocuments, recorded, recorded_documents
+from .recorded_documents import RecordedDocuments, recorded_documents
 from .shown import History, drafted_places
 from .states import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, RESOLVING, SHALLOW, UNBOUND
 from .states import DRAFT as DRAFT  # re-exported, as RELEASED is
@@ -484,7 +484,7 @@ def _at_earlier_places(git: Git, index: DerivedIndex, judgement: Judgement, defa
     judgement.earlier = moved_storage.earlier(
         git, index, judgement, default, lambda row, blob: _its_own(recorded, row, blob),
         lambda path: first_line_number(registry, judgement.tree.shown(path)),
-        lambda path, tip: list(_ever_at(git, registry, [path], [tip])[path]))
+        lambda path, tip: list(_ever_at(git, index, registry, [path], [tip])[path]))
     gone = []
     for number, was in judgement.earlier.items():
         entry = judgement.entries.pop(number, None)
@@ -503,7 +503,7 @@ def _written_since(git: Git, judgement: Judgement, row: Row, path: str, default:
         return False
     tree = judgement.tree
     return not _its_own(judgement.recorded, row, tree.blobs([path])[path], lambda: tree.read(path), path) \
-        and bool(_ever_at(git, judgement.registry, [path], [default])[path])
+        and bool(_ever_at(git, judgement.index, judgement.registry, [path], [default])[path])
 
 
 def landing_commit(tree: Tree) -> str | None:
@@ -541,7 +541,7 @@ def _given_elsewhere(git: Git, judgement: Judgement, rows: tuple[Row, ...], land
     places = {number: [storage.repo_path(place) for storage in (registry, *former_declarations(git, registry, tree))
                        if not storage.is_file for place in recorded.places(number) if not place.startswith(LOCATOR_MARK)]
               for number in doubtful if number not in here}
-    ever = _ever_at(git, registry, list(dict.fromkeys(path for each in places.values() for path in each)), tips) if places else {}
+    ever = _ever_at(git, judgement.index, registry, list(dict.fromkeys(path for each in places.values() for path in each)), tips) if places else {}
     recorded.read_titles(blob for held in ever.values() for blob in held)
     return frozenset(number for number, each in places.items() if not any(
         its_own(number, blob) for path in each for blob in ever[path]) and not any(_unproven(recorded, ever[path]) for path in each))
@@ -561,16 +561,23 @@ def _unproven(recorded: RecordedDocuments, held: dict[str, set[str]]) -> bool:
     return bool(ahead)
 
 
-def _ever_at(git: Git, registry: Registry, paths: list[str], tips: list[str]) -> dict[str, dict[str, set[str]]]:
+EVER_AT = "ever-at"
+"""The derived index's record of the texts that some paths ever held (`_ever_at`)."""
+
+
+def _ever_at(git: Git, index: DerivedIndex, registry: Registry, paths: list[str], tips: list[str]) -> dict[str, dict[str, set[str]]]:
     """The blob of each text that a commit that one of `tips` reaches put at each of `paths`, files of `registry`, with the
     ones that it replaced there; told by one log, of their folder where they are more than a command line of git names."""
-    steps = parse_raw(git.check("log", "--format=", "--raw", "--no-abbrev", "--no-renames", "-m", "-z", *tips, "--",
-                                *(paths if len(paths) <= MOST_NAMED else [registry.path])).stdout) if tips else []
-    held: dict[str, dict[str, set[str]]] = {path: {} for path in paths}
-    for step in steps:
-        if step.status != "D" and step.path in held:
-            held[step.path].setdefault(step.new_blob, set()).update([step.old_blob] if step.status == "M" else ())
-    return held
+    key = {"paths": sorted(paths), "tips": tips}
+    kept = index.get(EVER_AT, key) if tips else {path: {} for path in paths}
+    if kept is None:
+        kept = {path: {} for path in paths}
+        for step in parse_raw(git.check("log", "--format=", "--raw", "--no-abbrev", "--no-renames", "-m", "-z", *tips, "--",
+                                        *(paths if len(paths) <= MOST_NAMED else [registry.path])).stdout):
+            if step.status != "D" and step.path in kept:
+                kept[step.path].setdefault(step.new_blob, []).extend([step.old_blob] if step.status == "M" else ())
+        index.put(EVER_AT, key, kept)
+    return {path: {blob: set(old) for blob, old in held.items()} for path, held in kept.items()}
 
 
 def _pending_elsewhere(git: Git, judgement: Judgement, default: str | None) -> frozenset[int]:
@@ -1271,29 +1278,46 @@ def version_keys(git: Git, registry: Registry) -> VersionKeys:
     return read
 
 
+VERSIONS_READ = 16
+"""How many commits are read at once, newest first, for the version whose text the Ledger recorded."""
+
+
 def _places(git: Git, registry: Registry, judgement: Judgement, index: DerivedIndex, rows: dict[str, Row]
             ) -> dict[str, FileRow | None]:
     """The row that each recorded key of `rows` names under an earlier Row form of the registry, as the tree's own form reads
-    it, None where that reads none there (ADR-8.2). Left out: a key recorded under the tree's own form, which gives it to that
-    row too, to one whose text the Ledger recorded with it, or to one that an earlier record of the Entry leads to."""
+    it, None where that reads none there (ADR-8.2). Left out: a key that the tree's form gives to that row too, to one that states
+    the number or has the recorded text, or under which it was recorded."""
     if judgement.data is None:
         return {}
     by_key = {row.key: row for row in judgement.rows.rows}
-    formers = [] if all(key in by_key and by_key[key].number == row.number for key, row in rows.items()) \
-        else reformed_declarations(git, registry, judgement.tree)
     by_start = {row.start: row for row in judgement.rows.rows}
+    unsettled = {key: row for key, row in rows.items() if (held := by_key.get(key)) is None
+                 or held.number != row.number and _blob(git, judgement.data, held) != row.blob
+                 and not _recorded_as_declared(git, registry, judgement.tree, index, key, row)}
     places: dict[str, FileRow | None] = {}
-    for former in formers:
+    for former in reformed_declarations(git, registry, judgement.tree) if unsettled else ():
         for row in index.rows(judgement.data, former).rows:
-            places.setdefault(row.key, by_start.get(row.start))
+            if row.key in unsettled:
+                places.setdefault(row.key, by_start.get(row.start))
+    return {key: place for key, place in places.items() if key not in by_key or by_key[key] is not place}
 
-    def own(key: str, row: Row) -> bool:
-        held = by_key.get(key)
-        return held is not None and (
-            held is places[key] or git.object_oid("blob", judgement.data[held.start:held.end]) == row.blob
-            or any(places.get(locator[len(LOCATOR_MARK):]) is held for locator, _ in recorded(git, index, judgement.head)[row.number]
-                   if locator != row.locator))
-    return {key: places[key] for key, row in rows.items() if key in places and not own(key, row)}
+
+def _blob(git: Git, data: bytes, row: FileRow) -> str:
+    return git.object_oid("blob", data[row.start:row.end])
+
+
+def _recorded_as_declared(git: Git, registry: Registry, tree: Tree, index: DerivedIndex, key: str, row: Row) -> bool:
+    """Whether the newest commit whose own Row form gives `key` to the text that the Ledger recorded declares the tree's."""
+    commits = git.first_parent_changes(tree.commit, registry.path, REGISTRIES_FILE) if tree.commit is not None else []
+    for start in range(0, len(commits), VERSIONS_READ):
+        some = commits[start:start + VERSIONS_READ]
+        held = git.read_paths([f"{commit}:{registry.path}" for commit in some])
+        for commit, declared in registries_at_many(git, some).items():
+            data, form = held[f"{commit}:{registry.path}"], (declared or {}).get(registry.key)
+            if data is not None and form is not None and form.is_file and any(
+                    found.key == key and _blob(git, data, found) == row.blob for found in index.rows(data, form).rows):
+                return form.rows == registry.rows
+    return False
 
 
 def _row_keys_seen(git: Git, registry: Registry, tree: Tree, index: DerivedIndex) -> set[str]:

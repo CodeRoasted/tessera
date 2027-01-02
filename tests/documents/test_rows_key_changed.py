@@ -135,3 +135,70 @@ def test_a_key_changed_to_other_words_that_name_each_other_s_row_is_refused(worl
     assert adopted.code == 0 and errors(world, repo) == [], adopted.out + adopted.err
     write(repo, {".tessera/registries.toml": HEAD + registry("coins", "COIN", BY_WORDS.replace('"Name"', '"Id"'))})
     assert [code for code, _ in errors(world, repo)] == ["E-ENTRY-UNBOUND"] * 2
+
+
+def test_rows_relinked_to_the_other_words_keep_their_numbers_once_landed_and_edited(world):
+    # refs: AC-draft-bcc7b7-8
+    """Each new key is the former key of the other row: what the Ledger recorded last says whose it is."""
+    repo = landed(world, {COINS: table([("Beta", "Alpha"), ("Alpha", "Beta")])}, HEAD + registry("coins", "COIN", BY_WORDS))
+    adopted = world.tessr(repo, "adopt", COINS)
+    assert adopted.code == 0, adopted.out + adopted.err
+    write(repo, {".tessera/registries.toml": HEAD + registry("coins", "COIN", BY_WORDS.replace('"Name"', '"Id"'))})
+    numbered = {"COIN-1": "beta", "COIN-2": "alpha"}
+    for number, key in numbered.items():
+        tied = world.tessr(repo, "relink", number, f"{COINS}#{key}")
+        assert tied.code == 0, tied.out + tied.err
+
+    def kept(*names: str) -> None:
+        assert errors(world, repo) == []
+        for number, name in zip(numbered, names):
+            assert f" | {name} |" in world.tessr(repo, "brief", number).out, number
+    kept("Alpha", "Beta")
+    done = commit(world, repo, "the key is the other column")
+    assert done.returncode == 0, done.stdout
+    world.git(repo, "push", "-q", "origin", "main")
+    assert world.tessr(repo, "sync").code == 0
+    kept("Alpha", "Beta")
+    spaced = table([("Beta", "Alpha"), ("Alpha", "Beta")]).replace("| Beta | Alpha |", "| Beta  | Alpha |")
+    write(repo, {COINS: spaced.replace("| Alpha | Beta |", "| Alpha  | Beta |")})
+    kept("Alpha", "Beta")
+    write(repo, {COINS: table([("Beta", "Alpha again"), ("Alpha", "Beta again")])})
+    kept("Alpha again", "Beta again")
+
+
+def test_a_row_that_either_form_keys_alike_stays_bound_once_it_is_edited(world):
+    # refs: AC-draft-bcc7b7-8
+    """Its columns hold the same words, so the change of the key moves no number, whatever the other row does."""
+    repo = landed(world, {COINS: table([("Alpha", "Alpha"), ("Beta", "Beta")])}, HEAD + registry("coins", "COIN", BY_WORDS))
+    adopted = world.tessr(repo, "adopt", COINS)
+    assert adopted.code == 0, adopted.out + adopted.err
+    write(repo, {".tessera/registries.toml": HEAD + registry("coins", "COIN", BY_WORDS.replace('"Name"', '"Id"')),
+                 COINS: table([("Alpha", "Alpha"), ("Beta", "Beta, the second")]).replace("| Alpha |", "| Alpha  |", 1)})
+    assert errors(world, repo) == []
+
+
+@pytest.mark.parametrize("edited", [False, True], ids=["as recorded", "edited since"])
+def test_a_row_added_under_the_new_key_keeps_it_where_the_old_key_read_it_in_another_row(world, edited):
+    # refs: AC-draft-bcc7b7-8
+    rows = [("one", "Alpha"), ("two", "Beta")]
+    repo = landed(world, {COINS: table(rows)}, HEAD + registry("coins", "COIN", BY_WORDS))
+    adopted = world.tessr(repo, "adopt", COINS)
+    assert adopted.code == 0, adopted.out + adopted.err
+    write(repo, {".tessera/registries.toml": HEAD + registry("coins", "COIN", BY_WORDS.replace('"Name"', '"Id"'))})
+    for number, (key, _) in enumerate(rows, 1):
+        tied = world.tessr(repo, "relink", f"COIN-{number}", f"{COINS}#{key}")
+        assert tied.code == 0, tied.out + tied.err
+    done = commit(world, repo, "the key is the other column")
+    assert done.returncode == 0, done.stdout
+    world.git(repo, "push", "-q", "origin", "main")
+    write(repo, {COINS: table([*rows, ("Alpha", "Gamma")])})
+    added = world.tessr(repo, "adopt", COINS)
+    assert added.code == 0, added.out + added.err
+    if edited:
+        done = commit(world, repo, "a third row")
+        assert done.returncode == 0, done.stdout
+        world.git(repo, "push", "-q", "origin", "main")
+        assert world.tessr(repo, "sync").code == 0
+        write(repo, {COINS: table([*rows, ("Alpha", "Gamma, said again")])})
+    assert errors(world, repo) == []
+    assert "Gamma" in world.tessr(repo, "brief", "COIN-3").out
