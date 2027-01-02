@@ -125,6 +125,10 @@ class RecordedDocuments:
         """Every locator the Ledger recorded for the entry, the current one included."""
         return frozenset(locator for locator, _ in self._whole._records.get(number, ()))
 
+    def given_first(self, number: int) -> str:
+        """The title that the number was given under, empty for none."""
+        return next(reversed(self._whole._given.get(number, [""])), "")
+
     def of_entry(self, number: int, newest: str) -> tuple[frozenset[str], frozenset[str]]:
         """The texts recorded for the entry, its `newest` with them, and the titles that it was given under or that one of
         these has."""

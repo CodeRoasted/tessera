@@ -3678,7 +3678,7 @@ def told_titles(judgement: Judgement) -> list[Retitled]:
     """The changed titles of `judgement` that `check` tells (ADR-5.2): not of an entry that a finding of the names asks about,
     nor of one an `E-ENTRY` finding names."""
     names = judgement.names
-    told = {item.number: item for item in (*judgement.retitled, *(names.retaken() if names is not None else ()))
+    told = {item.number: item for item in (*judgement.retitled, *(names.retitled() if names is not None else ()))
             if judgement.entries[item.number].declares and (names is None or item.number not in names.spoken)}
     return [told[number] for number in sorted(told)]
 

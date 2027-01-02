@@ -380,8 +380,8 @@ def _named_lines(judgement: Judgement, there: Tree | None) -> dict[int, str]:
 
 
 def _each_at_its_own(git: Git, judgement: Judgement, landed: str) -> bool:
-    """Whether the file at each recorded place is that of its Entry, and no candidate is another, so that the names have nothing
-    to say (ADR-5.2, *The cost*)."""
+    """Whether the file at each recorded place is that of its Entry, under a title that it had, and no candidate is another, so
+    that the names have nothing to say (ADR-5.2, *The cost*)."""
     registry, recorded, tree = judgement.registry, judgement.recorded, judgement.tree
     bound = {entry.path: entry for entry in judgement.entries.values() if entry.path is not None}
     if judgement.earlier or any(path not in bound for path in judgement.candidates):
@@ -396,8 +396,10 @@ def _each_at_its_own(git: Git, judgement: Judgement, landed: str) -> bool:
     of = {blob: path for path, blob, _ in texts}
     with leftout.of(tree):
         recorded.read_titles(of, lambda wanted: {blob: text for _, blob, text in texts if blob in wanted}, of)
-        return not any(recorded.of_another(other[path].row.number, blob, lambda text=text: text, path)
-                       for path, blob, text in texts) and not any(
+        recorded.read_titles(there[path] for path in other if path in there)
+        return not any(recorded.of_another(other[path].row.number, blob, lambda text=text: text, path) or (
+            title := recorded.title(blob)) and not says_number_alone(registry, other[path].row) and title != recorded.title(
+            there.get(path, "")) and not recorded.has_title(other[path].row.number, title) for path, blob, text in texts) and not any(
             entry.state == RETIRED if path not in there else not recorded.reads(there[path]) for path, entry in other.items())
 
 

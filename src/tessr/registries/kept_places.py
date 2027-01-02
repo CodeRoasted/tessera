@@ -238,7 +238,7 @@ def renamed_or_own(second: SecondDocument) -> str:
 class Retitled:
     """An Entry that keeps its document under a title the branch changed, from `was`: told, never refused. `landed`: `was`
     is a title that the default branch holds or held; `again`: a squash or an amend would make `check` ask whose document it
-    is, which the `relink` line of the place answers; `of`: the Entry whose document's title it now is."""
+    is, which the `relink` line of the place answers."""
 
     registry: Registry
     number: int
@@ -247,7 +247,6 @@ class Retitled:
     title: str
     landed: bool
     again: bool
-    of: str | None = None
 
     @property
     def entry_id(self) -> str:
@@ -255,13 +254,8 @@ class Retitled:
 
     def to_json(self, default_ref: str) -> dict[str, str]:
         out = {"id": self.entry_id, "path": self.member, "was": self.was, "title": self.title}
-        if self.of is not None:
-            out["of"] = self.of
         if self.landed:
             out["on"] = default_ref
-        if self.again:
-            out["next"] = (f"if it is still that document: {command('tessr relink', [self.entry_id, self.member])}; if it is "
-                           f"another: {own_number(self.registry, self.entry_id, self.title)}")
         return out
 
 

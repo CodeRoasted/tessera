@@ -127,15 +127,12 @@ two branches edited. The `next:` asks which. Make the two rows one, or give the 
 
 ```
 tessr: notice[title]: COIN-2 was "Beta" on origin/main and is "Omega" here; if this is another document, it needs a number of its own
-tessr: notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here: once a squash or an amend of yours erases the first title, check asks whose document it is
-  next: if it is still that document: tessr relink COIN-3 docs/coins.md#COIN-3; if it is another: move its text into the row that this writes, delete it here, and change each citation of COIN-3 that means it: tessr mint coins Renamed
+tessr: notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here; if this is another document, it needs a number of its own
 ```
 
-The first form is for a document your Default branch holds, or for a retired Entry, and has no `next:`. The second is
-for one it does not hold yet. The title named is the last one your Default branch held there, else the first one the
-number was given under. Once your branch holds the relink line, it is one line too: `COIN-3 was given to "Gamma" and is
-"Renamed" here; if this is another document, it needs a number of its own`. `--json` lists each under `retitled`. A
-title that your Default branch changed, and your branch did not, is not told.
+The title named is the last one your Default branch held for the Entry, else the first one the number was given under.
+The notice is the same whatever the name of the file, for a retired Entry, and where your branch holds the relink line.
+`--json` lists each under `retitled`. A title that your Default branch changed, and your branch did not, is not told.
 
 Tessera cannot tell a new title from another document in three cases, and only prints the notice: you write another
 document over a landed one in one commit; you rebase and keep your own side; you merge a second document, then put it
@@ -385,10 +382,11 @@ You may also meet one of these:
 - **`check` prints `notice[moves]: .tessera/moves:<line> puts DEC-1 at <path>, where the Ledger had it before`.** The
   line is an old one: `DEC-1`'s document is elsewhere now. It counts for nothing, and `tessr sync` deletes it.
 - **A file takes another Entry's title.** `check` passes, and prints `notice[title]: DEC-2 was "<its title>" on
-  origin/main and is "<DEC-1's title>" here, the title of DEC-1`. If you wanted another document, give it a number of its
-  own. Once your branch has landed, nothing tells it any more.
+  origin/main and is "<DEC-1's title>" here; if this is another document, it needs a number of its own`. If you wanted
+  another document, give it a number of its own. Once your branch has landed, nothing tells it any more.
 
-A new document written in the file of an Entry is an edit of that Entry, and `check` does not ask about it.
+A new document written in the file of an Entry is an edit of that Entry: `check` tells its new title, and does not ask
+about it.
 
 ### 3.8. A page rewritten, or a document renamed with a new text at its old name
 

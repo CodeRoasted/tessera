@@ -19,7 +19,7 @@ from ..foundation.gitio import Git, remembered
 from . import history
 from . import moves as moving
 from .index import DerivedIndex
-from .kept_places import Retitled, titled_by_template
+from .kept_places import Retitled, says_number_alone, titled_by_template
 from .ledger import RETIRED, VACATED, Row
 from .recorded_documents import RecordedDocuments
 from .trees import DEFAULT, CommitTree, blobs_at, merge_heads, versions_before
@@ -629,22 +629,22 @@ class FileNames:
         name = self.of.one(locator)
         return [self._id(number) for number, entry in sorted(self.entries.items()) if name in entry.names and number != but]
 
-    def retaken(self) -> list[Retitled]:
-        """Each active Entry whose file has on the branch the title of another one's document, and had another title on the
-        Default branch (ADR-5.2, *A title that is another Entry's*), in number order."""
-        titled = {entry.newest.title: number for number, entry in sorted(self.entries.items(), reverse=True)
-                  if isinstance(entry.newest, Document) and entry.newest.title}
-        out = []
+    def retitled(self) -> list[Retitled]:
+        """Each Entry whose document has on the branch a title that is none of the recorded ones, but one that the branch left as it
+        had it from the Default branch (ADR-5.2, *A changed title is told*), in number order. An Entry whose place says its number
+        alone is the rule of places' (`kept_places.keep`)."""
+        fork, recorded, out = self.of.fork or {}, self.of.recorded, []
         for number, entry in sorted(self.entries.items()):
-            name = self.verdict.places[number]
+            name = entry.recorded if entry.retired else self.verdict.places[number]
             held = self.tree.files.get(name)
             if name not in self.tree.changed or not isinstance(held, Document) or not isinstance(entry.newest, Document) \
-                    or held.title in entry.titles or (self.of.fork or {}).get(name, (None, None))[1] == held.text:
+                    or not held.title or held.title in entry.titles or says_number_alone(self.registry, self.of.rows[number]) \
+                    or held.title in {recorded.title(fork[before][1]) for before in (name, entry.place) if before in fork}:
                 continue
-            whose_ = titled.get(held.title)
-            if entry.newest.title and whose_ is not None:
-                out.append(Retitled(self.registry, number, self.path(name), entry.newest.title, held.title, True, False,
-                                    self._id(whose_)))
+            on_default = entry.place is not None or self.stood[number] != self.of.default
+            was = entry.newest.title if on_default else recorded.given_first(number) or entry.newest.title
+            if was:
+                out.append(Retitled(self.registry, number, self.path(name), was, held.title, on_default, False))
         return out
 
     def relink_error(self, number: int, path: str, config: str, default_ref: str) -> Diagnostic | None:

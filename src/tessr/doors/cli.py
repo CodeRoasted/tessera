@@ -3045,16 +3045,12 @@ def name_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
             paint.next(notice["next"], "  ")]
 
 
-def title_notice_lines(notice: dict[str, str], paint: _Paint) -> list[str]:
-    """A title notice (ADR-5.2), of `check` and the hook after `tessr: `: an Entry that keeps its document under a title
-    the branch changed. One line, and its `next:` where a squash or an amend would make `check` ask whose document it is;
-    advisory, never a finding."""
-    of = f", the title of {notice['of']}" if "of" in notice else ""
+def title_notice_line(notice: dict[str, str], paint: _Paint) -> str:
+    """A title notice (ADR-5.2), of `check` and the hook after `tessr: `: an Entry whose document has a title that the branch
+    changed; advisory, never a finding."""
     was = f"was {literal(notice['was'])} on {notice['on']}" if "on" in notice else f"was given to {literal(notice['was'])}"
-    then = ": once a squash or an amend of yours erases the first title, check asks whose document it is" \
-        if "next" in notice else "; if this is another document, it needs a number of its own"
-    return [f'{paint.notice("title")}: {notice["id"]} {was} and is {literal(notice["title"])} here{of}{then}',
-            *([paint.next(notice["next"], "  ")] if "next" in notice else [])]
+    return (f'{paint.notice("title")}: {notice["id"]} {was} and is {literal(notice["title"])} here; if this is another document, '
+            "it needs a number of its own")
 
 
 def _view_notice_lines(notice: dict[str, Any], paint: _Paint) -> list[str]:
@@ -5275,7 +5271,7 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
             for item in payload.get("name_notices", []):
                 print("tessr: " + "\n".join(name_notice_lines(item, colour.out)))
             for item in payload.get("retitled", []):
-                print("tessr: " + "\n".join(title_notice_lines(item, colour.out)))
+                print("tessr: " + title_notice_line(item, colour.out))
             for item in payload.get("old_lines", []):
                 print(old_line_notice(item, colour.out))
             if "adopt" in payload:
