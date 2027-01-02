@@ -96,7 +96,7 @@ def test_a_row_form_is_fixed_once_a_row_has_a_number_and_free_before(world, chan
     assert scene.found() == []
 
 
-def test_the_hook_refuses_it_too_and_the_column_of_the_titles_stays_free(world):
+def test_the_hook_refuses_it_and_no_later_commit_passes_it_while_the_column_of_the_titles_is_free(world):
     # refs: AC-282
     scene = Scene(world, IDS, "# Coins\n\n| Id | Name | Long |\n|---|---|---|\n| COIN-1 | Alpha | The first |\n")
     scene.number()
@@ -104,6 +104,9 @@ def test_the_hook_refuses_it_too_and_the_column_of_the_titles_stays_free(world):
         scene.declare(rows)
         hook = world.tessr(scene.a, "system", "pre-commit")
         assert hook.code == code and (NEXT in hook.out + hook.err) == bool(code), hook.out + hook.err
+    for passed in ("the hook", "a later commit"):
+        scene.commit()
+        assert scene.found("HEAD") == REFUSED, f"once past {passed}"
 
 
 # -- on two branches ---------------------------------------------------------------------------------------------------
