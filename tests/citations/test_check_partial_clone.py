@@ -9,6 +9,7 @@ from support.filtered import RESTART, Traced, checked, clone_of_git, lacking, re
 from support.installed import ok, run_line
 from support.lacking import stored
 from support.mcp import Mcp
+from support.world import write_lf
 
 UNSHALLOW = "git fetch --unshallow"
 
@@ -99,6 +100,16 @@ def test_a_read_that_brings_the_ledgers_brings_their_files_too(world):
     fetched = world.tessr(repo, "system", "fetch")
     assert fetched.code == 0, fetched.out + fetched.err
     assert (read.code, read.json().get("path")) == (0, wanted.json()["path"]), read.out
+
+
+def test_what_git_complains_of_beside_a_lacking_object_does_not_make_the_clone_a_damaged_one(world):
+    # refs: AC-638, ADR-29.2.5
+    """A stale alternate, of which git says `error:`. What lacks is not damaged, and the way out stays a new clone with no filter."""
+    remote, _ = team(world)
+    repo = clone_of_git(world, remote, "partial", "--filter=blob:none")
+    assert is_restart(unread(world.tessr(repo, "status", "--json"))), "the premise: `status` needs an object that the clone lacks"
+    write_lf(repo / ".git/objects/info/alternates", "/gone/objects\n")
+    assert is_restart(told := unread(world.tessr(repo, "status", "--json"))), told
 
 
 def test_the_explanation_of_the_code_says_a_partial_clone_too(world):
