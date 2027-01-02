@@ -447,7 +447,7 @@ def _placed(git: Git, judgement: Judgement, rows: tuple[Row, ...], absent: list[
         recorded, place = registry.repo_path(row.locator), names.place(number)
         if names.taken(number):
             judgement.entries[number] = replace(judgement.entries[number], path=None)
-        if entry.retired or number in judgement.earlier:
+        if entry.retired or number in judgement.earlier and (place is None or lines.get(number) != place):
             continue
         if place is not None:
             state = RELINKED if lines.get(number) == place != recorded else BOUND if place == recorded else FOLLOWED

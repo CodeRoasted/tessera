@@ -1566,8 +1566,8 @@ class Verdict:
     copies: Callable[[SectionMove | Confirmation], int] | None = field(default=None, compare=False)
     """For a refusal that a line answers: how many times that line is added to the moves file."""
     question: tuple[str, ...] = ()
-    """For a step that does not tell: that step, its document, and the version that it is asked from, where the page's chain does
-    not hold it. For a history that does not tell: the commit that wrote the line. One answer serves one question (ADR-6.2)."""
+    """For a step that does not tell: that step, its document, and the text and the form that it is asked from, where the page's
+    chain does not hold them; the commit that wrote the line, where nothing tells that text. For a history that does not tell: the commit that wrote the line. One answer serves one question (ADR-6.2)."""
     absent: meaning.Absent | None = None
     """For `OUTSIDE`, and for it alone: the proof that the section was not there (ADR-6.2)."""
 
@@ -2513,12 +2513,15 @@ class CitationJudge:
         tip_owner: Registry | None = registry
         index_state, index_owner = None, None
         if tree.kind in ("index", "worktree"):
-            states: list[tuple[tuple[str, str] | None, Registry | None]] = [(tip_state, registry)]
+            def its_own(found: tuple[tuple[str, str] | None, Registry | None]) -> tuple[tuple[str, str] | None, Registry | None]:
+                return (None, None) if found[0] is not None and recorded.ends(found[0][1]) else found
+
+            states = [(tip_state, tip_owner)]
             index_state, index_owner = tip_state, registry
             if tree.kind == "worktree":
                 index_state, index_owner = self._state_in(registry, number, self._beneath_tree(IndexTree, tree.commit))
-                states.insert(0, (index_state, index_owner))
-            committed = (self._state_in(registry, number, self._beneath_tree(CommitTree, tree.commit))
+                states.insert(0, its_own((index_state, index_owner)))
+            committed = (its_own(self._state_in(registry, number, self._beneath_tree(CommitTree, tree.commit)))
                          if tree.commit is not None else (None, None))
             states.insert(0, committed)
             for (before, _), (after, owner) in zip(states, states[1:]):
@@ -3018,7 +3021,7 @@ class CitationJudge:
         return Verdict(citation, IDENTITY, cited, node.title, None, diagnostic, at, node.title,
                        now.title if now is not None else None, node.body, namesakes=namesakes,
                        copies=partial(self._copies, entry, route, address, sections),
-                       question=(broke.label, broke.document, route.introduced if apart else ""))
+                       question=(broke.label, broke.document, *((written.document or route.introduced, written.form) if apart else ())))
 
     def _told_nothing(self, citation: Citation, entry: _Entry, route: _Route, steps: Sequence[_Step],
                       sections: _Sections) -> Verdict:

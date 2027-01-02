@@ -171,6 +171,12 @@ class _Gathering:
                 and (name := self.locator(path)) is not None}
 
     @cached_property
+    def _last(self) -> dict[str, int]:
+        """The Entry that the Ledger last recorded at each name."""
+        return {**{name: number for name, number in self.recorded.last_at.items() if number in self.rows},
+                **{row.locator: number for number, row in self.rows.items()}}
+
+    @cached_property
     def names(self) -> dict[int, frozenset[str]]:
         """Each name that each Entry has had. One that an earlier build let pass is the last one's."""
         joined: dict[str, set[str]] = {}
@@ -178,8 +184,7 @@ class _Gathering:
             joined.setdefault(self.locator(path), set()).add(self.locator(to))
         now = {number: {row.locator, *([place] if (place := self.places[number]) is not None else [])}
                for number, row in self.rows.items()}
-        owner = {**{name: number for name, number in self.recorded.last_at.items() if number in self.rows},
-                 **{name: number for number, names in now.items() for name in names}}
+        owner = {**self._last, **{name: number for number, names in now.items() for name in names}}
         out = {}
         for number in self.rows:
             met, ahead = set(), [*now[number], *self._before(number)]
@@ -220,7 +225,8 @@ class _Gathering:
             return name in self.there and self._own(number, self.there[name][1])
 
         lined = self._lines_there.get(number)
-        known = lined in self.there and lined != recorded and not self._anothers(number, self.there[lined][1]) \
+        known = lined in self.there and lined != recorded and self._last.get(lined, number) == number \
+            and not self._anothers(number, self.there[lined][1]) \
             and (lined not in self.recorded.places(number) or own(lined) and not own(recorded))
         start = lined if known else recorded
         if start in self.there and (known or self.there[start][1] == self.rows[number].blob or own(start)):
@@ -300,6 +306,8 @@ class _Gathering:
             if name not in text:
                 at[name] = registry.repo_path(name)
                 text[name] = tree.blobs([at[name]])[at[name]]
+        followed = {number: name for number, name in followed.items()
+                    if self.places[number] is not None or at[name] not in starts[number] or self._own(number, text[name])}
         compared = {number: {name for name in (self.places[number], row.locator, followed.get(number), lines.get(number))
                              if name in text and text[name] != stood[number][0]} for number, row in self.rows.items()}
         bodies = {name for names in compared.values() for name in names}
