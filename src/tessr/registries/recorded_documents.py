@@ -115,6 +115,19 @@ class RecordedDocuments:
         """Every locator the Ledger recorded for the entry, the current one included."""
         return frozenset(locator for locator, _ in self._whole._records.get(number, ()))
 
+    def of_entry(self, number: int, newest: str) -> tuple[frozenset[str], frozenset[str]]:
+        """The texts recorded for the entry, its `newest` with them, and the titles that it was given under or that one of
+        these has."""
+        texts = frozenset([newest, *(blob for _, blob in self._whole._records.get(number, ()))])
+        known = self._recorded_titles
+        return texts, frozenset([*self._whole._given.get(number, ()), self.title(newest),
+                                 *(known.get(blob, "") for blob in texts)]) - {""}
+
+    @cached_property
+    def last_at(self) -> dict[str, int]:
+        """The entry that the Ledger recorded last at each locator, of those that it never recorded there before."""
+        return {locator: number for number, locator, _ in recorded_rows(self.git, self.index, self.head)}
+
     # -- the title of a text ---------------------------------------------------------------------------------------------
 
     def _told(self, reader: Callable[[bytes], T], blob: str, data: bytes, path: str | None = None) -> T | None:
@@ -207,10 +220,11 @@ class RecordedDocuments:
 
     def retitled(self, blob: str, was: str, read: Bytes | None = None, path: str | None = None) -> bool:
         """Whether the document `blob` is the text `was` under another title, a text that is not empty."""
-        body = self._body(blob, read, path)
-        return bool(body) and body == self._body(was)
+        body = self.body(blob, read, path)
+        return bool(body) and body == self.body(was)
 
-    def _body(self, blob: str, read: Bytes | None = None, path: str | None = None) -> str:
+    def body(self, blob: str, read: Bytes | None = None, path: str | None = None) -> str:
+        """What the text says with its title left out; empty for one that this clone does not hold."""
         data = read() if read is not None else self._texts([blob]).get(blob) if blob else None
         return (self._told(body_text, blob, data, path) or "") if data is not None else ""
 
@@ -275,6 +289,11 @@ class RecordedDocuments:
         title = self.title(blob, read, path)
         return _alone(self._with_title(title)) if title else None
 
+    def numbers_of(self, blob: str, read: Bytes | None = None, path: str | None = None) -> frozenset[int]:
+        """Each entry whose document it may be, by its text or its title, wherever the number was given."""
+        title = self.title(blob, read, path)
+        return self.holders(blob) | (self._whole._by_title.get(title, frozenset()) if title else frozenset())
+
     def of_another(self, number: int, blob: str, read: Bytes | None = None, path: str | None = None) -> bool:
         """Whether the document is recorded for others, one or more, and not for entry `number`. The entry's own title is
         asked first: a document that keeps it needs no title of any other."""
@@ -313,13 +332,18 @@ def _gathered(pairs: Iterable[tuple[str, int]]) -> dict[str, frozenset[int]]:
 # -- the records of a Ledger -----------------------------------------------------------------------------------------
 
 def recorded(git: Git, index: DerivedIndex, head: LedgerHead) -> dict[int, list[Record]]:
+    """`recorded_rows`, by number."""
+    return _by_number(recorded_rows(git, index, head))
+
+
+def recorded_rows(git: Git, index: DerivedIndex, head: LedgerHead) -> Iterable[Any]:
     """Every locator and blob the Ledger whose head is `head` recorded for each number, each once, in the order of the
     Ledger's commits. A commit that is no Ledger commit records nothing. The record kept for an earlier head on the
     same line of commits is continued, so each commit is read once."""
     key = {"registry": head.registry}
     kept = index.get(RECORDS, key)
     if kept is not None and kept["head"] == head.commit:
-        return _by_number(kept["rows"])
+        return kept["rows"]
     commits, continued = ordered(git, head.registry, head.commit, kept["head"] if kept is not None else None)
     rows = {(number, locator, blob): None for number, locator, blob in (kept["rows"] if continued else ())}
     for start in range(0, len(commits), HEADS_READ):
@@ -329,7 +353,7 @@ def recorded(git: Git, index: DerivedIndex, head: LedgerHead) -> dict[int, list[
             if found is not None and found.registry == head.registry:
                 rows.update(((row.number, row.locator, row.blob), None) for row in found.rows if row.locator)
     index.put(RECORDS, key, {"head": head.commit, "rows": [list(row) for row in rows]})
-    return _by_number(rows)
+    return rows
 
 
 def _by_number(rows: Iterable[Any]) -> dict[int, list[Record]]:

@@ -598,7 +598,7 @@ def unread_line(lead: str, folder: str, template: str, held: list[tuple[str, int
 def withheld_reason(item: dict[str, Any]) -> str:
     """Why an adoption withheld a candidate (AC-30, ADR-5.2), from its `withheld` item: the pending entry its name or
     first line states (`"pending": [<id>]`), the entry whose place it takes, the pending entry whose earlier file it is, the unbound entries its
-    registry holds, the entry whose file it is, moved, or can be while that entry's own file holds another text, the
+    registry holds, the entry that has had its name, the entry whose file it can be while that entry's own file holds another text, the
     `storage` table the commit changes, or the history the clone lacks to tell. The files whose names hold a number that no
     declaration reads are said on one line for a folder (`unread_line`).
     Every reason is written in the one form, `withheld<TAB><path><TAB>(<reason>)` (ADR-26.2.24.11)."""
@@ -613,7 +613,9 @@ def withheld_reason(item: dict[str, Any]) -> str:
     if "behind" in item:
         return f"{item['behind']} changed it since this branch forked"
     if "text" in item:
-        return f"it may be {item['text']}, whose file {item['file']} holds another text"
+        return f"it may be {item['text']}, whose file {'is gone' if item['file'] is None else item['file'] + ' holds another text'}"
+    if "name" in item:
+        return f"{item['name']} has had this name"
     if "unbound" in item:
         return f"{item['registry']} holds unbound {', '.join(item['unbound'])}"
     if "retired" in item or "moved" in item:

@@ -47,11 +47,10 @@ from ..documents import rows as rowform
 from ..documents.rows import LOCATOR_MARK, TABLE
 from ..foundation.environment import Remembered
 from ..foundation import leftout, toml
-from ..foundation.errors import NOWHERE, Diagnostic, TesseraError, fail, listed_in_next, literal, operand, place_in_next, title_in_next
+from ..foundation.errors import NOWHERE, Diagnostic, branch_in_next, TesseraError, fail, listed_in_next, literal, operand, place_in_next, title_in_next
 from ..foundation.gitio import Git, failed
 from ..foundation.numbers import number_of
 from ..foundation.wire import canonical_json
-from ..registries.changed_names import ChangedNames, changed_names
 from ..registries.entries import EntryState, Judgement, judge, recorded_file
 from ..registries.history import BlobForms, first_parent_reaches, follow_targets
 from ..registries.index import DerivedIndex
@@ -2247,22 +2246,20 @@ class CitationJudge:
 
     def _mergeable(self, verdicts: list[Verdict], entries: list[_Entry], judgements: dict[str, Judgement]) -> list[Verdict]:
         """`verdicts`, each refusal of a Citation of an Entry whose path holds the document of another until the default branch is merged
-        (`ChangedNames.behind`) put as that merge, with no rewrite: it was read in the other document."""
-        names: dict[str, ChangedNames] = {}
+        (`FileNames.late`) put as that merge, with no rewrite: it was read in the other document."""
         out = []
         for verdict, entry in zip(verdicts, entries, strict=True):
             key, number = entry.registry.key, entry.relinked.number
             refused = verdict.diagnostic is not None or verdict.kind == OUTSIDE and verdict.citation.address not in entry.nodes
-            if refused and key not in names:
-                names[key] = changed_names(self.git, self.index, judgements[key], self.state.coordinate, self.state.default_ref)
-            if not refused or not names[key].behind(number):
+            names = judgements[key].names
+            if not refused or names is None or not names.late(number):
                 out.append(verdict)
                 continue
             citation, ref = verdict.citation, self.state.default_ref
             out.append(Verdict(citation, ASKED, diagnostic=Diagnostic(
                 "E-CITE-STALE", citation.location, f"{citation.address} cannot be read in this branch: {ref} gave the document "
                 f"of {entry.entry_id} another name since the branch forked", f"the document of {entry.entry_id}",
-                f"another document at {judgements[key].entries[number].path}", names[key].merge_next, path=citation.path)))
+                f"another document at {judgements[key].entries[number].path}", f"merge {branch_in_next(ref)}", path=citation.path)))
         return out
 
     def _placed(self, sections: "_Sections", table: CitationTable, floors: dict[Citation, str | None],

@@ -14,15 +14,15 @@ markdown link destination replaced by one NUL (`documents.markdown.masked_form`)
 entry's link destinations is followed and two copies equal only under that form end the chain.
 
 A row's walk state is (seen, current): `seen` once its locator has existed on the chain, `current` the
-path it is tracked at (None once a step broke the chain). A later step that adds the locator again
-restarts the chain from it: the rule starts at the last first-parent commit holding the locator."""
+path it is tracked at (None once a step broke the chain). A later step that adds the locator again restarts a broken
+chain from it. It takes nothing from a document that stands elsewhere (ADR-5.2)."""
 
 from __future__ import annotations
 
 import hashlib
 import re
 from contextlib import nullcontext
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import partial
 from typing import Callable, Iterable
 
@@ -52,6 +52,8 @@ class Step:
     added: dict[str, str]
     commit: str | None = None
     """The commit that makes it, None for a step to the index or to the working tree."""
+    edited: dict[str, str] = field(default_factory=dict)
+    """The paths that stay, edited, with their new blob."""
 
 
 _DESTINATION = re.compile(rb"\](?=[(:])")
@@ -219,20 +221,20 @@ def follow_targets(moving: dict[str, tuple[str, str]], candidates: dict[str, str
 
 
 def apply_step(tracks: dict[str, Track], step: Step, is_candidate: Callable[[str], bool], forms: BlobForms) -> None:
-    """A row whose tracked path the step deletes follows it to the one added candidate path, no other row's
-    locator, that is the same entry (`follow_targets`); zero or several end its chain."""
+    """A row whose tracked path the step deletes follows it to the one added candidate path, no row's locator, that is the same
+    entry (`follow_targets`); zero or several end its chain, and it starts again where the step adds its locator."""
     locators = set(tracks)
     candidates = {path: step.added[path] for path in step.added if is_candidate(path) and path not in locators}
     moving = {locator: (track.current, step.deleted[track.current]) for locator, track in tracks.items()
-              if locator not in step.added and track.current is not None and track.current in step.deleted}
+              if track.current is not None and track.current in step.deleted}
     with leftout.older(step.commit) if step.commit is not None else nullcontext():
         targets = follow_targets(moving, candidates, forms)
     for locator, track in tracks.items():
-        if locator in step.added:
-            track.seen = True
-            track.current = locator
-        elif locator in targets:
+        track.seen = track.seen or locator in step.added
+        if locator in targets:
             track.current = targets[locator]
+        if track.current is None and locator in step.added:
+            track.current = locator
 
 
 def _parse_log(data: bytes) -> list[tuple[str, str | None, Step]]:
@@ -242,28 +244,30 @@ def _parse_log(data: bytes) -> list[tuple[str, str | None, Step]]:
     index = 0
     deleted: dict[str, str] = {}
     added: dict[str, str] = {}
+    edited: dict[str, str] = {}
     header: tuple[str, str | None] | None = None
     while index < len(tokens):
         token = tokens[index].lstrip(b"\n")
         index += 1
         if token.startswith(b"\x01"):
             if header is not None:
-                out.append((header[0], header[1], Step(deleted, added, header[0])))
+                out.append((header[0], header[1], Step(deleted, added, header[0], edited)))
             fields = token[1:].decode("ascii").split()
             header = (fields[0], fields[1] if len(fields) > 1 else None)
-            deleted, added = {}, {}
+            deleted, added, edited = {}, {}, {}
         elif token.startswith(b":"):
             meta = token[1:].decode("ascii").split()
             path = tokens[index].decode("utf-8", "surrogateescape")
             index += 1
             old_mode, new_mode, old_blob, new_blob, status = meta[0], meta[1], meta[2], meta[3], meta[4]
-            if status in ("D", "T", "M") and old_mode.startswith("100"):
-                if status != "M":
-                    deleted[path] = old_blob
+            if status in ("D", "T") and old_mode.startswith("100"):
+                deleted[path] = old_blob
+            if status == "M" and new_mode.startswith("100"):
+                edited[path] = new_blob
             if status in ("A", "T") and new_mode.startswith("100"):
                 added[path] = new_blob
     if header is not None:
-        out.append((header[0], header[1], Step(deleted, added, header[0])))
+        out.append((header[0], header[1], Step(deleted, added, header[0], edited)))
     return out
 
 

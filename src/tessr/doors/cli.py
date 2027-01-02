@@ -4385,15 +4385,6 @@ def _in_words(names: list[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-def lines_again_notice(items: list[dict[str, Any]], paint: _Paint) -> str:
-    """`check`'s line, and the hook's, for the `relink` lines of an earlier exchange or turn that answer one again
-    (ADR-5.2, *Lines that answer again*); it changes no exit code."""
-    lines = _in_words([f".tessera/moves:{item['line']}" for item in items])
-    moved = _in_words(list(dict.fromkeys(f"{item['id']} to {_place_said(item['path'])}" for item in items)))
-    return (f"tessr: {paint.notice('moves')}: {lines} take {moved}, where the Ledger had them before; if nobody wrote these "
-            "lines for this change, delete them, and tessr check asks")
-
-
 def adopt_notice(count: int, paint: _Paint) -> str:
     """`check`'s line for the Unregistered candidates of the working tree the commit hook adopts under
     `policy.adopt_on_commit` (ADR-26.2.13): counted, neither listed nor refused; it changes no exit code."""
@@ -5287,8 +5278,6 @@ def _printed(payload: dict[str, Any], command: str, as_json: bool, colour: _Colo
                 print("tessr: " + "\n".join(title_notice_lines(item, colour.out)))
             for item in payload.get("old_lines", []):
                 print(old_line_notice(item, colour.out))
-            if "lines_again" in payload:
-                print(lines_again_notice(payload["lines_again"], colour.out))
             if "adopt" in payload:
                 print(adopt_notice(payload["adopt"]["count"], colour.out))
             for item in payload.get("horizon", []):

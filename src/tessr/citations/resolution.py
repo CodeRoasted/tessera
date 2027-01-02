@@ -17,7 +17,6 @@ from ..foundation import leftout, wire
 from ..foundation.gitio import Git, failed
 from ..foundation.errors import Blank, Diagnostic, TesseraError, adoption, command, fail, flagged, in_next, literal, operand
 from ..registries import drafts, ledger
-from ..registries.changed_names import changed_names
 from ..registries.entries import (DRAFT, EntryState, FOLLOWED, OTHER_KIND, PENDING, RELEASED, REMOVED, RETIRED, SHALLOW,
                                   UNBOUND, Judgement, landed_clause, landed_pending, pending_next, released_error, relink_path, removed_error, restorable, shallow_error, sole_candidate, stated_numbers,
                                   unbound_error)
@@ -652,9 +651,9 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
     if entry.state == PENDING:
         held = "row" if registry.is_file else "file"
         landed = landed_pending(tree.git, index, registry, entry.row, state.coordinate)
-        changed = changed_names(tree.git, index, judgement, state.coordinate, state.default_ref)
-        here = next((path for path in judgement.unregistered if path not in changed.inherited
-                     and changed.homeless(path) == parsed.number), None) if landed else None
+        names = judgement.names
+        here = next((path for path in judgement.unregistered if judgement.owner(path) == parsed.number
+                     and (names is None or not names.waits(path))), None) if landed else None
         raise _pending_error(parsed.entry_id, f"{parsed.entry_id} is allocated but its {held} "
                              f"{relink_path(registry, entry.row.locator)} is not in this tree"
                              + (f"; {landed_clause(state.default_ref)}" if landed else ""),
@@ -662,19 +661,17 @@ def resolve(state: DesiredState, tree: Tree, address_text: str, index: DerivedIn
                              f"{command('tessr relink', [parsed.entry_id, here])}" if here is not None else
                              pending_next(registry, parsed.entry_id, state.default_ref, landed, state.local_mode),
                              f"no {held}")
-    if entry.state in (UNBOUND, FOLLOWED):
-        changed = changed_names(tree.git, index, judgement, state.coordinate, state.default_ref)
-        if parsed.number in changed.misplaced:
-            raise TesseraError(changed.error(parsed.number))
     if entry.state == UNBOUND and second is not None:
         raise TesseraError(second.error("E-ENTRY-UNBOUND", second.member, state.default_ref))
     if entry.state == UNBOUND:
         titles = LastTitles(tree.git, index, judgement, state.coordinate)
         landed = restorable(tree.git, index, judgement, entry, state.coordinate)
-        refused = unbound_error(tree.git, registry, entry, tree.label, sole_candidate(registry, judgement, entry, changed.offers_alone,
-                                                                            titles.admit),
+        names = judgement.names
+        offers = {} if names is None else {"offers": names.offers}
+        refused = unbound_error(tree.git, registry, entry, tree.label, sole_candidate(registry, judgement, entry,
+                                                                                      titled=titles.admit, **offers),
                                 state.default_ref if landed else None)
-        remedy = changed.unbound_next(parsed.number)
+        remedy = names.restore(parsed.number) if names is not None else None
         raise refused if remedy is None else TesseraError(replace(refused.diagnostics[0], next=remedy))
     result = _addressed(index, tree, registry, base, entry.state, entry.path, entry.key, bool(parsed.segments))
     if entry.state == FOLLOWED:
