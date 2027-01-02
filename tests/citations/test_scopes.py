@@ -437,10 +437,10 @@ def test_ac426_system_fetch_deletes_the_store_of_a_scope_no_table_declares(world
 # -- AC-428, the amendments ------------------------------------------------------------------------------------------
 
 def pointed(world, scopes, url: str) -> None:
-    """`priv`'s `[scopes.pub] url` set to `url`, landed, and `priv`'s engine stopped, so the one the next command starts
-    reaches an ssh URL through the test `ssh` (`remotes.bridged`)."""
+    """`priv`'s `[scopes.pub] url` set to `url`, landed, and every engine stopped with each start in flight
+    (`World.stop_all`), so the one the next command starts reaches an ssh URL through the test `ssh` (`remotes.bridged`)."""
     bridged(world)
-    ok(world.tessr(scopes.priv, "system", "engine", "stop"), "priv's engine stopped")
+    world.stop_all()
     path = scopes.priv / ".tessera/registries.toml"
     write_lf(path, path.read_text("utf-8").replace(f'url = "{scopes.pub_remote.as_posix()}"', f'url = "{url}"'))
     world.commit_all(scopes.priv, "pub's url changes")
@@ -500,7 +500,7 @@ def test_ac428_a_failed_scope_is_not_fetched_lazily_for_ten_minutes_and_system_f
     refusing = Refusing()
     try:
         pointed(world, scopes, refusing.url())
-        ok(world.tessr(scopes.priv, "system", "engine", "stop"), "the engine stopped, to start with the shim")
+        world.stop_all()  # and every start in flight: a second engine of the commit's would serve without the shim
         failed_after = time.time()
         first = world.tessr(scopes.priv, "check", env=env)
         failed_before = time.time()
@@ -707,7 +707,7 @@ def test_adr3_4_an_interim_answer_comes_only_while_bytes_arrive(world, verb):
     environment = interim_shim(world, 1.0)
     try:
         pointed(world, scopes, daemon.url(scopes.pub_remote.name, throttle.port))
-        ok(world.tessr(scopes.priv, "system", "engine", "stop"), "the engine stopped, to start with the shim")
+        world.stop_all()  # and every start in flight, which would serve without the shim
         ok(world.tessr(scopes.priv, "status", env=environment), "an engine with interim answers each 1 s")
         proxy = Interjecting(scopes.priv)
         try:
