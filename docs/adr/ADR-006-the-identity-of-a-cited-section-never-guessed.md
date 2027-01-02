@@ -742,11 +742,7 @@ stopped for editing a section nobody cites.
     declaration (a relocation, ADR-8.2): at that step it continues at the Entry's path under the declaration before
     the step, found as binding finds it (an exact move from the former storage, ADR-5.2), and walks on there. The
     relocation's step is a step like any other: its sections are followed by their titles.
-  - At a step where names changed hands, two files that shift or exchange their names (ADR-5.2), it continues where the
-    Entry was. Where the Entry moved with its document, that is the path that held the document before the step. Where
-    the number stayed as it stands, it is the Entry's own path. The record of the Ledger tells the two, and the `relink`
-    lines tell them where it does not know the document (ADR-5.2). A merge that brings the change of names is such a
-    step.
+  - At a step where the page's path held another Entry's document before, the chain ends (ADR-5.2).
   - **The page of an old commit is found, absent by a proof, or not told** (AC-679). The meaning of a Citation
     is read at its introducing commit, in the configuration that commit declares. Where the chain does not hold that
     commit, the first of these that knows a file of the storage says whether it is this Entry's, another's or nobody's: the

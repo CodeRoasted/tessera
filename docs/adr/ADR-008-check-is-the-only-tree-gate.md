@@ -132,7 +132,7 @@ with, including on the commits that change the configuration itself.
   - **`judged_before` says that the branch left judged it**: a file that stood in the commit where the branch left the
     Default branch, and that the configuration there judged, is judged less by this part. A file is known by its path,
     at the one that it had where its storage moves, and a file moved byte for byte is the one that stood (ADR-5.2). An
-    accepted finding and a directive bear on the file that holds them. A part that names no file, such as a prefix,
+    accepted finding and a directive bear on their file. A part that names no file, such as a prefix,
     bears on every file: it is true. So a note excluded in the change that adds it is told, and has it false.
   - **The promise**: where `check` prints no such notice, every file that the configuration before the change judges is
     judged by the new one as much, by every arm, and so is every path where no file stands yet. Where a Registry
@@ -192,9 +192,9 @@ with, including on the commits that change the configuration itself.
   - **An excluded file is no candidate**, from the commit that excludes it, in the hook, on the branch and once landed:
     the tree's own configuration says which files are candidates, and the earlier one only whether one is refused. Its
     Citations and its links are judged as any file's.
-  - **Only a file with no claim on a number is told.** One that states a number an Entry holds, that takes an Entry's
-    place, or whose name the template refuses, keeps its finding. So does a Citation of a number that it states. A name that holds a number the declaration does
-    not read is no such claim, and its line is the choice of AC-672.
+  - **Only a file with no claim is told.** One that states a number an Entry holds, that takes an Entry's place, that a
+    row of ADR-5.2's table names, or whose name the template refuses, keeps its finding. So does a Citation of a number
+    that it states. A number in its name that the declaration does not read is no claim: its line is AC-672's choice.
   - The commit hook's adoption, where the policy is on, takes the candidates that the commit adds or changes, and no
     other: a number is for good. A file that the same commit excludes is no candidate, and gets none.
   - **What breaks if this is wrong.** A file landed past the hook and CI is told at each run, and never refused again. A

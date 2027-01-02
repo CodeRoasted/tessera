@@ -161,16 +161,12 @@ is judged as one, its path written `<scope>::<path>`.
   by the last one before it that reads, found in one place (`trees.versions_before`). Where none reads, the title that
   the Ledger gave the number under says whose the document is.
   - **A merge can give two**, one from each side, less one older than the other. A place knows both, and an Entry's
-    document may be either. A change of names takes the one whose title a document of the judged tree has, the first
-    parent's first.
+    document may be either.
   - **A text that fails proves nothing** where the Ledger recorded it for no Entry and it replaced none that reads: the
     number of that place stays unbound.
-  - **Where only the version that fails could tell** whether the branch or the Default branch made an exchange, it is
-    refused with its ways out. With the texts edited since, the notice of the changed titles is all that is
-    given, and it can lack.
-  - **The limit.** Where a merge commit's own version of a document fails, and its two sides give the document different
-    names, a change of names on a branch can pass with the notice alone, and the Default branch turn red once it lands.
-    The owner accepts it.
+  - **A title of an older version does not say where a document is now.** Where the newest version of an Entry fails, its
+    Registry's documents change one at a time until a version reads (ADR-5.2, *A version that does not read comes
+    first*).
   - **One question that compares two versions takes no step back**: whether a rename needs a `relink` line
     (`check.unfollowed`). It is asked of the commits as git holds them, since git compares those once the branch lands.
     With a step back, the branch would pass with no word, and the Default branch would turn red.
