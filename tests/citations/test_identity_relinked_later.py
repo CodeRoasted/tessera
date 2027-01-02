@@ -11,8 +11,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pytest
-
 from support.arranging import arranging
 from support.world import EXAMPLE_REGISTRIES, Result, run_bounded, write_lf
 
