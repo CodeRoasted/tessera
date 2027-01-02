@@ -36,9 +36,8 @@ def one_pack(world: World, repo: Path) -> Path:
 
 def alone(world: World, repo: Path, promised: bool = True) -> dict[str, Path]:
     """Every object of `repo`, each in a pack of its own, one that a promisor remote gave where it is `promised`; the pack
-    of each. `repo` is then a clone that was partial and was completed: its configuration names a promisor remote, and no
-    filter. So many packs would have git gather them after a fetch, in a `git gc` of its own that reads the damaged one: it
-    is told not to."""
+    of each. So many packs would have git gather them after a fetch, in a `git gc` of its own that reads the damaged one:
+    a partial clone is told not to."""
     if promised:
         world.git(repo, "config", "gc.auto", "0")
     while True:  # a tree that is lacking hides what lies below it
@@ -58,8 +57,6 @@ def alone(world: World, repo: Path, promised: bool = True) -> dict[str, Path]:
         named[oid] = f"pack-{done.stdout.decode().strip()}"
         if promised:
             (aside / f"{named[oid]}.promisor").write_bytes(b"")
-    if promised:
-        world.git(repo, "config", "--unset-all", "remote.origin.partialclonefilter")
     store = repo / ".git/objects/pack"
     for path in [*store.iterdir(), *(repo / ".git/objects").glob("??/*")]:
         deletable(path).unlink()

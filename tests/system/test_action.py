@@ -21,6 +21,7 @@ import pytest
 
 from support.bump import bump_remote, fresh_clone
 from support.check import NEXT_FETCH
+from support.filtered import RESTART
 from support.identity import DEC_DOC, PLAN, SPEC_DOC
 from support.landedrepo import CONFIG
 from support.linked import TARGETS
@@ -377,17 +378,15 @@ def filtered_checkout(world, remote: Path, name: str, sparse: bool) -> Path:
 
 @pytest.mark.reads_repository
 @pytest.mark.parametrize("sparse", [False, True], ids=["filter", "sparse-checkout alone"])
-@pytest.mark.parametrize("cites", [True, False], ids=["its citations need the history", "nothing is cited"])
-def test_a_checkout_with_a_filter_fails_exit_2(world, cites, sparse):
+def test_a_checkout_with_a_filter_fails_exit_2_though_nothing_is_cited(world, sparse):
     # refs: AC-114, RUL-62, ADR-14.2
-    remote = remote_with_ledgers(world) if cites else world.seeded_remote(FORMS_REGISTRIES)
-    if not cites:
-        developer = world.clone(remote, "developer")
-        assert world.tessr(developer, "setup", "converge").code == 0
-        world.tessr(developer, "system", "engine", "stop")
+    remote = world.seeded_remote(FORMS_REGISTRIES)
+    developer = world.clone(remote, "developer")
+    assert world.tessr(developer, "setup", "converge").code == 0
+    world.tessr(developer, "system", "engine", "stop")
     result = job(world, filtered_checkout(world, remote, "filtered", sparse))
     assert (result.returncode, codes(result.stderr)) == (2, ["E-CHECK-SHALLOW"]), result.stdout + result.stderr
-    assert "in CI, check out with neither filter nor sparse-checkout" in result.stderr, result.stderr
+    assert re.search(rf"^  next: {RESTART.pattern}$", result.stderr, re.M), result.stderr
     assert result.stdout.splitlines()[-1] == "tessr check --tree HEAD exited 2", result.stdout
 
 
@@ -714,7 +713,7 @@ def test_ac134_the_ledger_step_fetches_the_floors_with_the_ledgers(world):
 def test_ac134_the_ledger_step_runs_tessr_fetch_and_its_one_git_fetch_is_the_plans(world, name):
     """The ledgers step runs `tessr system fetch` (ADR-2.2), whose one `git fetch` is, argument for argument as git
     receives it, the command `tessr system fetch --plan` prints: `--prune`, `--no-auto-maintenance`,
-    `--no-write-fetch-head`, `--end-of-options`, the remote, the default branch and the alloc, reset and floor refspecs, in that order (ADR-29.2.4); a reset witness on the remote lands in
+    `--no-write-fetch-head`, `--no-filter`, `--end-of-options`, the remote, the default branch and the alloc, reset and floor refspecs, in that order (ADR-29.2.4); a reset witness on the remote lands in
     `refs/tessera/fetched-reset/<remote>/`, and the judge step then passes."""
     remote = remote_with_ledgers(world, name)
     developer = world.root / "developer"
@@ -737,8 +736,8 @@ def test_ac134_the_ledger_step_runs_tessr_fetch_and_its_one_git_fetch_is_the_pla
     fetches = traced_fetches(trace)
     expected = shlex.split(planned.json()["command"])[1:]
     assert fetches == [expected], f"tessr system fetch ran {fetches}, not the fetch its plan prints, {expected}"
-    options, rest = fetch_argv(name, "main")[:4], fetch_argv(name, "main")[4:]
-    assert [*options] == ["fetch", "--prune", "--no-auto-maintenance", "--no-write-fetch-head"]
+    options, rest = fetch_argv(name, "main")[:5], fetch_argv(name, "main")[5:]
+    assert [*options] == ["fetch", "--prune", "--no-auto-maintenance", "--no-write-fetch-head", "--no-filter"]
     assert expected == [*options, END_OF_OPTIONS, *rest], expected
     assert world.git(clone, "rev-parse", f"refs/tessera/fetched-reset/{name}/witness") == head
     judged = phase(world, clone, "judge", remote=name)

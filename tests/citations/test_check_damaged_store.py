@@ -12,20 +12,14 @@ from pathlib import Path
 import pytest
 
 from support.damage import one_pack, rewritten
-from support.hiding import hiding_fixture, partial_clone, whole_clone
+from support.filtered import RESTART, checked, lacking, refused
+from support.hiding import hiding_fixture, whole_clone
 from support.identity import SPEC_DOC
 from support.lacking import ASKS, ask, egit, emptied, forgotten, git_files, git_first, loose, not_way_out, wrong
 from support.view import ok
 from support.world import FORMS_REGISTRIES, REPO, SRC, World, deletable, local_repo_with, run_bounded, write_lf
 
 GUIDE = "docs/user-guide-depth/020-errors-by-code.md"
-
-
-def left(before: dict[str, bytes], repo: Path) -> bool:
-    """Whether each file that the git directory held `before` holds the same, and only a fetched pack is new."""
-    after = git_files(repo)
-    return {name: after.get(name) for name in before} == before and all(
-        name.startswith("objects/pack/") for name in after.keys() - before.keys())
 
 
 PAST = ("check", "--tree", "HEAD~2")
@@ -109,7 +103,7 @@ def test_a_damaged_store_is_said_and_left_as_it_is(world, how):
     assert wrong(found, wanted, oid) == []
     assert what == LISTING or any(egit(answer) for answer in found.values()), f"nothing was refused: {found}"
     assert not_way_out(found) == []
-    assert left(before, repo), "a file of git's was changed"
+    assert git_files(repo) == before, "a file of git's was changed, or is new"
     code, said = fsck(world, repo)
     assert code != 0, f"git fsck finds nothing, and the refusal sends the user to it: {said}"
 
@@ -127,20 +121,6 @@ def test_a_git_that_stops_without_a_word_at_a_damaged_pack_is_refused_too(world)
     assert Path(env["KLEIO_MARK"]).exists(), "no git that Tessera started stopped at the damaged pack"
     assert wrong(found, wanted) == [] and any(egit(answer) for answer in found.values()), found
     assert not_way_out(found) == []
-
-
-def test_git_fsck_finds_nothing_in_a_clone_that_was_partial_and_lacks_an_object(world):
-    # refs: AC-638, ADR-29.2.5
-    """The line's other ending: nothing in it is damaged, and no git that Tessera starts fetches what it lacks, though the
-    remote holds it."""
-    source = hiding_fixture(world)
-    repo = partial_clone(world, source, "partial", "blob:none")
-    world.git(repo, "config", "--unset-all", "remote.origin.partialclonefilter")
-    before = git_files(repo)
-    found = ask(world, repo, (PAST,))
-    assert egit(found[PAST]) and not_way_out(found) == [], found
-    assert git_files(repo) == before, "a request changed a file of git's"
-    assert fsck(world, repo)[0] == 0
 
 
 @pytest.mark.reads_repository
@@ -224,20 +204,45 @@ def full_of_work(world: World, old: Path) -> dict[str, str]:
     return held
 
 
+PARTIAL = "nothing, in a partial clone"
+
+
+def with_a_filter(world: World, remote: Path) -> Path:
+    """A clone made with a filter, which lacks an older text. Its marks are off, so that it gives the numbers that an
+    earlier `tessr` gave it."""
+    world.git(remote, "config", "uploadpack.allowFilter", "true")
+    author = world.clone(remote, "author")
+    write_lf(author / "base.md", "Base, edited.\n")
+    world.commit_all(author, "an edit")
+    world.git(author, "push", "-q", "origin", "main")
+    old = world.root / "old"
+    world.git(world.root, "clone", "-q", "--filter=blob:none", remote.as_uri(), str(old))
+    world.clones.append(old)
+    for mark in ("promisor", "partialclonefilter"):
+        world.git(old, "config", "--unset-all", f"remote.origin.{mark}")
+    return old
+
+
 @pytest.mark.reads_repository
 @pytest.mark.skipif(os.name == "nt", reason="the guide's blocks are a POSIX shell's")
-@pytest.mark.parametrize("damage", ["what was pushed", "the branch's file", "HEAD", "a file of an unpushed commit"])
+@pytest.mark.parametrize("damage", ["what was pushed", "the branch's file", "HEAD", "a file of an unpushed commit", PARTIAL])
 def test_the_guide_s_way_to_a_new_clone_leaves_nothing_behind_and_gives_no_number_twice(world, damage):
-    # refs: AC-638
-    remote = world.seeded_remote(FORMS_REGISTRIES, {"docs/spec/SPEC-1.md": SPEC_DOC, "base.md": "Base.\n"})
-    old, ledger = world.clone(remote, "old"), "refs/tessera/alloc/spec"
+    # refs: AC-638, UGD-20.5
+    """A partial clone is damaged in nothing: its refusal leads to the same steps, which end in a whole one."""
+    remote, ledger = world.seeded_remote(FORMS_REGISTRIES, {"docs/spec/SPEC-1.md": SPEC_DOC, "base.md": "Base.\n"}), "refs/tessera/alloc/spec"
+    old = with_a_filter(world, remote) if damage == PARTIAL else world.clone(remote, "old")
     ok(world.tessr(old, "mint", "spec", "Two"), "mint")
     earlier = world.git(remote, "rev-parse", ledger)
     minted = ok(world.tessr(old, "mint", "spec", "Three", "--json"), "mint").json()
     whole = world.git(remote, "rev-parse", ledger)
     held = full_of_work(world, old)
     world.tessr(old, "system", "engine", "stop")
-    if damage in ("the branch's file", "HEAD"):
+    if damage == PARTIAL:
+        world.git(old, "config", "remote.origin.promisor", "true")
+        assert lacking(world, old), "the premise: the clone lacks an object"
+        assert RESTART.fullmatch(refused(checked(world, old)) or ""), "the partial clone is judged"
+        world.tessr(old, "system", "engine", "stop")
+    elif damage in ("the branch's file", "HEAD"):
         write_lf(old / ".git" / ("HEAD" if damage == "HEAD" else "refs/heads/mine"), "")
     else:
         lost = ("main", "main:docs/spec/SPEC-1.md") if damage == "what was pushed" else ("mine:mine.md",)
@@ -280,6 +285,7 @@ def test_the_guide_s_way_to_a_new_clone_leaves_nothing_behind_and_gives_no_numbe
     named = set(world.git(new, "for-each-ref", "--format=%(objectname)", "refs/old").split())
     assert {oid for what, oid in held.items() if what != "the branch's first"} <= named, "an id that no ref keeps"
     assert fsck(world, new)[0] == 0, fsck(world, new)[1]
+    assert lacking(world, new) == set()
     staged = [(world.root / f"staged/{at}/base.md").read_text("utf-8") for at in (1, 2)]
     assert staged == ["Staged.\n", "Staged in the worktree.\n"]
     assert (world.root / "staged/1/docs/spec/SPEC-1.md").read_text("utf-8") == SPEC_DOC, "a staged file whose blob is damaged"
@@ -287,8 +293,8 @@ def test_the_guide_s_way_to_a_new_clone_leaves_nothing_behind_and_gives_no_numbe
     assert gone == ([str(old / ".git/HEAD")] if damage == "HEAD" else []), "the old folder is kept as it was"
 
     world.git(remote, "update-ref", ledger, earlier)
-    refused = world.tessr(new, "mint", "spec", "Four", "--json")
-    assert refused.code != 0 and refused.error()["code"] == "E-ALLOC-REGRESSION", refused
+    behind = world.tessr(new, "mint", "spec", "Four", "--json")
+    assert behind.code != 0 and behind.error()["code"] == "E-ALLOC-REGRESSION", behind
     assert world.git(remote, "rev-parse", ledger) == earlier
     world.git(remote, "update-ref", ledger, whole)
     given = ok(world.tessr(new, "mint", "spec", "Four", "--json"), "mint").json()

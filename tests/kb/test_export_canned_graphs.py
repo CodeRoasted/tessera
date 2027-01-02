@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 
 import pytest
 
+from support.filtered import RESTART
 from support.kb import FIXTURES, sha256, unzipped
 from support.kbrepos import Sandbox, content, stored
 
@@ -100,7 +102,7 @@ def test_an_export_in_a_partial_clone_is_refused_e_check_shallow(built):
     (box.root / "views.toml").write_bytes(POLICY.encode())
     done = export(box, partial, "public", "--policy", "../views.toml", "--tree", "HEAD")
     assert done.returncode == 2 and "error[E-CHECK-SHALLOW]" in done.stderr, done.stderr
-    assert "next: git fetch --refetch --no-filter --tags origin" in done.stderr, done.stderr
+    assert re.search(rf"^  next: {RESTART.pattern}$", done.stderr, re.M), done.stderr
     assert not (partial / "public.kb.zip").exists()
 
 

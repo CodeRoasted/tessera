@@ -1,4 +1,4 @@
-"""Root's clone that lacks an object, one promisor of which is a repository of the user's on this machine (ADR-3.2.2, "In a partial clone, git
+"""Root's partial clone, one promisor of which is a repository of the user's on this machine (ADR-3.2.2, "In a partial clone, git
 contacts a remote by itself"). Hers lacks the object too, and its configuration names the program that git 2.34.1 and 2.43.0 run to
 fetch it, with root's rights."""
 
@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 from support.accountgits import partial
-from support.accountremote import GITS, Gits, each_that_leaves, is_refused_the_remote, moved
+from support.accountremote import GITS, Gits, each_that_leaves, moved
 from support.accounts import ROOT, Accounts, lines
 
 
@@ -50,8 +50,8 @@ class Lacking:
         settings = {f"remote.{name}.url": f"file://{self.hers}", f"remote.{name}.promisor": "true", f"remote.{name}.uploadpack": str(opens)}
         if name != "origin":
             settings |= {"remote.origin.url": f"file://{remote.with_name('own.git')}", "extensions.partialClone": name}
-            two.ok(ROOT, git, "config", "--unset", "remote.origin.promisor", cwd=self.clone)
-        two.ok(ROOT, git, "config", "--unset", "remote.origin.partialCloneFilter", cwd=self.clone)  # a clone with a filter is refused before
+            for key in ("promisor", "partialCloneFilter"):  # git takes either for the mark of a promisor
+                two.ok(ROOT, git, "config", "--unset", f"remote.origin.{key}", cwd=self.clone)
         if which == "a remote with a filter alone":
             del settings[f"remote.{name}.promisor"], settings["extensions.partialClone"]
             settings[f"remote.{name}.partialCloneFilter"] = "blob:none"
@@ -60,7 +60,6 @@ class Lacking:
                 del settings[f"remote.{name}.{key}"]
         for key, value in settings.items():
             two.ok(ROOT, git, "config", key, value, cwd=self.clone)
-        self.name, self.filtered = name, which == "a remote with a filter alone"
 
     def renamed(self, lacking: bool = False) -> None:
         """A document that the clone lacks, renamed in the index, whose new text the clone holds: git compares the two.
@@ -94,34 +93,20 @@ class Lacking:
         two.ok(ROOT, git, "rm", "-q", "--cached", "-f", "lacked.txt", "docs/notes.md", cwd=self.clone)
         two.ok(ROOT, "rm", str(self.clone / "docs/notes.md"))
         two.ok(ROOT, git, "add", "docs/moved.md", cwd=self.clone)
-        self.unfiltered()
         return commit
 
-    def unfiltered(self) -> None:
-        """The clone as completed once more: a git that looks for a text at the promisor sets the filter of that fetch on it."""
-        if not self.filtered:
-            self.two.run(ROOT, self.two.git_program, "config", "--unset-all", f"remote.{self.name}.partialclonefilter", cwd=self.clone)
 
-
-@pytest.mark.parametrize("tree", ["staged", "default", "staged, a commit taken back"])
 @pytest.mark.parametrize("which", WHICH)
-def test_no_git_of_root_s_opens_the_promisor_of_another_account(two, which, tree):
+def test_no_git_of_root_s_opens_the_promisor_of_another_account(two, which):
     # refs: AC-663
-    scene, gits = Lacking(two, which, whole="taken back" in tree), Gits(two)
-    asked = ["check", "--tree", tree.partition(",")[0]]
-    if tree == "staged":
-        scene.renamed()
-    elif tree != "default":
-        asked += ["--was", scene.taken_back()]
+    """`check`, which each of these names is enough to refuse, and a command that only reads, which needs the lacking text."""
+    scene, gits = Lacking(two, which), Gits(two)
     for name in gits.programs:
-        two.kill_engines()
-        scene.unfiltered()
-        said = two.tessr(ROOT, scene.clone, *asked, env=gits.environment(name))
-        assert (lines(scene.ran), lines(scene.opened)) == ([], []), f"with {name}: hers ran as root, or was opened: {said}"
-        if b"error[E-GIT]" in said.err or scene.filtered:  # a lacking object and a filter are each a cause of their own
-            assert said.code == 2 and b"error[" in said.err, said
-        else:
-            is_refused_the_remote(two, said, scene.hers, at=None)
+        for asked, code in ((("check", "--tree", "default"), b"error[E-CHECK-SHALLOW]"), (("brief", "DEC-1", "--tree", "default"), b"error[")):
+            two.kill_engines()
+            said = two.tessr(ROOT, scene.clone, *asked, env=gits.environment(name))
+            assert (lines(scene.ran), lines(scene.opened)) == ([], []), f"with {name}: hers ran as root, or was opened: {said}"
+            assert said.code == 2 and code in said.err, (name, asked, said)
 
 
 @pytest.mark.parametrize("name", GITS)

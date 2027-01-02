@@ -18,6 +18,7 @@ import pytest
 
 from support.appending import APPEND
 from support.catfile import FIRST, GitLog, decisions, edit_staged, engine_pid, is_batch
+from support.lacking import WAY_OUT
 from support.world import SRC, path_first, removed, write_lf, write_sitecustomize
 
 REQUESTS = {
@@ -31,6 +32,7 @@ REQUESTS = {
 }
 """AC-306's first item: each request, its CLI arguments."""
 MINT = ("mint", "adr", "x", "--json")
+STATE_FIRST = "mint is not idempotent, so read the state before sending it again: tessr status && git status; then "
 PRE_COMMIT = ("system", "pre-commit")
 PRE_COMMIT_CALLS = 2
 """`tessr system pre-commit` is two engine requests (`cli._pre_commit`), each with its own readers."""
@@ -422,8 +424,8 @@ def test_ac307_a_mint_whose_reader_fails_names_its_phase(world, fixture, tmp_pat
             "while" if "while mint ran" in error.get("found", "") else None
         if not problems and phase is None:
             problems.append(f"found names no phase: {error.get('found')}")
-        if not problems and not error.get("next", "").endswith("so read the state before sending it again: tessr status && git status"):
-            problems.append(f"next is not to read the state first: {error.get('next')}")
+        if not problems and not re.fullmatch(f"{re.escape(STATE_FIRST)}{WAY_OUT.pattern}", error.get("next", "")):
+            problems.append(f"next is not to read the state first, then the store's way out: {error.get('next')}")
         if phase == "after" and granted(world, clone, gitlog) != before + 1:
             problems.append(f"tessr status shows no grant: {before} before, {granted(world, clone, gitlog)} now")
         phases.add(phase)

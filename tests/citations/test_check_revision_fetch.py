@@ -1,4 +1,5 @@
-"""A revision that the user writes, `HEAD~2` for one, has git fetch nothing that lies in a damaged pack (AC-638)."""
+"""In a partial clone, a revision that the user writes, `HEAD~2` for one, has git fetch nothing that lies in a damaged pack
+(AC-638): a command that only reads is served there."""
 
 from __future__ import annotations
 
@@ -39,16 +40,15 @@ exec '{real}' "$@"
 
 
 @pytest.mark.skipif(os.name == "nt", reason="the bound is a script of sh, first where git finds its own programs")
-@pytest.mark.parametrize("asks", [("check", "--tree", "HEAD~2"), ("brief", "SPEC-1", "--tree", "HEAD~2")],
-                         ids=lambda argv: argv[0])
 @pytest.mark.parametrize("spoil", [spoilt_end, spoilt_start])
 @pytest.mark.parametrize("lost", ["HEAD", "HEAD~1"])
-def test_a_revision_past_a_commit_in_a_damaged_pack_has_git_fetch_nothing(world, lost, spoil, asks):
+def test_a_revision_past_a_commit_in_a_damaged_pack_has_git_fetch_nothing(world, lost, spoil):
     # refs: AC-638
     """To find the commit, git reads each one on the way to it."""
+    asks = ("brief", "SPEC-1", "--tree", "HEAD~2")
     repo = partial_clone(world, hiding_fixture(world), "partial", "blob:none")
     packs = alone(world, repo)
-    assert ask(world, repo, (asks,))[asks][0] == 0, "the revision is not answered with every object there"
+    assert ask(world, repo, (asks,))[asks][0] == 0, "the revision is not answered in the whole clone"
     commit = world.git(repo, "rev-parse", lost)
     forgotten(world, repo)
     spoil(packs[commit])

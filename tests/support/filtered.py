@@ -1,20 +1,21 @@
-"""A repository whose clones are made with a filter, so that they lack objects (ADR-29.2.5): a remote that moves on, what
-`tessr` refuses in such a clone, and the line that completes it, run as printed."""
+"""A repository whose clones are made with a filter, so that they lack objects (ADR-29.2.5): what `tessr`
+refuses in such a clone, and its one way out, a new clone."""
 
 from __future__ import annotations
 
 import json
-import os
-import shlex
-import shutil
+import re
 from pathlib import Path
 
-from support.installed import configured, decision, drop_row, edit, installed, land, run_line, with_names
+from support.installed import configured, decision, drop_row, edit, installed, land, with_names
+from support.mcp import CLIENT
 from support.scene import scene
-from support.world import Result, World, command_shim, deletable, path_first, write_lf
+from support.world import Result, World, deletable, write_lf
 
 SHALLOW = "E-CHECK-SHALLOW"
-IN_CI = "; in CI, check out with neither filter nor sparse-checkout"
+RESTART = re.compile(r"start again in a new clone, with no filter: (?:https://\S+/)?docs/user-guide-depth/020-errors-by-code\.md"
+                     r"#5-gits-store-is-damaged-start-again-in-a-new-clone(?: in Tessera's source repository)?")
+"""The one `next:` of a partial clone, whatever its mark, its remote and the git."""
 VIEW_LINES = tuple(f"+refs/tessera/{served}:refs/tessera/{held}" for served, held in (
     ("alloc/*", "fetched/origin/*"), ("reset/*", "fetched-reset/origin/*"), ("floor/*", "fetched-floor/origin/*"),
     ("cleared*", "fetched-cleared/origin*")))
@@ -30,12 +31,6 @@ syntax = "{label}. "
 """
 
 
-def completing(remote: str = "origin", *lines: str) -> str:
-    """The command that completes a clone made with a filter on `remote`, each of `lines` named in both fetches."""
-    fetch = f"git fetch --refetch --no-filter --tags {remote}" + "".join(f' "{line}"' for line in lines)
-    return f"{fetch} && {fetch} && git config --unset-all remote.{remote}.partialclonefilter"
-
-
 def team(world: World) -> tuple[Path, Path]:
     """The remote and its author's clone. The default branch cites a section that was retitled, a section and a number that
     never were, and a name whose row is gone; a picture of more than 1 KiB was drawn again, and no command reads it."""
@@ -46,7 +41,7 @@ def _built(world: World) -> tuple[Path, Path]:
     author, remote = installed(world, "author")
     for name in ("allowFilter", "allowAnySHA1InWant"):
         world.git(remote, "config", f"uploadpack.{name}", "true")
-    configured(author, NUMBERED_SECTIONS)
+    configured(author, f'{NUMBERED_SECTIONS}\n[mcp]\nclients = ["{CLIENT}"]\n')
     with_names(world, author, "Ledger")
     assert decision(world, author, "Cache", "## 1. Alpha\n\nThe first rule.\n\n## 2. Beta\n\nThe second.") == "DEC-1"
     write_lf(author / "docs/plan.md", "# Plan\n\nSee DEC-1.1.\n")
@@ -60,44 +55,16 @@ def _built(world: World) -> tuple[Path, Path]:
     return remote, author
 
 
-def moved_on(world: World, author: Path, name: str = "since") -> None:
-    """The remote after one more day: a commit on its default branch, a new branch, and a tag that no branch holds."""
-    write_lf(author / f"docs/{name}.md", f"# What came {name}\n\nSee DEC-1.\n")
-    land(world, author, f"What came {name}")
-    for kind in ("branch", "tag"):
-        world.git(author, "checkout", "-q", "--detach", "main")
-        write_lf(author / f"{name}-{kind}.txt", f"{name}, of a {kind} alone {'x' * 2000}\n")
-        world.git(author, "add", "-A")
-        world.git(author, "commit", "-q", "--no-verify", "-m", f"of a {kind}")
-        world.git(author, "push", "-q", "--no-verify", "origin", f"HEAD:refs/{'heads' if kind == 'branch' else 'tags'}/{name}-{kind}")
-    world.git(author, "checkout", "-q", "main")
-
-
-def clone_of_git(world: World, remote: Path, name: str, *options: str, lines: bool = True) -> Path:
-    """A clone that git alone made, with the lines that bring the Ledgers where `lines`, and the Ledgers fetched."""
+def clone_of_git(world: World, remote: Path, name: str, *options: str, ledgers: bool = True) -> Path:
+    """A clone that git alone made. With `ledgers`, it has the lines that bring them, and git fetched them."""
     repo = world.root / name
     world.git(world.root, "clone", "-q", *options, remote.as_uri(), str(repo))
     world.clones.append(repo)
-    if lines:
+    if ledgers:
         for line in VIEW_LINES:
             world.git(repo, "config", "--add", "remote.origin.fetch", line)
         world.git(repo, "fetch", "-q", "origin")
-    else:
-        world.git(repo, "fetch", "-q", "origin", *VIEW_LINES)
     return repo
-
-
-def worked_in(world: World, repo: Path) -> None:
-    """Work that was never pushed: a commit, a stash, a staged file, an edited one and an untracked one."""
-    write_lf(repo / "mine.txt", "mine\n")
-    world.git(repo, "add", "mine.txt")
-    world.git(repo, "commit", "-q", "--no-verify", "-m", "mine")
-    write_lf(repo / "mine.txt", "stashed\n")
-    world.git(repo, "stash", "-q")
-    write_lf(repo / "staged.txt", "staged\n")
-    world.git(repo, "add", "staged.txt")
-    write_lf(repo / "mine.txt", "edited\n")
-    write_lf(repo / "new.txt", "untracked\n")
 
 
 def lacking(world: World, repo: Path) -> set[str]:
@@ -149,40 +116,18 @@ def refused(result: Result) -> str | None:
     return found[0]["next"] if result.code == 2 and [error["code"] for error in found] == [SHALLOW] else None
 
 
+def restart(result: Result) -> bool:
+    """Whether an answer in words is the one refusal of a partial clone."""
+    told = result.out + result.err
+    line = re.search(r"^  next: (.*)$", told, re.M)
+    return (result.code == 2 and re.findall(r"\b(?:error|refused)\[(E-[A-Z-]+)\]", told) == ["E-CHECK-SHALLOW"]
+            and line is not None and RESTART.fullmatch(line[1]) is not None)
+
+
 def unread(result: Result) -> str | None:
     """The `next:` of an answer in JSON that is the one refusal of an object that git cannot read; None for any other."""
     found = errors(result) if result.code == 2 else []
     return found[0]["next"] if [error["code"] for error in found] == ["E-GIT"] else None
-
-
-def completed(world: World, repo: Path, line: str) -> None:
-    """`line`, a `next:`, run as it is printed up to what it says of CI."""
-    command, _, _ = line.partition("; in CI, ")
-    done = run_line(world, repo, command)
-    assert done.returncode == 0, f"{command}\n{done.stdout}{done.stderr}"
-
-
-def remote_of(line: str) -> str:
-    """The remote that a completing line names."""
-    words = shlex.split(line.partition(" && ")[0])
-    return words[words.index("--tags") + 1]
-
-
-def old_git(world: World) -> dict[str, str]:
-    """An environment whose git is as 2.34.1 is for a fetch: that version, and no `--refetch`."""
-    real = shutil.which("git")
-    shim = command_shim(world.root / "old-git", "git", f"""import os, subprocess, sys
-argv = sys.argv[1:]
-if "--refetch" in argv:
-    sys.exit("error: unknown option `refetch'")
-done = subprocess.run([{real!r}, *argv], stdout=subprocess.PIPE if {{"--version", "version", "-h"}} & set(argv) else None)
-if done.stdout is not None:
-    told = b"git version 2.34.1\\n" if b"git version" in done.stdout else b"".join(
-        line for line in done.stdout.splitlines(True) if b"refetch" not in line)
-    sys.stdout.buffer.write(told)
-sys.exit(done.returncode)
-""")
-    return {"PATH": path_first(shim.parent, os.environ["PATH"])}
 
 
 def checked(world: World, repo: Path, tree: str = "default", env: dict[str, str] | None = None) -> Result:
