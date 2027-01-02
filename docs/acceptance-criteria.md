@@ -4100,7 +4100,8 @@ origin`, which moves the default branch's commit C and no ref under `refs/tesser
   "commit": <C>, "counter": 1, "address": "CHORE-3", "next": <that command>}`; no ref moves;
 - `tessr system fetch` in B then exits 0, prints the default branch's move and `chores  ledger <old12>..<new12>`, and the
   next `tessr status` prints the counter 3 for `chores` and no view notice; `tessr system fetch --plan` prints `git fetch
-  --prune --no-auto-maintenance --no-write-fetch-head --end-of-options origin '+refs/heads/main:refs/remotes/origin/main'
+  --prune --no-auto-maintenance --no-write-fetch-head --no-filter --end-of-options origin
+  '+refs/heads/main:refs/remotes/origin/main'
   '+refs/tessera/alloc/*:refs/tessera/fetched/origin/*' '+refs/tessera/reset/*:refs/tessera/fetched-reset/origin/*'
   '+refs/tessera/floor/*:refs/tessera/fetched-floor/origin/*'
   '+refs/tessera/cleared*:refs/tessera/fetched-cleared/origin*'
@@ -7587,7 +7588,8 @@ of AC-306's first item, and `tessr mint adr "x"`, sent from the CLI door:
 - the relay answers every question, then exits 1 two seconds after its input is closed: the
   request answers exactly what it answers with the real git;
 - for `tessr mint adr "x"`, `found` names the phase, while or after the side effect ran, and `next:` is to read the
-  state before sending it again; after a failure in the phase after, `tessr status` shows the grant the mint made;
+  state before sending it again, then the one of AC-638 for a damaged store; after a failure in the phase after, `tessr
+  status` shows the grant the mint made;
 - no case answers exit 0 or 1, except the two of a relay that answered every question and then exited late, and after
   each case the same request with the real git answers exactly what it answers on a freshly started engine.
 
@@ -17239,8 +17241,9 @@ until the one each clause names. Each clause holds where B's last grant wrote it
   mint gives `DEC-4`.
 - **A partial clone.** B is made with `--filter=blob:none`, or `tree:0`, and its log names `S`. The mint, an adoption, a
   validation and the plan of a reset are `E-CHECK-SHALLOW`, and give no number, whether or not B holds the files of `S`.
-  The line of AC-638 run while the remote still has `S` under a ref, the mint gives `DEC-5`. Run once no ref of the
-  remote reaches `S`, each of these acts is `E-GIT`, where the log names `S` and where the search alone finds it.
+  The line of AC-638 run while the remote still has `S` under a ref, the mint gives `DEC-5`. Run once the remote has
+  thrown `S` away, it stops where the log names `S`, and each act is refused as before. Where the search alone finds
+  `S`, it ends, and each act is `E-GIT`.
 - **Thrown away.** With the log and the commit `S` gone before any grant, `git reflog expire --expire=all --all && git
   gc --prune=now`, the mint of the first clause gives `DEC-4`: nothing is left in the clone that tells it.
 - **What it costs.** In a clone of two registries, `tessr check`, `status`, `system fetch`, `sync --plan`, `sync` with
@@ -17311,26 +17314,26 @@ under `kept` and `released 0`. Each clause holds in `old` and in a fresh clone.
 
 The fixture's `tessr check` refuses a cited section that was retitled, a section that does not exist and a name whose
 row is gone. The answers are those of `check`, `find` and `brief` at the Default branch's tip, and of `check --tree` at
-an older commit. The wanted ones come from a clone that holds every object.
+an older commit. The wanted ones come from a whole clone.
 
 - **A partial clone is refused, and one line completes it.** A clone is made with `--filter=blob:none`, `tree:0` or
-  `blob:limit=1k`, then of one branch alone, then shallow, and the remote has moved on since, with a new branch. `check`
-  of each tree and the commit hook exit 2, `E-CHECK-SHALLOW`, also where the clone lacks nothing that they read, and no
-  git process fetches. Its `next:` is `git fetch --refetch --no-filter --tags origin`, twice, then `git config
-  --unset-all remote.origin.partialclonefilter`, joined by ` && `, then `; in CI, check out with neither filter nor
-  sparse-checkout`. Run as printed, it exits 0, `git rev-list --objects --all --missing=print` names no lacking object,
-  `HEAD`, the index and every file are as before, and `check` gives the wanted answers. Stopped after either fetch, it leaves the refusal, and works when run again. A shallow clone
-  is told `git fetch --unshallow` first. With git 2.34.1, `next:` is `start again in a new clone, with no filter:
-  <guide>`.
-- **Each command that gives a number or writes** is refused so there, though nothing it reads is lacking: `tessr mint`,
-  `adopt`, `sync`, `fix`, `draft stop --plan` and the plan of a reset. No Ledger ref and no file changes.
+  `blob:limit=1k`, then of one branch, then shallow, and the remote has moved on, with a new branch. `check` of each
+  tree and the commit hook exit 2, `E-CHECK-SHALLOW`, also where nothing that they read is lacking, and no git fetches.
+  The `next:` is `git fetch --refetch --no-filter --tags origin`, twice, `git rev-list --quiet --objects --all --reflog
+  --indexed-objects`, `git config remote.origin.promisor false` and `git config --unset-all
+  remote.origin.partialclonefilter`, joined by ` && `, then `; in CI, check out with neither filter nor sparse-checkout`.
+  Run so, it exits 0, no object that a ref or a log names is lacking, `HEAD`, the index and every file are as before, and
+  `check` gives the wanted answers, after a `git show` of an unknown id too. Stopped after any command, it leaves the
+  refusal, and can run again. A shallow clone is told `git fetch --unshallow` first. With git 2.34.1, or
+  `extensions.partialClone` set, `next:` is `start again in a new clone, with no filter: <guide>`.
+- **Each command that writes** (ADR-26.2.24.2) is refused so there, its `--plan` included. No Ledger ref and no file
+  changes. `tessr system fetch` and `tessr system identity` are served.
 - **A command that only reads**, `brief`, `find` or `status`, answers as in a whole clone, or is `E-GIT` with that same
   line. With a damaged pack, its `next:` is that of a damaged store.
 - **The line elsewhere.** It works from a linked worktree with a commit of its own. Of two remotes with a filter, the
-  next run names the second, and nothing is lacking after both lines. With that remote gone and its filter unset,
-  `check` answers, or is `E-GIT`.
-- **A `git clone --shared` of a partial clone** sets no filter. An object that neither holds is `E-GIT`, with the `next:`
-  of a damaged store.
+  next run names the second. Where that one is gone, the line's last two commands end the refusal. The line stops where
+  no remote gives a file of a branch's commit.
+- **A `git clone --shared` of a partial clone** has no mark: what neither holds is told as damaged.
 - **Each object in turn.** Each object of the clone's store is taken away, then left as an empty file, and the Derived
   index emptied. `check` of the working tree, of the staged tree and of the Default branch, `brief`, `find` and `status`
   each answer as with the object, or `E-GIT`, exit 2, whose `found` names the id or quotes git. The fixture is on a
@@ -17354,7 +17357,7 @@ an older commit. The wanted ones come from a clone that holds every object.
   refusal stays, start again in a new clone: <guide>`, the guide's page being its section on a damaged store. In a Scope's store, it is `delete the folder <store>,
   then run: tessr system fetch`: run so, the wanted answers follow. After each request, every file of the git directory
   outside `tessera/` holds the same bytes, and none is new.
-- **`git fsck` exits with another status than 0** on each of these damages, and with 0 in a partial clone.
+- **`git fsck` exits with another status than 0** on each of these damages.
 - **Nothing that was never pushed is left behind, and nothing is deleted.** A clone has, never pushed, a branch, a tag, a
   note, three stashes, a detached `HEAD` with a commit of its own, a file staged then edited, an untracked file, and a
   linked worktree with a commit of its own, an edited file and a staged one. Each damage above is made in what was pushed, then in the
@@ -17365,9 +17368,9 @@ an older commit. The wanted ones come from a clone that holds every object.
 - **The High-water marks come too.** The remote's Ledger is then put back to an earlier head. In that new clone, `tessr mint`
   is `E-ALLOC-REGRESSION` and grants nothing. Once the remote's Ledger is whole, it gives the next number. In Local mode,
   it gives the next number, and the old clone refuses to mint, `E-ALLOC-ABSENT`.
-- **No object is fetched, and no upkeep is started.** In a clone that was partial, completed, with more than 50 packs,
-  one of them damaged, each request is `E-GIT`. `tessr check`, `status` and the commit hook start no `git fetch`, and
-  neither they nor `tessr system fetch` start `git gc` or `git maintenance`. So it is with the commit of `HEAD`, its
+- **No object is fetched, and no upkeep is started.** In a clone that the line completed, with more than 50 packs,
+  one of them damaged, `tessr check`, `status` and the commit hook are `E-GIT` and start no `git fetch`. Neither they
+  nor `tessr system fetch` start `git gc` or `git maintenance`. So it is with the commit of `HEAD`, its
   tree or its `.tessera` tree damaged, and no configuration file in the working tree.
 - **A damaged `MERGE_HEAD`.** In a merge with a new file and an edit staged, its conflict standing or resolved,
   `MERGE_HEAD` holds `garbage`, or is empty. In each case, `tessr check --tree staged` is `E-GIT` at that file, its

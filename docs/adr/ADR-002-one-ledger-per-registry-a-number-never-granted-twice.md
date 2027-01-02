@@ -430,8 +430,8 @@ discover it at merge.
     - **Not chosen: exit 0 with a line in the engine's log.** Nobody reads that line, and the protection against a
       number given twice would be off with no word of it.
 - **`tessr system fetch` fetches the ledgers and the default branch in one run** (from a review of UG-20.1 and UG-19.2).
-  It runs, in one `git fetch --prune --no-auto-maintenance --no-write-fetch-head <remote>` (ADR-29.2.5), the refspecs
-  `tessr mint` fetches: each Ledger, the reset witnesses, the floors and the default branch (`+refs/heads/<default
+  It runs, in one `git fetch --prune --no-auto-maintenance --no-write-fetch-head --no-filter <remote>` (ADR-29.2.5), the
+  refspecs `tessr mint` fetches: each Ledger, the reset witnesses, the floors and the default branch (`+refs/heads/<default
   branch>:refs/remotes/<remote>/<default branch>`), the remote and the branch being the working tree's
   `allocator.remote` and `project.default_branch`, as every verb reads them. It then does what a mint does after its
   fetch and nothing more: each fetched Ledger head is checked against the clone's high-water mark (`E-ALLOC-REGRESSION`,
@@ -1153,9 +1153,8 @@ discover it at merge.
       Ledgers that number apart, as a fork's and its upstream's, can start with the same one. A head whose end a purge
       or a clear recorded does not count: it is judged by its counter, as a stale mark is (ADR-13.2).
     - **A head whose commit the clone holds and whose files it lacks is `E-GIT`** (ADR-29.2.5), named by git's log or
-      found by the search, and no number is given: what could not be read is never taken for absent. A clone with a
-      filter is refused before (RUL-62). Where a completed one is still refused, no ref of the remote reaches that head
-      any more, and the way out is a new clone.
+      found by the search, and no number is given: what could not be read is never taken for absent. A partial clone is
+      refused before (RUL-62). Where the files never come, the way out is a new clone.
     - **None counts while a line of Tessera's stands under another remote**, or names another remote's view, as in rule
       2: the view may then hold what that remote served. In Local mode, git's own fetch writes no Ledger, and nothing is
       looked for. A copy, next, counts in both.

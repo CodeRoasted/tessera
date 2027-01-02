@@ -1821,16 +1821,18 @@ history.
 
 A shallow clone fetched down to the Horizon is judged as a full one (UG-18.5).
 
-A partial clone, made with `git clone --filter`, is refused the same way: `remote.<remote>.partialclonefilter` says so
-in its configuration. `next:` is a line that completes it. The line downloads the clone twice, and changes none of your
-branches and files. If it stops, run it again. If it stops each time, start again in a new clone, with no filter
-(UGD-20.5). If it stops because that remote is gone, take its filter away alone: `git config --unset-all
-remote.<remote>.partialclonefilter`. If git says of a tag that it `would clobber existing tag`, the remote has another
-tag of that name: rename yours, `git tag <new name> <tag>` then `git tag -d <tag>`, and run the line again.
+A partial clone, made with `git clone --filter`, is refused the same way: git's configuration names a remote that git
+asks for what the clone lacks. `next:` is a line that completes it. The line downloads the clone twice, and changes none
+of your branches and files. Its last two commands change git's settings, so that git asks that remote no more. If the
+line stops, run it again. If it stops each time:
 
-Each command that gives a number, or writes in your files or in a Ledger, is refused there like `check`. One that only
-reads answers when the clone holds what it reads. When it does not, it is `E-GIT`, with the same `next:`. `tessr` itself
-fetches no missing object. Git still can, inside a command such as `tessr status`.
+- git says of a tag that it `would clobber existing tag`: the remote has another tag of that name. Rename yours, `git tag
+  <new name> <tag>` then `git tag -d <tag>`, and run the line again;
+- that remote is gone: run the last two commands of the line alone;
+- else the remote no longer has an object that your clone needs: start again in a new clone, with no filter (UGD-20.5).
+
+Each command that writes is refused there like `check`, `tessr setup hooks` included. One that only reads answers when
+the clone holds what it reads. When it does not, it is `E-GIT`, with the same `next:`.
 
 #### 2.11.2. The Ledger is required
 
