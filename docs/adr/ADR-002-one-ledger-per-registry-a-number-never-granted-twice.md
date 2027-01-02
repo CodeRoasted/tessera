@@ -772,8 +772,9 @@ discover it at merge.
       does. A file at a final path that is not such work is refused `E-SYNC-CONFLICT` before anything is judged.
   - A Citation of a Provisional id the `map` file holds is `E-CITE-STALE` in every tree that states no other draft of
     that id, with the rewrite to its final id, or the choice above where it has two.
-  - **A Provisional id is written in the prefix that Tessera writes** (ADR-draft-bcc7b7-1.2.2), and reads the same in each prefix of its
-    Registry, in the `map` file, a file name, a row and an argument, so a prefix change orphans no draft.
+  - **A Provisional id is written in its Registry's declared prefix.** Where an empty Registry takes another prefix, a
+    draft written under the earlier one is left behind (ADR-draft-bcc7b7-1.2.4), and its author writes the new prefix in
+    it.
   - The tree and the Ledger's `map` file are a draft's whole state; the clone records only its next `k`. A text-keyed
     row states no id, so its draft is the `adopt` line `mint --provisional` writes for it, and `tessr adopt
     --provisional` writes the same line for any candidate. Every clone that holds the line sees the draft.
@@ -878,10 +879,11 @@ discover it at merge.
     lands a declaration names it right before the adoption or the mint that ends the line, which would be refused
     (ADR-26.2.19, ADR-32.2.11). It ends the line of a Global registry whose file holds rows, since it binds them. The
     line names none for a Global registry with no row yet, and none in a tree that drafts.
-  - **Nothing else starts numbers, so nothing else asks.** A second clone reads the Ledger the first one started. A draft
-    writes none, and a Registry that only a branch declares has none until its declaration lands (ADR-1.2). A schema
-    bump, and a new prefix, title, folder or template, keep the Registry's key, so its Ledger, and a key is never renamed
-    (ADR-1.2). A Scope is read from its own repository, and has no Ledger in this one.
+  - **Nothing else starts numbers, so nothing else asks.** A second clone reads the Ledger the first one started. A
+    draft writes none, and a Registry that only a branch declares has none until its declaration lands (ADR-1.2). A
+    schema bump, and a new title, folder or template, or a new prefix before the first number, keep the Registry's key,
+    so its Ledger, and a key is never renamed (ADR-1.2). A Scope is read from its own repository, and has no Ledger in
+    this one.
   - **A Ledger is put back on the same word** (AC-627). What a clone can put back is the head it last saw.
     From a clone that was behind, that head is an old one, and the next grant gives again what the others saw given.
     Nothing in the clone shows it, so no line prints that push. `tessr setup converge` and `tessr draft stop` ask, for

@@ -827,9 +827,7 @@ On a fixture whose default branch `main` binds `ADR-5` at `docs/adr/old.md`, cit
   `relink an entry whose file is gone, or that is pending; to see its state: tessr resolve ADR-5`. A `relink` line naming
   `ADR-99`, never granted, or `FOO-1`, of no declared Registry, is `E-MOVES-LINE` at its line. A `relink` line naming
   an Entry of the Global registry is inert: a Global entry is bound by its names, never by a locator, so the line
-  binds nothing, gives no finding and changes no verdict. In a Registry `memos` whose prefix changed from `MEMO` to
-  `NOTE`, `tessr relink MEMO-3 docs/memos/q3.md` does what
-  `tessr relink NOTE-3 docs/memos/q3.md` does, and writes the same line (decided, not built; AC-282).
+  binds nothing, gives no finding and changes no verdict.
 
 ## AC-29 — Retire
 
@@ -2585,16 +2583,6 @@ tree declaring it as a File registry `docs/acceptance-criteria.md` with level-2 
     `tessr fix confirm AC-14.beta` is refused `E-CONFIRM-STATE`; `tessr fix renumber AC-14.beta=AC-14.gamma` then records
     the line `section`, `AC-14.beta`, `Beta`, `AC-14.gamma`, `Gamma` and, as its `<body>`, the body hash of `## Beta` as
     written in `AC-14.md` before the commit;
-- **a prefix change and the change of kind**:
-  - with the working tree also declaring `acceptance` under the prefix `REQ`, `registry migrate acceptance`, with
-    `--plan` and without, exits 1 with `E-MIGRATE-STATE` located at
-    `.tessera/registries.toml#registries.acceptance.prefix`, its `next:` `land the prefix change alone first, then
-    plan again`, and leaves the working tree, the git index and every ref byte-unchanged; so does the same prefix
-    committed on a branch that the default branch does not hold;
-  - with `REQ` landed on the default branch and not converged, and the Entry files still headed `# AC-<n> —
-    Criterion <n>`, the plan writes every row as `## REQ-<n> — Criterion <n>`, the old id dropped from its title,
-    and the staged tree binds all 30 Entries; `AC-14.md` headed `# AC-14: Criterion 14` instead gives the same row
-    `## REQ-14 — Criterion 14`.
 
 ## AC-127 — A Temporary registry's removed entries
 
@@ -2656,15 +2644,13 @@ On a fixture whose default branch declares a registry `plan` (prefix `PLN`, entr
   holds no commit beyond its first, no row and no `refs/tessera/reset/<key>/*` ref, the facts held in refs by which
   `tessr ledger purge` leaves no floor; any other undeclared Ledger's message reads `the registry <key>, no longer declared, whose
   ledger refs/tessera/alloc/<key> granted its ids`;
-- **One prefix, one owner.** A Ledger owns a prefix when it held a number while that prefix was the last line of its
-  `prefixes` file, granted under it or before. With `adr` declaring `IDL` and holding `IDL-1`, cited in `docs/note.md`, and
-  the empty undeclared Ledger of `idle` recording `IDL`, `tessr setup converge` and `tessr mint adr` accept `adr`. The same
-  holds where the empty Ledger is `abeyant`'s, a key that sorts before `adr`. `idle` declared again under `IDX` passes, and
-  `tessr mint idle` returns `IDX-1`. `IDL-1` stays `adr`'s, whatever prefix `adr` takes next and whatever `idle` gives.
+- **One prefix, one Registry.** With `adr` declaring `IDL` and holding `IDL-1`, cited in `docs/note.md`, and the empty
+  undeclared Ledger of `idle` recording `IDL`, `tessr setup converge` and `tessr mint adr` accept `adr`. The same holds
+  where the empty Ledger is `abeyant`'s, a key that sorts before `adr`. `idle` declared again under `IDX` passes, and
+  `tessr mint idle` returns `IDX-1`.
 - **check and convergence agree.** For every configuration of this criterion, `check --tree staged` refuses
   `E-CONVERGE-PREFIX` at a key, with a message, exactly when `tessr setup converge` refuses it at that key, with that
-  message, once that configuration has landed, but for the question on older words, which `check` alone asks
-  (AC-draft-bcc7b7-2). `check` runs these refusals on every Judged tree, `--tree default`
+  message, once that configuration has landed. `check` runs these refusals on every Judged tree, `--tree default`
   and `--tree HEAD` included: a default branch already in a refused state fails `check`, and so CI, with the
   refusal convergence gives.
 
@@ -2790,12 +2776,11 @@ file, whose README also links an Entry's path), an image in the storage director
 
 On a fixture whose remote holds the floor `refs/tessera/floor/PLN` at 7,
 a withdrawn registry `old` recording the prefix `OLD`, and a declared registry `adr` (prefix `ADR`, counter 2)
-whose Ledger also records its former prefix `DEC`:
-- `adr` switching its prefix to `PLN` is refused `E-CONVERGE-PREFIX` by `setup converge` and by `mint adr`,
-  naming `refs/tessera/floor/PLN` and 7, and no Ledger commit is written;
-- `adr` switching to `OLD` is refused `E-CONVERGE-PREFIX` naming `refs/tessera/alloc/old`;
+whose Ledger also records an earlier prefix `DEC`, as a build that let a prefix change left it:
+- `adr` declaring `PLN`, `OLD` or `DEC` is refused `E-CONVERGE-PREFIX` by `setup converge` and by `mint adr`, its
+  `next:` the one of AC-282, and no Ledger commit is written;
 - a new registry `notes` declaring the prefix `DEC` is refused `E-CONVERGE-PREFIX` naming
-  `refs/tessera/alloc/adr`; `adr` switching back to `DEC` is accepted;
+  `refs/tessera/alloc/adr`;
 - a declared registry `empty` whose Ledger has granted no number, switching to `PLN`, converges with one
   commit recording `PLN` and counter 7, and its first mint returns `PLN-8`.
 
@@ -3969,9 +3954,8 @@ cannot be named, so no chain closes on itself.
   `next: tessr brief DEC-12`.
 - **Unchanged.** `tessr retire DEC-4 --by DEC-12` again prints `unchanged`, exits 0 and writes no Ledger commit.
 - **No reason.** `tessr retire DEC-4 --by DEC-15 --reason "<text>"` exits 1 with `E-CLI-USAGE`, nothing written.
-- **Across a prefix change.** With the prefix of `DEC` changed to `ADR`, landed and converged, the `superseded`
-  line `4\tDEC-12` written before it: `resolve ADR-4` answers the chain `ADR-12`, and `tessr retire
-  ADR-4 --by ADR-12`, and `--by DEC-12` (decided, not built; AC-282), prints `unchanged`.
+- **Under an earlier prefix.** Where the Ledger of `ADR` records `DEC`, then `ADR`, and its `superseded` line reads
+  `4\tDEC-12`, `resolve ADR-4` answers the chain `ADR-12`.
 - **No live document retired.** No refusal of `retire --by`, and no `next:` of one, tells the user to retire a
   successor: a wrong successor is corrected by the correction above, and for a successor that is not bound,
   `E-RETIRE-BY`'s `next:` is `land the successor on the default branch first, or correct its address`.
@@ -6384,7 +6368,6 @@ file, in an untracked text file, in markdown code, in a link's destination and i
   only when its text cites the draft beyond its first line: the id line sync rewrites is its declaration, no
   Citation. Listed, it is named at its new path, the template's rendering of its final id, where the rewrite lands.
 - After `git add -A`, `tessr check --tree staged` refuses none of those Citations.
-- An id in a former prefix is no finding, and `tessr sync` leaves its prefix as written (decided, not built; AC-282).
 
 In AC-278's fixture, with a Citation of a section that moved exactly (refused `E-CITE-STALE`) and one covered by a
 line of the tree's moves file, `tessr sync` rewrites both to the Address their lineage proves, byte for byte as `tessr
@@ -6410,13 +6393,8 @@ In AC-275's fixture, in a clone that has fetched the Ledger of `adr` after anoth
 - `tessr resolve DEC-draft-<c6>-3` and `tessr brief DEC-draft-<c6>-3` in the working tree of a clone that holds the
   draft's file answer that file, state `draft`, exit 0; in a tree no draft of which states the id, `resolve` exits 1
   with `E-RESOLVE-PENDING`, its `found` `no draft of this tree states it`, never `no document yet`;
-- **after a prefix change** of `adr` from `DEC` to `ADR`, landed and converged, with `DEC-draft-<c6>-1` recorded in
-  the `map` file as `DEC-2` and `DEC-draft-<c6>-5` not recorded (decided, not built; AC-282): each draft reads in either
-  prefix, in a Citation, a first line, a file name, a row and an argument. `DEC-draft-<c6>-1` is `E-CITE-STALE` with the one
-  rewrite `ADR-2`, and `tessr sync` grants `DEC-draft-<c6>-5` the next number of `adr` and writes it in `ADR`. A later `mint
-  --provisional adr` returns an `ADR-draft-` id; a line of `.tessera/moves` written in `DEC`, a `draft` line naming
-  `DEC-draft-<c6>-5` among them, is read as written in `ADR`, left byte-unchanged on disk by `sync` and by every
-  rewrite, and `check` refuses no line of the moves file for its prefix;
+- **under an earlier prefix**, the Ledger of `adr` recording `DEC`, then `ADR`, and its `map` file `DEC-draft-<c6>-1` as
+  `DEC-2`: a Citation of `ADR-draft-<c6>-1` is `E-CITE-STALE` with the one rewrite `ADR-2` (decided, not built; AC-282);
 - a text-keyed row of `notes` that an `adopt` line of the moves file names produces no finding under `--tree
   worktree`, and under `--tree HEAD` it is `E-ENTRY-UNREGISTERED` with `next: tessr sync`, the same bytes in both
   clones; the same row with no `adopt` line has the question of AC-685.
@@ -6605,45 +6583,41 @@ Ledger commit messages written from now on follow it, the stamp they quote inclu
 `retire "<name>": 1 citation in 1 file at worktree at <HEAD>, 1 path differs`. A Ledger commit already written keeps
 its bytes.
 
-## AC-282 — A changed prefix is a second name of its Registry, and a Registry's key is permanent
+## AC-282 — Once a Registry has given a number its prefix never changes, and its key never does
 
-*The guard* and *A Registry's key is permanent* are built. Every other clause is decided and not built (ADR-draft-bcc7b7-1.2.2).
+*The guard* and *A Registry's key is permanent* are built. Every other clause is decided and not built
+(ADR-draft-bcc7b7-1.2.2).
 
-The Default branch declares `adr` (prefix `ADR`, folder `docs/adr`, `file_name = "{PREFIX}-{n}.md"`), which holds
-`docs/adr/ADR-1.md`, its first lines `# ADR-1 — First` and `## 1. Alpha`, and the File registry `rul` (prefix `RUL`) of
-`docs/rulings.md`, which holds `## RUL-1 — One`. `docs/c.md` reads `See ADR-1.1 and RUL-1.` All is fetched and green.
+The Default branch declares `dec` (prefix `DEC`, folder `docs/dec`), which gave `DEC-1`, and `run` (prefix `RUN`),
+converged, which gave no number. `docs/c.md` reads `See DEC-1.` and `ISO-1 says so.` All is fetched and green.
 
-- **A change of prefix touches no line.** With `prefix = "DEC"` staged for `adr`, `check --tree staged` exits 0, and
-  `tessr fix --plan` plans nothing. Once it has landed and `tessr setup converge` has run, the Ledger's `prefixes` reads
-  `ADR` then `DEC`, and `check --tree HEAD` exits 0.
-- **Both prefixes are one Entry.** From then on, `ADR-1`, `DEC-1`, and the same two with `.1`, each give exit 0 in a
-  tracked file. `tessr resolve` and `tessr brief` of either give the same answer, which names `DEC-1`. `tessr brief DEC-1`
-  lists `docs/c.md` under `cited by`, and so do `citers`, the Prompt hint, the language server and the exported graph.
-- **Where Tessera reads a number.** `docs/adr/ADR-1.md` keeps its name, its first line and its number, and `## RUL-1`
-  keeps its own after `rul` takes the prefix `RL`. `tessr mint adr` writes `docs/adr/DEC-2.md`. `tessr adopt --plan` of a
-  file named `ADR-2.md` is refused `E-ADOPT-NUMBER-TAKEN`.
-- **Tessera writes the landed prefix.** On a branch that declares `DEC` and has not landed, `tessr mint adr` writes
-  `ADR-2`. With the change taken back there, every id that a command wrote still reads. On a branch left before `DEC` landed
-  it writes `ADR-2` too, and the merge asks nothing.
-- **A line keeps its prefix when its section moves.** With `DEC` landed, a section put above `Alpha`, and `tessr fix` run,
-  `docs/c.md` reads `ADR-1.2`. With the prefix changed and the section put above in one commit, it reads the same, and the
-  line means `Alpha` all along.
-- **Changed on request.** `tessr fix prefix ADR=DEC` writes `DEC-1.1` in `docs/c.md` and `# DEC-1 — First` in the page. It
-  leaves each file name, code span and history file as it is. `--plan` prints the same and writes nothing. It is refused
-  `E-RENUMBER-SOURCE` where `ADR` is no name of a Registry, and `E-RENUMBER-TARGET` where `DEC` is not one of the same
-  Registry that its Ledger recorded, its `next:` the landing of the change, or `tessr setup converge`. It writes nothing
-  while the configuration is refused, and leaves an id that names two readings as it is.
-- **A change taken back.** On a branch, `DEC` is declared and `DEC-1` written and committed, then the prefix is `ADR`
-  again. Each id under `DEC` in the tree, `DEC-1.2` that no commit holds yet included, is refused `E-CITE-STALE`, its
-  `expected` in `ADR`. `tessr fix` writes them, and `check` then exits 0.
-- **The guard.** A prefix that another Ledger guards (ADR-1.2) is refused `E-CONVERGE-PREFIX` at
-  `registries.adr.prefix`, by `check` and by convergence, and a switch back to `ADR` is accepted. Each `TERM-1` of a
-  Global registry whose prefix changed is still refused `E-CITE-NAME-NUMBER` (AC-432).
-- **A Registry's key is permanent.** A staged configuration that renames `[registries.adr]` to `[registries.decisions]`,
-  under any prefix of `adr`, exits 1 with `E-CONVERGE-PREFIX` at `registries.decisions.prefix`. Its message says `a
-  registry's key is permanent: adr names the ledger refs/tessera/alloc/adr that granted its numbers`, and its `next:` is
-  `keep [registries.adr], and change its prefix, title, storage or forms under that key`. Nothing else is judged, and it
-  is never `E-CHECK-LEDGER`.
+- **After the first number.** With `prefix = "LAW"` staged for `dec`, `check --tree staged` exits 1 with one finding,
+  `E-CONVERGE-PREFIX` at `registries.dec.prefix`: `the registry dec gave numbers under DEC, so its prefix no longer
+  changes`. Its `next:` is `write prefix = "DEC" under registries.dec; for ids under LAW: declare a new registry, and
+  move the documents to it`. Landed all the same, `tessr setup converge` and `tessr mint dec` refuse it so, and write no
+  Ledger. With `DEC` written back, each exits 0.
+- **So it is** for the prefix `ISO`, which older words hold, for a Registry whose entries are all retired,
+  for one declared again under its key, and for the Global registry, at `global.prefix`.
+- **Before it.** With `prefix = "GO"` for `run`, `check` exits 0. Landed, `tessr setup converge` runs, the Ledger's
+  `prefixes` reads `GO` alone, and `tessr mint run` gives `GO-1`. Another Registry may then take `RUN`.
+- **A branch that is behind.** The branch left while `run` was declared `RUN`. Once `GO-1` is given, `check` on that
+  branch gives this refusal, its `next:` beginning `write prefix = "GO" under registries.run`. With that line written it
+  exits 0.
+- **A clone that is behind.** In a clone that has not fetched the change to `GO`, `tessr mint run` may give `RUN-1`. The
+  Default branch is then refused, its `next:` beginning `write prefix = "RUN"`, and no other Registry may take `RUN`.
+- **The way to another prefix.** The steps of UG-16.4, run as written on `dec` with three documents and a line that
+  cites each, end with `tessr check` at exit 0, each document under `LAW` with its number, `DEC-1` retired, and `LAW-4`
+  the next id.
+- **A Ledger that records several prefixes.** That of `dec` records `OLD`, then `DEC`, with a file still named
+  `OLD-1.md`, and a row, a successor, a draft and a `section` line of the Moves file written under `OLD`. `check` exits
+  0 with nothing changed, each is `dec`'s, and the next mint is a `DEC` one. `OLD-1` written in a text is refused
+  `E-CITE-UNKNOWN`, its `next:` `write DEC-1, or write it as code`.
+- **The guard.** A Registry with no number that declares a prefix that another Ledger guards (ADR-1.2) is refused
+  `E-CONVERGE-PREFIX` at its `prefix` key, by `check` and by convergence.
+- **A Registry's key is permanent.** A staged configuration that renames `[registries.dec]` to `[registries.decisions]`,
+  exits 1 with `E-CONVERGE-PREFIX` at `registries.decisions.prefix`. Its message says `a registry's key is permanent:
+  dec names the ledger refs/tessera/alloc/dec that granted its numbers`, and its `next:` is `keep [registries.dec], and
+  change its title, storage or forms under that key`. Nothing else is judged, and it is never `E-CHECK-LEDGER`.
 
 Two clones with one tree, one set of Ledger heads and one configuration print the same bytes.
 
@@ -8301,10 +8275,8 @@ tool called as AC-332 calls them:
   no `hint` item names `ADR-1`, by its Address, its title or a near match, and the answer to a text naming its title
   equals the answer of a file exported from a tree where `ADR-1` was never minted;
 - `tools/list` holds no `lookup`;
-- on a copy of the fixture whose `tasks` prefix was changed from `JOB`
-  to `ITEM`, `hint` of `JOB-1` answers `ITEM-1` as of `ITEM-1`, as the clone does (decided, not built; AC-282), and
-  of `JOB-9` one `unresolved` item whose `why` is `E-KB-ABSENT`'s reason; no answer says that no Registry has the
-  prefix `JOB`; `ADR-001`, under each cite policy, answers as the clone answers it;
+- no answer says that no Registry has the prefix of a span; `ADR-001`, under each cite policy, answers as the clone
+  answers it;
 - `hint` of `adr-1` and of `ADX-3` answers the near items the clone
   gives, each a node the file shows; over a view that withholds `ADR-2`, `hint` of `adr-2` answers one `unresolved`
   item whose `why` is `E-KB-ABSENT`'s reason, and no near item;
@@ -8472,8 +8444,6 @@ On a directory registry `adr` (`file_name = "{n:03}-{title}.md"`) holding `006-a
   in ADR-6`, its `next:` `write ADR-6 in this heading's label, or move the section to ADR-7`;
 - refused `E-CONFIG-SCHEMA` at `…labels[0].syntax`, format `tessera-label-syntax`: `"{id}{label}"`,
   `"{id}.{n}.{label}"`, `"{PREFIX}-{id}.{label}"`, `"{id}.{title}"` and `"{id}. "`;
-- after the prefix changes from `ADR` to `DEC`, the heading `## ADR-6.D1 — Keep the index` in the Entry now `DEC-6` is
-  labelled `DEC-6.D1`;
 - an earlier schema's configuration holding `{id}` or `unlabelled` is refused as that schema's, and the bump may carry
   them;
 - refused `E-CONFIG-SCHEMA` too: `"{PREFIX}.{label}.{n}"`, a `{label}` between two identity fields;
@@ -9364,9 +9334,6 @@ On a fixture registry `dn` (`file_name = "{PREFIX}-{n:03}.md"`) whose adoption r
   findings in `check`'s order, `DN-001`'s with its one rewrite `DN-1` and `"planned": false`, `DN-002`'s with
   `"planned": true`, `DN-003`'s with both rewrites and `"planned": false`;
 - `tessr fix` rewrites `DN-002` alone, and the next `tessr check` reports no `E-CITE-REMOVED`;
-- with the Registry's prefix changed from `DN` to `NOTE` (decided, not built; AC-282), `DN-1` in a markdown file's body is
-  the `E-CITE-REMOVED` of `NOTE-1`, and neither `DN-2` nor the title heading of the retired Entry, `# DN-3 — Note 3` in
-  `docs/dn/DN-003.md`, is a finding;
 - the same `DN-001` in a YAML file ends its `next:` with `if it is a fixture, write tessr:ignore <reason> on its line,
   or list its file in citations.exclude` in place of the code-span clause;
 - every `next:` of this criterion passes the error-shape criterion's form: each command ends its clause.
@@ -9552,10 +9519,7 @@ On a fixture in Local mode, its registry `dn` granting `DN-2`, titled `Second`, 
   here: CR-5 (no registry here has the prefix CR), UTF-8 (no registry here has the prefix UTF)` and which holds no
   `systemMessage`;
 - a prompt holding no address-shaped span and matching nothing prints nothing;
-- a prompt naming 60 unresolved spans gives a note of at most 1 024 bytes, its last line ending ` (+<k> more)`;
-- with `dn`'s prefix changed to `NOTE` in a commit of its own, landed and converged, `tessr system hint "read DN-2 and
-  DN-1"` prints `NOTE-2 "Second"` as an item and the line `- not resolved here: DN-1 (removed by <c12>)` (decided, not built;
-  AC-282), and `--hook claude-code` on it ends its `systemMessage` with `; not resolved: DN-1`.
+- a prompt naming 60 unresolved spans gives a note of at most 1 024 bytes, its last line ending ` (+<k> more)`.
 
 ## AC-381 — A commit that repairs a configuration the default branch holds broken passes the hook when its own configuration validates
 
@@ -10675,9 +10639,7 @@ On the names fixture, with `ADR-1`'s file and a file `src/x.py` writing, in this
 - an entry of `.tessera/ignore.toml` whose `code` is `E-CITE-NAME-NUMBER` is refused `E-IGNORE-CODE`, exit 1, at its
   `code` key;
 - with `ADR-1`'s file listed in `citations.history`, its tokens are listed under `history` with the code
-  `E-CITE-NAME-NUMBER` and are no finding, and `src/x.py`'s still are;
-- after the prefix is changed to `TERM` in its own commit, a token `NAME-1` written then is refused
-  `E-CITE-NAME-NUMBER` with the same `next:`, never `E-CITE-STALE`.
+  `E-CITE-NAME-NUMBER` and are no finding, and `src/x.py`'s still are.
 
 ## AC-433 — What a person reads names a declared name by the name, never by its number
 
@@ -11658,8 +11620,7 @@ with a section `2` and a label `decision`, and `ADR-12`, and whose `docs/notes.m
   prose cites `ADR-12`;
 - every finding on a padded token names the token as written and the Address it reads: after its section moved, the
   `E-CITE-STALE` of `ADR-005.2` names `ADR-005.2` and `ADR-5.2`;
-- `tessr fix --plan` plans no rewrite; after the prefix changes from `ADR` to `DR`, `ADR-005` reads as
-  before, and `tessr fix prefix ADR=DR` writes `DR-005` (decided, not built; AC-282); `tessr fix renumber` of section `2` to `3` rewrites `ADR-005.2` to `ADR-005.3`;
+- `tessr fix --plan` plans no rewrite; `tessr fix renumber` of section `2` to `3` rewrites `ADR-005.2` to `ADR-005.3`;
 - with `cite_policy = "strict"` on `adr`, every verdict above is today's: `ADR-005` is `E-CITE-PADDED` with `next:
   tessr fix`, `ADR-05` and `ADR-0005` are `E-CITE-WIDTH`, and `tessr brief ADR-005` exits 1 with `E-RESOLVE-ADDRESS`;
 - `cite_policy = "loose"` is refused `E-CONFIG-SCHEMA` at its key; `global.cite_policy = "strict"` is accepted, and
@@ -12995,9 +12956,7 @@ On a fixture whose Registry `proposals` (prefix `SE`, template `{n:04}-{title}.m
   the LSP door, and in the Knowledge base file: a search of those outputs for `SE-` followed by fewer than four digits
   finds only text quoted from the document and the tokens a rewriter plans from it, which keep their digits as
   written;
-- on a variant where `OLD` is a Former prefix of `proposals` and a document writes `OLD-296` and `OLD-0296`, `tessr
-  check` refuses neither, and `tessr fix prefix OLD=SE` writes `SE-296` and `SE-0296` (decided, not built; AC-282); a finding
-  that names the Entry, and a `next:` that names it as a command's argument, write `SE-0296`;
+- a finding that names the Entry, and a `next:` that names it as a command's argument, write `SE-0296`;
 - `tessr check` names a token `SE-0999` of no Entry as `SE-0999`, and exits 1 for it alone: neither `SE-296` nor
   `SE-0296` is a finding, and `tessr fix --plan` plans no rewrite of either;
 - `tessr mint proposals "Next"` prints `SE-0297` and writes `proposals/0297-next.md`; a draft of the Registry,
@@ -13375,12 +13334,10 @@ where a markdown document writes, in prose, `E0277`, `E0277.examples`, `E0999`, 
 - on a variant without `id_width`, a document's `E277` cites the Entry 277, its `E0277` cites nothing, and every id
   is printed without leading zeros;
 - a text file read whole that writes `E0277.rs` is refused `E-CITE-SECTION` for it;
-- on a variant where `ERR` is a Former prefix of `errors` and a document writes `ERR0277` and `ERR277`, `tessr
-  check` refuses neither, and `tessr fix prefix ERR=E` writes `E0277` and leaves `ERR277` (decided, not built; AC-282);
 - the Ledger of the fixture is byte for byte the Ledger of the same fixture without the key;
-- `id_separator = ""` is refused `E-CONFIG-SEMANTIC` on a Registry of prefix `H2`, on one that has a Former prefix
-  `H2`, on the Registry `E` of a configuration that also declares a prefix `E1`, and beside `cite_policy = "strict"`;
-  `id_separator = "_"` is refused `E-CONFIG-SCHEMA`, and so is the key in `[global]`;
+- `id_separator = ""` is refused `E-CONFIG-SEMANTIC` on a Registry of prefix `H2`, on the Registry `E` of a
+  configuration that also declares a prefix `E1`, and beside `cite_policy = "strict"`; `id_separator = "_"` is refused
+  `E-CONFIG-SCHEMA`, and so is the key in `[global]`;
 - on a fixture with no configuration whose files write five tokens of `E` without a separator and one with a dash,
   `tessr setup declare errors --prefix E` writes `id_separator = ""` and prints the line that begins `ids: written
   without a separator`; with one token without a separator and five with a dash it writes no `id_separator` line;
@@ -13400,10 +13357,6 @@ markdown document writes `NOTE-12`, `NOTE12`, `NOTE-012`, `NOTE012`, `NOTE7` and
 - `tessr brief NOTE12` and `tessr brief NOTE-12` print the same bytes, which name the Entry `NOTE-12`; `tessr mint
   notes "Next"` prints `NOTE-13`;
 - `tessr fix --plan` plans no rewrite, and after `tessr fix` every file of the fixture is byte for byte what it was;
-- on a variant where `OLD` is a Former prefix of `notes` and a document writes `OLD12` and `OLD-012`, `tessr check`
-  refuses neither, and `tessr fix prefix OLD=NOTE` writes `NOTE12` and `NOTE-012` (decided, not built; AC-282);
-- after `tessr registry migrate` gives the Registry the prefix `MEMO`, the document's tokens read `MEMO-12`,
-  `MEMO12`, `MEMO-012`, `MEMO7` and `MEMO12.intro`, and its `NOTE012` is unchanged;
 - on a variant that also declares `id_separator = ""`, the same tokens are read, `tessr brief NOTE-12` names the
   Entry `NOTE12`, and the next mint prints `NOTE13`;
 - which configuration reads the keys: on a variant whose Default branch declares neither key, a branch that adds
@@ -13830,9 +13783,6 @@ comment `# see ADR 7`:
 - in the LSP door, the semantic token of `ADR 29.2` is one range from its `A` to its last `2`; a hover requested at
   the column of its space answers for `ADR-0029.2`; the server's completion trigger characters are `-` and `.`;
 - `tessr fix --plan` plans no rewrite, and after `tessr fix` every file of the fixture is byte for byte what it was;
-- on a variant where `DEC` is a Former prefix of `adr` and the document writes `DEC 29`, `tessr check` does not
-  refuse it, and `tessr fix prefix DEC=ADR` writes `ADR 29` (decided, not built; AC-282); after `tessr registry migrate` gives the
-  Registry the prefix `REC`, the document's tokens read `REC 7`, `REC 29`, `REC 0029`, `REC 29.2` and `REC-29`;
 - on the fixture without the key, no token with a space is a Citation or a finding, `tessr check` exits 0, and
   `tessr brief "ADR 29"` is refused, the first of the refusal's suggestions being `ADR-0029`;
 - which configuration reads the key: on a variant whose Default branch declares no `cite_separator`, a branch that
@@ -16780,7 +16730,7 @@ order, the Global registry last. No ref of the remote moves, and no file is writ
   first finding as its `notice[ledger]`.
 - **What starts nothing asks nothing.** At a terminal, on `U`: `tessr init` in a second clone; `tessr mint --provisional`
   and `tessr draft start`, in a clone of `M` too; on a branch that declares a Registry, the commit, `tessr check` and
-  `tessr draft stop`; and `tessr setup converge` after a schema bump, after a new prefix, title, folder and template of
+  `tessr draft stop`; and `tessr setup converge` after a schema bump, after a new title, folder and template of
   `adr`, and after a `[project] scope`. A repository in Local mode, its ledgers started, then given an empty remote and
   set to use it, publishes them with `tessr setup converge` and is asked nothing.
 - **Known to be taken.** With `U` added to the clone of `M` as `upstream`, the refusal's `next:` is `git remote rename
@@ -17186,7 +17136,7 @@ A remote's `main` declares `adr` (prefix `DEC`, `file_name = "{PREFIX}-{n}.md"`)
 `old` fetched it then, and runs each command below without another fetch. "Kept" means that the plan prints the number
 under `kept` and `released 0`. Each clause holds in `old` and in a fresh clone.
 
-- **A prefix changed.** Another clone lands the prefix `REC`, the two files moved to `REC-1.md` and `REC-2.md`, and
+- **A template changed.** Another clone lands `file_name = "R{n}.md"`, the two files moved to `R1.md` and `R2.md`, and
   records both moves by `tessr sync`. In `old`, `tessr ledger reset adr --plan` prints `kept 2`, `released 0` and
   `nothing to reset`, as in a fresh clone, and its `configuration:` line names the commit at which the remote's `main`
   stands. The plan moves no ref of `old`, `refs/remotes/origin/main` included.
@@ -17227,7 +17177,7 @@ under `kept` and `released 0`. Each clause holds in `old` and in a fresh clone.
   prints `kept DEC-3: its path holds 3 (docs/adr/chapter-3.md)` and the same for `DEC-4`. It prints no such line for a
   file that the template numbers. `--json` lists both under `kept_by_path`, the first as `{"id": "DEC-3", "number": 3,
   "path": "docs/adr/chapter-3.md"}`.
-- **A landing between the plan and the apply**, of the prefix change or of `README.md` alone: the apply exits 1 with
+- **A landing between the plan and the apply**, of the template change or of `README.md` alone: the apply exits 1 with
   `E-RESET-MOVED`, its `next:` naming the plan again, and no ref of the remote moves. So it is for a landing between the
   apply's own reads and its push. Planned again, the apply exits 0 where the plan has something to do.
 - **Offline**, the plan and the apply each exit 2 with `E-ALLOC-REMOTE`, their `next:` ending `once it answers, run it
@@ -17818,14 +17768,14 @@ the withheld things alone, each form below written at each place below gives equ
 - **A withheld file that is gone or moved**: the path its Ledger row records is read for as its path in the tree is,
   whether the withheld Entry is removed, retired or followed; and under `redact`, the title of a withheld Entry the
   tree no longer holds is its last text's.
-- **Under `redact`, a word too**: the withheld Address, padded or not and in any case, in a former prefix of its
-  Registry, as `priv 1`, `PRIV  1`, `PRIV #1` and `PRIV1`, in `feature-PRIV-1` and `fix_PRIV-1`, and as `::PRIV-1`, and
-  `ACME::PRIV-1` where this repository's scope is `acme`; the withheld name `Falcon Wing`, a name it had and has no
-  more, and `#falcon-wing`; the title `Acquire Initech` and its slug `acquire-initech`. Each as written, and as
-  `Falcon *Wing*`, `Fal**con** Wing`, `Falcon <b>Wing</b>`, `Falcon<br>Wing`, `Falcon [Wing](https://example.org)`,
-  `[Falcon](https://example.org) Wing`, `[Falcon][r] Wing`, `Falcon&#32;Wing`, `A["Falcon\nWing"]` in a diagram's fence,
-  `PRIV-<b>1</b>`, over two lines, over two lines of a quote, and in code over two lines. A withheld title that holds
-  markup, `See [the plan](x.md)`, is found written `See the plan`, as itself, and as its anchor `#see-the-plan`.
+- **Under `redact`, a word too**: the withheld Address, padded or not and in any case, as `priv 1`, `PRIV  1`, `PRIV #1`
+  and `PRIV1`, in `feature-PRIV-1` and `fix_PRIV-1`, and as `::PRIV-1`, and `ACME::PRIV-1` where this repository's scope
+  is `acme`; the withheld name `Falcon Wing`, a name it had and has no more, and `#falcon-wing`; the title `Acquire
+  Initech` and its slug `acquire-initech`. Each as written, and as `Falcon *Wing*`, `Fal**con** Wing`, `Falcon
+  <b>Wing</b>`, `Falcon<br>Wing`, `Falcon [Wing](https://example.org)`, `[Falcon](https://example.org) Wing`,
+  `[Falcon][r] Wing`, `Falcon&#32;Wing`, `A["Falcon\nWing"]` in a diagram's fence, `PRIV-<b>1</b>`, over two lines, over
+  two lines of a quote, and in code over two lines. A withheld title that holds markup, `See [the plan](x.md)`, is found
+  written `See the plan`, as itself, and as its anchor `#see-the-plan`.
 - **Under `redact`, a Registry the view shows nothing of**: `Secret deals`, the title of the Registry `deals` stored in
   `docs/deals`, and `docs/deals/` are refused; `deals` in a sentence exports, and so does `Secret deals archive`, the
   title of a shown Registry.
@@ -18292,19 +18242,8 @@ On the fixture of AC-648, in each of its three kinds of place, clone a alone. `C
   of them edited, or both, each title kept: `check` gives the two `E-ENTRY-UNBOUND` of AC-28, and no finding of
   AC-648 nor notice. `COIN-2.md` moved to `beta.md` and "Omega" written at `COIN-2.md`, in one commit or in
   two: the choice of AC-28 for a text left beside its home stands alone, with no notice.
-- **A configuration that changes.** The Registry's prefix or its path changes, or a table's title column, in a commit
-  that also changes a landed document's title: `check` exits 0 on the branch and once landed. Under a new prefix, each
-  id in the text changes with it, and the folder's files keep their names.
-- **Minted under a prefix that has not landed.** On a branch that changes the prefix to `MON`, `tessr mint coins
-  "Gamma"` writes `COIN-3`. `check` refuses it `E-CITE-STALE` with `next: tessr fix`. After `tessr fix`, the document
-  reads `MON-3`, and `check` exits 0 on the branch and once landed, the counter of `coins` still 3.
-- **Files renamed with the prefix.** In the folder, that commit also renames each `COIN-<n>.md` to `MON-<n>.md`. That is
-  a move and an edit in one step, refused as in AC-26. The `next:` at `MON-1.md` is `tessr relink MON-1
-  docs/coins/MON-1.md`; at `MON-2.md`, retitled, that relink is the first action of the choice. Each run once, as
-  printed, and committed, `check` exits 0 on the branch and once landed, and `tessr sync` then deletes the lines.
-- **Asked under a new prefix.** In each kind of place, the branch changes the prefix to `MON` and the title of `COIN-3`,
-  then its author squashes it. The relink that `check` prints, `tessr relink MON-3 <its place>`, is accepted as printed.
-  `check` then exits 0 on the branch and once landed, and `tessr sync` then deletes the line.
+- **A configuration that changes.** The Registry's path changes, or a table's title column, in a commit that also
+  changes a landed document's title: `check` exits 0 on the branch and once landed.
 - **The cost.** In a repository of 20 landed entries whose Derived index is warm, `tessr check` runs the same number of
   git processes, whether an unrelated file, a landed document's body or nothing is edited, as the build before this
   criterion. On a branch of 13 commits behind a `main` that retitled one entry, or ten, it runs three more at most.
@@ -19990,59 +19929,37 @@ about both files, `E-CITE-IDENTITY`: `old.md` from the first commit, `new.md` fr
   it did not mean. So it is with texts that differ, and with none at five acts. With the refusal taken out it does, and with a
   question known by its title, by its title and text, or by its change alone.
 
-## AC-draft-bcc7b7-2 — A changed prefix takes in no older word unasked
-
-Decided, not built (ADR-draft-bcc7b7-1.2.2).
-
-`dec` (prefix `DEC`) holds `DEC-1`, and `old.md` holds three lines: `ISO-1 says so`, `ISO-9 too`, and `` `ISO-1` `` as code.
-
-- **Asked once.** With `prefix = "ISO"` staged for `dec`, `check` exits 1 with one `E-CONVERGE-PREFIX` at
-  `registries.dec.prefix`, and no other finding. Its message says that `ISO` turns 2 ids that stood before it into
-  citations, and names `old.md:1:1` and `old.md:2:1`, the first five places where there are more. Its `next:` is `if they are
-  no ids of registry dec: choose another prefix, or write each as code; if they are: tessr fix prefix ISO=DEC`. The commit
-  hook refuses the commit.
-- **Each answer ends it.** With another prefix declared, or both written as code, `check` exits 0. After `tessr fix prefix
-  ISO=DEC`, which writes `DEC-1` and `DEC-9`, `check` asks no more, and refuses `DEC-9` `E-CITE-UNKNOWN` at its own line.
-- **Two hundred lines are one finding.**
-- **A late branch is asked at the merge.** A branch writes `ISO-1` as a word, and the Default branch takes the prefix `ISO`
-  and records it. `check` on the branch exits 0. At its merge, either way round, and in the merge commit that CI judges, the
-  question comes once, whichever prefix the merge keeps.
-- **Ids written since are not asked about.** With `ISO` landed and `ISO-1` written for `DEC-1`, no later commit asks. Nor does
-  a branch that declares `DEC` again.
-- **A Registry declared again** under a prefix that its Ledger never had asks the same question. One declared for the first
-  time asks nothing: `ISO-9` is then `E-CITE-UNKNOWN` at its line.
-
 ## AC-draft-bcc7b7-3 — An id of a Registry that left is refused, and a branch answers for its own change alone
 
-Decided, not built (ADR-draft-bcc7b7-1.2.3 and 2.4).
+Decided, not built (ADR-draft-bcc7b7-1.2.3 and ADR-draft-bcc7b7-1.2.4).
 
 `plan` (prefix `PLN`) and `adr` (prefix `ADR`) are declared. `PLN-1` and `PLN-2` are cited in `docs/c.md`.
 
-- **Left behind.** Each `plan` Entry is retired, and a commit takes the files and `[registries.plan]` out. `check` exits 1
-  with one `E-CITE-UNKNOWN` for each of the two ids. Its message is `PLN-2 is an id of registry plan, which this
-  configuration no longer declares`, its `next:` `take it out, write it as code, or declare [registries.plan] again`. Each of
-  the three gives exit 0. The Horizon is not moved.
-- **For good.** Once the removal has landed, a new `PLN-7` in any file is refused the same way, whether or not a Ledger gave
+- **Left behind.** Each `plan` Entry is retired, and a commit takes the files and `[registries.plan]` out. `check` exits
+  1 with one `E-CITE-UNKNOWN` for each of the two ids. Its message is `PLN-2 is an id of registry plan, which this
+  configuration no longer declares`, its `next:` `take it out, write it as code, or declare [registries.plan] again`.
+  Each of the three gives exit 0. The Horizon is not moved.
+- **For good.** Once the removal has landed, a new `PLN-7` in any file is refused the same way, whether or not a Ledger
+  gave
   7. In a history file it is no finding, and in a Debt file it blocks nothing.
 - **A later Registry on the prefix.** `[registries.plan]` declared again, for another folder with another title, is
   accepted. Its first mint gives `PLN-3`, and `PLN-2` answers as retired. Under another key, `PLN` is refused
-  `E-CONVERGE-PREFIX`, its `next:` `if it is that registry: declare it again in [registries.plan]; if not: choose another
-  prefix`.
-- **A branch that is behind.** A branch left before the Default branch added a Registry `run` (`RUN`, `RUN-1` given),
-  changed the prefix of `adr`, and took `plan` out. With nothing changed on the branch, `check`, the hook and `tessr status`
-  refuse nothing there, and `RUN-9` is a word in its files. The branch merged, each way round, squashed or rebased, gives
-  the verdict of the tree that results, compared with the commit it left and with each side.
+  `E-CONVERGE-PREFIX`, its `next:` `if it is that registry: declare it again in [registries.plan]; if not: choose
+  another prefix`.
+- **A branch that is behind.** A branch left before the Default branch added a Registry `run` (`RUN`, `RUN-1` given) and
+  took `plan` out. With nothing changed on the branch, `check`, the hook and `tessr status` refuse nothing there, and
+  `RUN-9` is a word in its files. The branch merged, each way round, squashed or rebased, gives the verdict of the tree
+  that results, compared with the commit it left and with each side.
 - **A removal with an active Entry.** The change that takes out the table of a Registry with an active Entry is refused
   `E-CONVERGE-REMOVED`. A branch that merely never had the table is not.
-- **A prefix that changes hands in one change.** A branch declares `LAW` for `adr`, writes `LAW-1` and commits. A change that
-  then gives `LAW` to `run` is refused `E-CONVERGE-PREFIX` at `registries.run.prefix`, whatever it declares for `adr`. With
-  `ADR` declared again and committed, and `LAW-1` rewritten, the same change is accepted.
-- **A prefix that two branches took.** The branch has `LAW` for `adr` and `LAW-1` in `docs/c.md`. The Default branch gives
-  `LAW` to `run` and a number under it. At the merge, `adr` is refused `E-CONVERGE-PREFIX`. With `ADR` declared for it, `LAW-1`
-  is refused `E-CITE-STALE` at its line, its `next:` names `ADR-1` and `RUN-1`, and `tessr fix` writes neither. A `LAW-2` that the
-  Default branch alone wrote is no finding.
+- **Written without a dash.** Where `plan` declares `id_separator = ""` and the text says `PLN2`, the commit that takes
+  its table out refuses it the same way, and so does the merge of a branch that left before.
+- **A Provisional id.** `run` has given no number, `docs/run/RUN-draft-<c6>-1.md` is a draft, and `docs/c.md` cites it.
+  With `prefix = "GO"` for `run`, `check` refuses each of the two lines `E-CITE-UNKNOWN`, and exits 0 once both say
+  `GO`.
 - **A line whose old Registry left.** `docs/c.md` held `PLN-1.2` in `HEAD`. Its section moved to `ADR-1.2`, the line was
-  rewritten, and another title then took `ADR-1.2`. The line is asked about, whether or not the tree still declares `plan`.
+  rewritten, and another title then took `ADR-1.2`. The line is asked about, whether or not the tree still declares
+  `plan`.
 
 ## AC-draft-bcc7b7-4 — A title is counted over every heading of its page, one with no Address included
 
@@ -20051,13 +19968,13 @@ Decided, not built (ADR-6.2, *A section is followed by its title*).
 `dec` declares one label rule, `"{n}. "`, and leaves other headings with no Address. `DEC-1` holds `## 1. Scope` and `## 2.
 Rollback`, and `plan.md` cites `DEC-1.2`.
 
-- **A second section of the title.** `## 2. Rollback` becomes `## Rollback`, and a new `## 2. Rollback`, with another text, is
-  put below. `check` exits 1 with one `E-CITE-IDENTITY` at the line of `plan.md`, and `tessr fix` changes no byte. At `## 3.
-  Rollback`, put below a new `## 2. Plan`, it is the same, and no rewrite to `DEC-1.3` is offered.
-- **The label alone lost.** `## 2. Rollback` becomes `## Rollback`, and nothing else changes. The line is refused: the page
-  holds the title, and no Address leads to it. Its `next:` says to put the label back.
-- **Before the change too.** Where `HEAD` held `## Rollback` with no label beside `## 2. Rollback`, and the first is taken
-  out, the second is asked about, unless its Address and its text are kept.
+- **A second section of the title.** `## 2. Rollback` becomes `## Rollback`, and a new `## 2. Rollback`, with another
+  text, is put below. `check` exits 1 with one `E-CITE-IDENTITY` at the line of `plan.md`, and `tessr fix` changes no
+  byte. At `## 3. Rollback`, put below a new `## 2. Plan`, it is the same, and no rewrite to `DEC-1.3` is offered.
+- **The label alone lost.** `## 2. Rollback` becomes `## Rollback`, and nothing else changes. The line is refused: the
+  page holds the title, and no Address leads to it. Its `next:` says to put the label back.
+- **Before the change too.** Where `HEAD` held `## Rollback` with no label beside `## 2. Rollback`, and the first is
+  taken out, the second is asked about, unless its Address and its text are kept.
 - **What does not count.** A heading inside a code block, and a title in a paragraph, are not counted.
 - Under `unlabelled = "default"`, where every heading has an Address, the verdicts are those of today.
 
@@ -20065,42 +19982,38 @@ Rollback`, and `plan.md` cites `DEC-1.2`.
 
 Decided, not built (ADR-draft-bcc7b7-1.2.5).
 
-`plan.md` cites `DEC-1.2`, written for `We delete backups`. The section then reads `We keep backups for ever`, and `plan.md`
-is in `citations.debt`. All has landed at the commit C.
+`plan.md` cites `DEC-1.2`, written for `We delete backups`. The section then reads `We keep backups for ever`, and
+`plan.md` is in `citations.debt`. All has landed at the commit C.
 
-- **Refused.** `tessr setup horizon <C>` exits 1 with `E-CHECK-START`, writes nothing, and names `plan.md:1:7`, `DEC-1.2` and the
-  title it was written for. Its `next:` is the one of that finding, then the landing. `--plan` says the same. A move written by
-  hand in the configuration is refused by `check` and by the hook.
+- **Refused.** `tessr setup horizon <C>` exits 1 with `E-CHECK-START`, writes nothing, and names `plan.md:1:7`,
+  `DEC-1.2` and the title it was written for. Its `next:` is the one of that finding, then the landing. `--plan` says
+  the same. A move written by hand in the configuration is refused by `check` and by the hook.
 - **The same** where the finding is accepted in the ignore list instead of Debt.
 - **Answered.** With the line answered by `tessr fix confirm`, or taken out, and landed at D, the move to D is accepted.
-- **What stops nothing.** An accepted Citation of a whole Entry, of an id that no Ledger gave, or in a history file, and one
-  refused in a later commit than the one named.
+- **What stops nothing.** An accepted Citation of a whole Entry, of an id that no Ledger gave, or in a history file, and
+  one refused in a later commit than the one named.
 - **More than five** are counted: the message names the first five places and how many are left.
 
 ## AC-draft-bcc7b7-6 — What a prefix names is one function, held on every small input, and the core rules are one model, run
 
-Decided, not built (ADR-draft-bcc7b7-1). The folder `models/core-rules` exists; the functions, and the job that runs the model, do
-not.
+Decided, not built (ADR-draft-bcc7b7-1). The folder `models/core-rules` exists; the functions, and the job that runs the
+model, do not.
 
-- **One function for the prefix.** What an id names comes from one function of values: for the tree and for each commit compared,
-  the prefix of each key; the prefixes that each Ledger recorded, in order; which of those commits hold the id in the same
-  file; and the keys that the Default branch declares now. It gives the key, a word, an id to refuse, or an id to ask about.
-  It reads no git, no disk and no clock. `check`, `fix`, `resolve`, `brief`, the Prompt hint, the exported graph and the
-  readers of a file name and of a row call it, and no other code compares two prefixes.
-- **An Address holds a key.** Its type has no field for a prefix, so two spellings are equal by construction. The prefix that an
-  author wrote stands beside it, for the rewriters alone.
-- **Every small input.** For every state of 3 keys and 4 prefixes, with up to 3 recorded prefixes a key and up to 2 commits
-  compared, its answer is that of the rule of ADR-draft-bcc7b7-1.2.2 to 2.4, written apart from the code. The input is taken up
-  to a renaming of the prefixes.
-- **It fails on a broken code.** Each of these turns it red: a former prefix read as a word; a prefix read for a Registry that the
-  tree does not declare; the Default branch's tip read in place of the commit that the branch left; the question asked of a
-  prefix that the commit already had, or not asked where a merge keeps the other side's prefix; an id of a Registry that left
-  read as a word.
-- **The model.** The first line of each configuration file of `models/core-rules` says what its run ends with. Each `pass-*.cfg`
-  ends with no error and the count of distinct states that it states. Each `broken-*.cfg`, one rule taken out, and each
-  `found-*.cfg`, one limit not let in, ends with the violation that it states.
-- **The model's questions, put to the code.** Each tree that the model's smallest configuration reaches is built on a store in
-  memory, and the function gives the verdict of the model for each of its lines.
+- **One function for the prefix.** What an id names comes from one function of values: the prefix of each key in the
+  tree and in each commit compared, the prefixes that each Ledger with a number records, and the keys that the Default
+  branch declares now. It gives the key, a word, or an id to refuse. It reads no git, no disk and no clock. `check`,
+  `fix`, `resolve`, `brief`, the Prompt hint and the exported graph call it.
+- **Every small input.** For every state of 3 keys and 3 prefixes, with up to 2 recorded prefixes a key and up to 2
+  commits compared, its answer is that of the rule of ADR-draft-bcc7b7-1.2.2 to ADR-draft-bcc7b7-1.2.4, written apart
+  from the code. The input is taken up to a renaming of the prefixes.
+- **It fails on a broken code.** Each of these turns it red: an id of a Registry that left read as a word; an earlier
+  prefix read as a name of its Registry; an id refused on a branch for a Registry that the Default branch alone
+  declares.
+- **The model.** The first line of each configuration file of `models/core-rules` says what its run ends with. Each
+  `pass-*.cfg` ends with no error and the count of distinct states that it states. Each `broken-*.cfg`, one rule taken
+  out, and each `found-*.cfg`, one limit not let in, ends with the violation that it states.
+- **The model's questions, put to the code.** Each tree that the model's smallest configuration reaches is built on a
+  store in memory, and the function gives the verdict of the model for each of its lines.
 
 ## AC-draft-bcc7b7-7 — A citation whose section is gone or whose recorded move names another section is asked about
 

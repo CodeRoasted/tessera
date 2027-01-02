@@ -600,7 +600,8 @@ stopped for editing a section nobody cites.
   Judged tree, each in the Document form that its commit declares. At each version that changes the page:
   - **The section is where its title stands**, if each of the two versions holds that title once, counted over every
     heading of the version, one with no Address and one whose Address another shares included. A title that stands
-    without an Address is asked about. At the same Address, the Citation resolves. At another, it is `E-CITE-STALE`, which `tessr fix` rewrites. The message says nothing of its text, which decides nothing.
+    without an Address is asked about. At the same Address, the Citation resolves. At another, it is `E-CITE-STALE`,
+    which `tessr fix` rewrites. The message says nothing of its text, which decides nothing.
   - **Where a version holds the title several times**, or the section has none, the section is at its Address only if
     its title and its text have not changed, and no other section has both, before or after. Otherwise it is asked, and
     the `next:` line first asks to give the other section another title.
@@ -697,14 +698,13 @@ stopped for editing a section nobody cites.
   - `sync` rewrites every `E-CITE-STALE` Citation of its working tree that has one repair, as `tessr fix` does.
   - The moves file is no configuration: it is read from the Judged tree, never from the default branch,
     and a change to it never changes which configuration judges a tree.
-  - An Address of the moves file reads the same in each prefix of its Registry, and one of a `section` line written
-    with a Provisional id is read through its Registry's Ledger `map` once the map holds it (ADR-2.2), so a grant orphans no line either.
-    A `draft` line's Provisional id is no Address and is read as written, never through the map: it names the draft
-    `sync` grants in its turn, and `sync`, resuming after a grant that stopped part way, finds the draft by that id,
-    the line being deleted only once its draft is granted. `fix renumber` takes a
-    draft's Address as `<to>`, its citations rewritten to it and its line written with it; before the grant it
-    leads to the draft's node in a tree that states the draft, and covers nothing in a tree that does not.
-    The file is outside the Citation scope: a Provisional id in it is never a finding, and no rewrite touches it.
+  - An Address of a `section` line written with a Provisional id is read through its Registry's Ledger `map` once the
+    map holds it (ADR-2.2), so a grant orphans no line either. A `draft` line's Provisional id is no Address and is read
+    as written, never through the map: it names the draft `sync` grants in its turn, and `sync`, resuming after a grant
+    that stopped part way, finds the draft by that id, the line being deleted only once its draft is granted. `fix
+    renumber` takes a draft's Address as `<to>`, its citations rewritten to it and its line written with it; before the
+    grant it leads to the draft's node in a tree that states the draft, and covers nothing in a tree that does not. The
+    file is outside the Citation scope: a Provisional id in it is never a finding, and no rewrite touches it.
     - **Why read through the map rather than have `sync` rewrite the line.** A copy on another branch, or in a clone
       that never runs that sync, stays valid too.
     - **What breaks if this is wrong.** A move of sections into a chapter not yet granted takes
@@ -1084,11 +1084,11 @@ stopped for editing a section nobody cites.
   - **Verified when declared, by the gate.** A tree that moves the start is refused **`E-CHECK-START`** (exit 1, at
     `.tessera/registries.toml#horizon.start`, before C2) unless: S is a first-parent commit of the default branch; S
     descends from the current start (below); the identity baseline, when declared, descends from S; `check --tree S`
-    passes the identity baseline's verification at S; every Ledger is caught up to S, every move, relink and
-    removal that S's first-parent history proves being recorded by `tessr sync` (`next: tessr sync`); and no Citation of a
-    section is refused at S, one accepted as Debt or ignored included (ADR-draft-bcc7b7-1.2.5). A move lands
-    alone, since it frees numbers: anything else in the same commit is refused `E-CHECK-START`, its `next:` landing the
-    rest first, then the move.
+    passes the identity baseline's verification at S; every Ledger is caught up to S, every move, relink and removal
+    that S's first-parent history proves being recorded by `tessr sync` (`next: tessr sync`); and no Citation of a
+    section is refused at S, one accepted as Debt or ignored included (ADR-draft-bcc7b7-1.2.5). A move lands alone,
+    since it frees numbers: anything else in the same commit is refused `E-CHECK-START`, its `next:` landing the rest
+    first, then the move.
   - **Never back** (RUL-158.3). A move to a commit that does not descend from the current start is refused
     `E-CHECK-START`, `found` `<new sha12>, which does not descend from the horizon <current sha12>`. On a
     configuration that declares it, the `next:` is `tessr fix`, which writes the current start back into the working

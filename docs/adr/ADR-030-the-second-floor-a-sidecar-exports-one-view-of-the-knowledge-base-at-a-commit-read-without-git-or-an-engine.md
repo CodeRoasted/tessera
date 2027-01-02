@@ -999,28 +999,24 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
   no table reads a byte the view does not serve.
   *Amended* (decided on 2026-12-14; built on 2026-12-14, AC-334 and tests `test_adr30_2_6_*`): **how the hint reads a
   span over an import.**
-  - **A written form is read first and looked up last.** A padded span and a span in a former prefix are rewritten by
-    the grammar the file carries, as in the clone; only the Address the rewrite gives meets the file. When the file
-    holds its node, the item is the clone's, the padded `did you mean` included; when it does
-    not, the span's `unresolved` item gives `E-KB-ABSENT`'s reason. So each item of `kinds` gains, in `declared`,
-    `former`: the Registry's former prefixes (ADR-1.2) in byte order. Without it, an import says "no
-    registry here has the prefix DN" of a prefix that its Registry has.
-    *Amended* (decided on 2026-12-14; built on 2026-12-14, tests `test_adr30_2_6_*`): a span whose prefix the file
-    knows neither as declared nor as former, a
-    Registry never declared or one the view shows nothing of, gets `E-KB-ABSENT`'s reason too, and no answer over an
-    import says that no Registry has a prefix. The file carries no former prefix of a Registry it does not show:
-    that would say the Registry exists. One reason for the two keeps a withheld Registry from being told apart.
-  - **An Address the file holds no node for gets no near item.** "No suggestion reaches the answer" (below) holds in
-    the hint as in a refusal: the span's one item is the `unresolved` one, and the clone's near items for that span
-    are the stated difference. The items of every other span stay inside the equality.
-    *Amended* (decided on 2026-12-14; built on 2026-12-14, tests `test_adr30_2_6_*`): **which spans that is.** It is a span whose reading, case folded, padding and
-    former prefix rewritten, names an Address of a Registry the file shows, and that Address has no node in the file.
-    Any other address-shaped span keeps the clone's near items, computed from the nodes the file shows, and gets
+  - **A written form is read first and looked up last.** A padded span is rewritten by the grammar the file carries, as
+    in the clone; only the Address the rewrite gives meets the file. When the file holds its node, the item is the
+    clone's, the padded `did you mean` included; when it does not, the span's `unresolved` item gives `E-KB-ABSENT`'s
+    reason. *Amended* (decided on 2026-12-14; built on 2026-12-14, tests `test_adr30_2_6_*`): a span whose prefix the
+    file does not know, a Registry never declared or one the view shows nothing of, gets `E-KB-ABSENT`'s reason too, and
+    no answer over an import says that no Registry has a prefix. One reason for the two keeps a withheld Registry from
+    being told apart.
+  - **An Address the file holds no node for gets no near item.** "No suggestion reaches the answer" (below) holds in the
+    hint as in a refusal: the span's one item is the `unresolved` one, and the clone's near items for that span are the
+    stated difference. The items of every other span stay inside the equality. *Amended* (decided on 2026-12-14; built
+    on 2026-12-14, tests `test_adr30_2_6_*`): **which spans that is.** It is a span whose reading, case folded and
+    padding rewritten, names an Address of a Registry the file shows, and that Address has no node in the file. Any
+    other address-shaped span keeps the clone's near items, computed from the nodes the file shows, and gets
     `E-KB-ABSENT`'s reason only when no candidate remains: `dec-1` reads as `DEC-1`, and `DEX-3`, a prefix no shown
-    Registry has, is offered `DEC-3`. A candidate list drawn from shown nodes says nothing of what is withheld, and
-    for a prefix the file does not know it is the same whether that prefix is withheld or was never declared. The
-    exception covers the one case where it would not be: a list for an absent number would make two "not here"
-    answers differ by their argument.
+    Registry has, is offered `DEC-3`. A candidate list drawn from shown nodes says nothing of what is withheld, and for
+    a prefix the file does not know it is the same whether that prefix is withheld or was never declared. The exception
+    covers the one case where it would not be: a list for an absent number would make two "not here" answers differ by
+    their argument.
   - **A foreign Address**, `<scope>::<Address>`, is an item of class `address` when a served part of that scope holds
     its node (a merge, ADR-38), or when a shown root's Citation of it carries `verdict` `verified`, which says that it
     resolved at the scope's tip the export read, the tip a clone's hint reads. Any other foreign Address is no item,
@@ -1053,7 +1049,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     in this one's registries. A foreign Citation written in a field's cell is a Citation of the Entry, which `cites`
     and `citers` answer.
   - **A scoped span is read as its part reads the span alone.** In a hint, `<scope>::<span>` is read after the Scope
-    as that part reads the bare span: case folded, padding and former prefix rewritten (above, and ADR-22.2), its
+    as that part reads the bare span: case folded and padding rewritten (above, and ADR-22.2), its
     near items drawn from that part's nodes, each Address scoped. Over a merged folder this holds for each served
     part's Scope, and in a clone for its own Scope. A foreign Scope in a clone keeps the rule above: an item only
     for a Citation that verifies.
@@ -1066,7 +1062,7 @@ Built on 2026-11-18, at format 2 on 2026-11-20, and at format 3 on 2026-12-05.
     (ADR-22)
     name `tessr's engine for this knowledge folder` where a clone's name `tessr's engine for this clone`: a folder is
     no clone, and a line that named one would send the user to look for it.
-  - **What breaks if this is wrong.** A former prefix or a padding read as unknown tells an agent that an Address it
+  - **What breaks if this is wrong.** A padding read as unknown tells an agent that an Address it
     remembers correctly does not exist. A near item for an Address the file does not hold would make two "not here"
     answers differ by their argument. A hook that asks for `worktree` prints nothing to an agent whose plugin runs
     over a knowledge folder, as an agent the Deploy template starts may.
@@ -1396,8 +1392,8 @@ therefore still tells:
   those a retired Entry's last text was read from, which mean nothing without the repository;
 - **which registries it shows, and that a Ledger of theirs moved** between two exports of one commit, by
   `ledger_digest`: never which Registry, nor which Entry (AC-569);
-- **what a shown Registry declares** (RUL-198): the names of its fields, the values of its enums, the titles of its
-  sections and its former prefixes. A `cites` list keeps only the keys of registries the view shows.
+- **what a shown Registry declares** (RUL-198): the names of its fields, the values of its enums and the titles
+  of its sections. A `cites` list keeps only the keys of registries the view shows.
 
 The archive itself adds nothing. Its members' names, their order and their date are fixed (section 2.3), its sizes are
 those of the served bytes, and the file is named after the view unless `--out` names it. **The plan and a refusal do

@@ -33,20 +33,18 @@ be missing from the brief.
     on padded tokens, lookalikes and their exemptions applies under `strict` alone.
     *Amended* on 2026-12-06 (RUL-199; decided, not built): a Registry that declares `id_width` (ADR-4.2) is
     refused `strict`, `E-CONFIG-SEMANTIC` (rule S16, ADR-4.2).
-  - **The policy is the prefix's Registry's.** So is a Former prefix's. A foreign token reads
-    under the foreign Registry's policy, from that scope's configuration, as ADR-33.2.4 judges every foreign token. A
-    finding on a padded Citation names the token as written and the Address it reads, as `E-CITE-UNKNOWN` of `ADR-099`
-    names `ADR-99`.
+  - **The policy is the prefix's Registry's.** A foreign token reads under the foreign Registry's policy, from that
+    scope's configuration, as ADR-33.2.4 judges every foreign token. A finding on a padded Citation names the token as
+    written and the Address it reads, as `E-CITE-UNKNOWN` of `ADR-099` names `ADR-99`.
   - **Every reader reads the one table.** The Citation table holds each Citation's Address, unpadded, and its token as
     written. `check`, `brief`, `citers`, `cites`, the language server, the MCP door and the Knowledge base read it,
     and the Prompt hint reads a prompt by the same token rule, so a padded token is linked, hovered and listed as its
     Address is, and `brief ADR-5` lists the Citer of `ADR-005`. An address given as an argument, `tessr brief
     ADR-005`, `tessr resolve ADR-005.2`, the MCP door's `brief` and `resolve`, is read under the same policy, and its
     answer names the unpadded Address; under `strict` it stays `E-RESOLVE-ADDRESS`, as built.
-  - **The rewriters keep the digits as written.** `tessr fix` plans no rewrite of a padded token under `relaxed`,
-    since none is a finding. A rewriter that changes a padded Citation's prefix or segments (`sync`, `fix`, `fix prefix`, `fix renumber`,
-    `registry migrate`, `registry move`) keeps its digits: `tessr fix prefix DEC=DR` makes `DEC-005` `DR-005`, and
-    `ADR-005.2` renumbered becomes `ADR-005.3`.
+  - **The rewriters keep the digits as written.** `tessr fix` plans no rewrite of a padded token under `relaxed`, since
+    none is a finding. A rewriter that changes a padded Citation's number or segments (`sync`, `fix`, `fix renumber`,
+    `registry migrate`, `registry move`) keeps its digits: `ADR-005.2` renumbered becomes `ADR-005.3`.
   - **An ignore entry or a Debt finding** that names `E-CITE-PADDED` or `E-CITE-WIDTH` of a `relaxed` Registry matches
     no finding, and an ignore entry is then stale, `E-IGNORE-STALE`, as ADR-11.2 judges any: a Registry moved to
     `relaxed` loses its padding entries with its padding findings.
@@ -95,8 +93,7 @@ be missing from the brief.
   - **Everything else is the one definition.** The scope, markdown code and link destinations, the four outcomes of
     a path, history and the Cite-from policy apply to the token whatever its separator. A segment that does not
     resolve is part of the token, so `E0277.rs` in a text read whole is `E-CITE-SECTION`, as `ADR-12.md` is. An
-    Entry's own id declares in any form its Registry reads. A token in a Former prefix is read in its Registry's
-    forms.
+    Entry's own id declares in any form its Registry reads.
   - **A Provisional id keeps its dashes**, `E-draft-<clone>-<k>`, under either key, and its token is read as built.
   - **Every reader reads the one table**, which holds each Citation's Address, unchanged, and its token as written.
     A finding names the token as written and the Entry in its Registry's declared form.
@@ -104,10 +101,9 @@ be missing from the brief.
     `tessr brief E277` and `tessr brief E0277` answer for a Registry written without a dash, `tessr brief ADR12` for
     one that declares `either`. In a spelling its Registry does not read it is refused as built, and the refusal's
     suggestions name the Address in the declared form, first.
-  - **No rewriter changes a separator.** `tessr fix` plans no rewrite of a token for its separator, under either
-    value of `cite_separator`. A rewriter that changes a token's prefix or segments keeps the separator and the digits as
-    written: `tessr fix prefix ERR=E` makes `ERR0277` `E0277`, and under `either` `ERR-277` `E-277`. The id a validation writes
-    over a Provisional id is Tessera's own, in the declared form.
+  - **No rewriter changes a separator.** `tessr fix` plans no rewrite of a token for its separator, under either value
+    of `cite_separator`. A rewriter that changes a token's number or segments keeps the separator and the digits as
+    written. The id a validation writes over a Provisional id is Tessera's own, in the declared form.
   - **What bounds a false Citation**: the declared prefix alone; the exact digits; the boundaries; the code spans,
     the excluded files and the history of the one scope. Nothing else is added, and no minimum of digits.
   - **What breaks if this is wrong.** The figures are a prototype's, run on 2026-12-09 with the engine's own scope
@@ -365,12 +361,12 @@ be missing from the brief.
   its Registry, so a never-allocated row is one defect (`E-ENTRY-UNREGISTERED`), never also a
   dangling Citation. Exactly that one token is removed; the own id with segments, or anywhere else
   in the Entry, stays a Citation.
-  - **Padded or not** (RUL-156). That token
-    declares when it reads the Entry's own number in the declared prefix, with or without leading zeros:
-    `# ADR-029 — …` is `ADR-29`'s title, never an `E-CITE-PADDED` of itself, and `tessr fix` leaves it. A padded token
-    anywhere else stays `E-CITE-PADDED`, fixed by `tessr fix`, when its digits are as many as its Registry's own
-    template pads to; a padded token in a title that names another number stays a Citation's finding; and a Provisional id in that position is judged as ADR-2.2 says. **What breaks if this is wrong:** a team whose titles pad as its file names do is told to
-    rewrite every title, and `tessr fix` would do it.
+  - **Padded or not** (RUL-156). That token declares when it reads the Entry's own number in the declared prefix, with
+    or without leading zeros: `# ADR-029 — …` is `ADR-29`'s title, never an `E-CITE-PADDED` of itself, and `tessr fix`
+    leaves it. A padded token anywhere else stays `E-CITE-PADDED`, fixed by `tessr fix`, when its digits are as many as
+    its Registry's own template pads to; a padded token in a title that names another number stays a Citation's finding;
+    and a Provisional id in that position is judged as ADR-2.2 says. **What breaks if this is wrong:** a team whose
+    titles pad as its file names do is told to rewrite every title, and `tessr fix` would do it.
   - **Padding of another width is never rewritten** (built on 2026-11-17; RUL-162.3, RUL-163.1). A token padded with
     leading zeros to a count of digits other than the width W its Registry's file-name template pads to (`{n:03}` pads
     to 3; an unpadded template pads to none, so every padded token of its prefix is of another width: decided, RUL-163.1,
@@ -408,8 +404,9 @@ be missing from the brief.
   - **A declared label is a declaration.** The text a declared label rule reads as a node's
     own label, its identity fields included (ADR-4.2), is no Citation: under `"{id}.{label} — "`, the heading
     `## ADR-6.D1 — …` of `ADR-6` declares `ADR-6.D1` and cites nothing.
-- **An id in any prefix of its Registry is a Citation of it**, and no finding for that (ADR-draft-bcc7b7-1.2.2). An id of a Registry that left
-  is refused `E-CITE-UNKNOWN` (ADR-draft-bcc7b7-1.2.4).
+- **An id left behind is a finding** (ADR-draft-bcc7b7-1.2.4). A token whose prefix this tree declares for no Registry,
+  and that a Registry had, is refused `E-CITE-UNKNOWN`. It is read in the forms that its table gave, where a commit
+  compared has that table, and as `PLN-2` otherwise.
 - **History is read, never judged** (RUL-113, RUL-169.7). `citations.history` lists git
   wildmatch patterns of files that are history (a changelog, a done log, a journal): their citations are
   in the one table, resolved and listed (`check` prints their count and how many do not resolve,

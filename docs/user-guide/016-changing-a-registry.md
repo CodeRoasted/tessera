@@ -87,9 +87,24 @@ revert.
 
 ## 4. Changing a prefix
 
-A Registry's key is permanent. Its prefix may change under its key, in a commit of its own that also rewrites the old
-ids. Once the new prefix is in your working tree, each old id in prose is refused `E-CITE-STALE` with its one rewrite,
-and `tessr fix` writes them all. File names keep the old prefix and stay bound; a mint writes the new one.
+You may change `prefix` freely until the Registry has given a number. After that it never changes:
+`tessr check` refuses the edit, `E-CONVERGE-PREFIX`. Write the old prefix back, and nothing is lost.
+
+If you do want ids under another prefix, they belong to another Registry. Your documents move there and keep their
+numbers. To go from `DEC` to `LAW`, make one commit that does all of this:
+
+1. Declare `[registries.law]`, with the prefix `LAW` and a folder of its own. Keep `[registries.decisions]`.
+2. Move each document: `git mv docs/decisions/DEC-1.md docs/laws/LAW-1.md`.
+3. Write `LAW-1` in place of `DEC-1` in your text, with your editor. No command does this for you. Leave out the files
+   that are history, and your code where `DEC-1` is no id.
+4. End each old id: `tessr retire DEC-1 --force --reason "now LAW-1"`.
+
+Run `tessr check`, and land the commit. Then the owner of these numbers runs `tessr setup converge --new-ledger law`. It
+gives each document the number that its file name states, so the next one is the number after your last. Run `tessr
+sync`, and commit what it writes.
+
+An id that you forgot still answers, as `retired`, with your reason. When none is left, drop `[registries.decisions]`
+(section 5).
 
 ## 5. Dropping a Registry
 

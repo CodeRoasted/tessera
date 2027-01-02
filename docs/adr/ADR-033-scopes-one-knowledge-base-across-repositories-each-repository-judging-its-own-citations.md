@@ -107,7 +107,7 @@ public repository exists.
   - The label grammar (ADR-4.2): a label is of shape `number`, `section` or `code`, none of which holds `:`, so no
     segment ever holds `::`. A heading label written with a `: ` separator is read in headings, never in a Citation.
   - Backticks: a foreign token in markdown code cites nothing, as a local one.
-  - A zero-padded or former-prefix lookalike is a local notion; a foreign token is judged against the foreign
+  - A zero-padded lookalike is a local notion; a foreign token is judged against the foreign
     scope's own configuration (section 2.4).
 - **What breaks if this is wrong.** Without `(?<!::)`, every foreign Citation of `ADR-10` is also a local one: a
   repository whose own `ADR-10` exists passes a citation its author meant for another repository, and one whose
@@ -481,10 +481,9 @@ public repository exists.
   it out; that is required, since a listing that drops the scope is a wrong answer, not a missing one. Leaving it out is
   the floor, not the contract: section 2.9's listing with the scope is what the build owes, and a node's `cites` that
   leaves foreign Citations out is complete only once it lists them. What may follow, each a convenience whose absence
-  leaves an answer true: foreign former-prefix citations (refused as unknown meanwhile, the citing text rewritten at the
-  split); the language server's `<scope>::` completion, and a grey token for a foreign Citation of a retired Entry
-  whose document the tip no longer holds (a refused one is red, ADR-25.2.6.1); and ignore entries and ranges for
-  foreign findings (`citations.debt` holds such a file meanwhile).
+  leaves an answer true: the language server's `<scope>::` completion, and a grey token for a foreign Citation of a
+  retired Entry whose document the tip no longer holds (a refused one is red, ADR-25.2.6.1); and ignore entries and
+  ranges for foreign findings (`citations.debt` holds such a file meanwhile).
 - **Once the public repository exists** (decided, not built), this repository is the private half alone, and cites
   the public half through its scope (RUL-177.3):
   - **its configuration** declares `project.scope = "tessera-private"` and a `[scopes.tessera]` table naming the
@@ -551,7 +550,7 @@ Decided (RUL-173), built with the verdicts of section 2.4 (slice 3).
     Entry, then fetch it: tessr system fetch`;
   - **unverified**: the scope never fetched, as for a foreign Address; the head is listed.
 - **A name's number, written with its scope, is refused as a local one is** (RUL-172). `<scope>::<P>-<n>`, P the
-  prefix, or a former prefix, of the scope's Global registry at its fetched tip, is refused `E-CITE-NAME-NUMBER` in
+  prefix of the scope's Global registry at its fetched tip, is refused `E-CITE-NAME-NUMBER` in
   the citing repository, in place of every other verdict, located at the whole token; its `next:` names the name
   with its scope, by ADR-23.2.10's three cases: `write the name <scope>::<primary name> in its place`, the
   successor's for a retired Entry that has one, else `write the words you mean: a name is never cited by a number`.

@@ -110,8 +110,8 @@ with, including on the commits that change the configuration itself.
     - *What a fetch may contact*, `scopes.<scope>.url`: no command fetches an address that only a branch declares. A
       Citation of such a scope is unverified (ADR-33.2.9), and the notice below names the scope.
     - *What a number is*: a Registry's key is permanent, a prefix that another Ledger records is refused
-      `E-CONVERGE-PREFIX`, and a Registry whose Ledger holds an active row is not taken away (section 2.6 of ADR-23). What
-      the tree takes away or declares is told by the commits of ADR-draft-bcc7b7-1.2.3, not by the Default branch's tip.
+      `E-CONVERGE-PREFIX`, and a Registry whose Ledger holds an active row is not taken away (section 2.6 of ADR-23).
+      What the tree takes away is told by the commits of ADR-draft-bcc7b7-1.2.3, not by the Default branch's tip.
     - *How far back history is read*, `horizon.start`, `identity.baseline` and the `identity.vouched` that waives the
       check of a first baseline: verified before the tree is judged with them (ADR-6.2).
     - *Every act*: `mint`, `adopt`, `sync`, `retire` and convergence read the Desired state alone (ADR-1.2), its
@@ -283,15 +283,10 @@ with, including on the commits that change the configuration itself.
     relocation is on the Default branch, `tessr sync` from a full clone records each new locator, and every clone then
     binds the Entry from the Ledger alone. **What breaks if this is wrong:** read `unbound`, every Entry of a relocated
     Registry in a CI checkout of depth 1 is red until `sync` runs, and the `next:` relinks an Entry that is bound.
-- **A migration writes ids in the prefix that Tessera writes** (ADR-draft-bcc7b7-1.2.2), so a prefix change may stand in
-  the same commit.
-  - **A row's title is its document's name title** (UG-16.2): the root title heading's text less an id lead for the
-    Entry's own number. The lead is read in the prefix the working tree declares, in the Desired state's, in each
-    former prefix of the Registry (ADR-1.2), or as digits alone. A prefix is followed by `-` in a lead, so at most one
-    prefix matches. In a Registry whose former prefix is `CRIT`, `# CRIT-14 — Title` becomes `## REQ-14 — Title`. A
-    lead naming another number is kept whole, and an empty name title refuses the plan, `E-MIGRATE-FORM`, as before.
-  - **What breaks if this is wrong.** A title kept whole carries the old id into every row, as `## REQ-14 — CRIT-14 —
-    Title`. The id then stands twice in every row's title for good.
+- **A migrated row's title is its document's name title** (UG-16.2): the root title heading's text less an id lead for
+  the Entry's own number, in the Registry's prefix or as digits alone. `# REQ-14 — Title` becomes `## REQ-14 — Title`. A
+  lead naming another number is kept whole, and an empty name title refuses the plan, `E-MIGRATE-FORM`.
+  - **What breaks if this is wrong.** A title kept whole carries the id twice, in every row, for good.
 - **A Registry that holds no Entry is redeclared, not relocated.** Its Ledger holds no row, or it has none, so a
   relocation has no Entry to keep. The stamp says `redeclares <key>`. Its Ledger, when it has one, is read as it stands,
   so the files of its new storage are candidates for `tessr adopt`, but for a Ledger that has granted no number (below).
@@ -322,9 +317,9 @@ with, including on the commits that change the configuration itself.
       adoption that follows the landing is a compare-and-swap that refuses a number taken.
 
 - **The declaration** adds a Registry, removes one, or changes the title, the names, the description or the prefix of one
-  that the tree keeps. The stamp names each. **The prefix case**: the old prefix stays a name of the
-  Registry, so the commit rewrites no id (ADR-draft-bcc7b7-1.2.2). A new prefix that another Ledger records is refused `E-CONVERGE-PREFIX`, as convergence would refuse it once
-  landed, and the Ledger records the new prefix only when convergence runs on the landed change. A new Registry has no
+  that the tree keeps. The stamp names each. **The prefix case**: a change after the first number,
+  or a prefix that another Ledger guards, is refused `E-CONVERGE-PREFIX`, as convergence would refuse it once landed
+  (ADR-draft-bcc7b7-1.2.2). A new Registry has no
   Ledger yet, so it is judged as its initialisation (below).
 - **The form change** gives a Registry that the tree keeps another Document form or Row form. The stamp names the
   registries it reforms. Its documents may change in the same commit, and they must: it carries the citation corrections

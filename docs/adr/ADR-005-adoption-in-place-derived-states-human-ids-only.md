@@ -109,8 +109,8 @@ guessing which file a vanished one became.
     <rendering>` (`mv` for a file the index does not hold), else `rename it as <template> names a record, then adopt
     it there: git mv <path> <new path> && tessr adopt <new path>`.
   - **A file that states the prefix off the template is a finding** (RUL-183.2). Under `"named"`, a markdown file where
-    the template names files (directly at the path, for a template with no `/`) whose name states the Registry's prefix,
-    or a Former prefix, with a number, and which the template does not name, is refused `E-FORM-NAME` by C3, at the
+    the template names files (directly at the path, for a template with no `/`) whose name states the Registry's prefix
+    with a number, and which the template does not name, is refused `E-FORM-NAME` by C3, at the
     file: `<path>: the name states <PREFIX> and the number <n>, and the template of registry <key>, <template>, does not
     name it, so the file is no record; expected a name the template names, found <name>`. A name states the prefix as
     ADR-26.2.21 reads one: it begins with the prefix, in its case or in lowercase, then `-`, `_` or a space, then
@@ -541,9 +541,7 @@ guessing which file a vanished one became.
     is bound at its recorded locator, or retired, or whose path the tree lacks, is `E-MOVES-LINE` and inert, save a
     line that a change of names needs, and a line whose path is that locator (below).
     `retire` refuses an Entry its working tree's moves file relinks.
-  - `relink` reads its id as the working tree's configuration does, else as the default branch's does, so the command
-    that `check` prints runs while a change of prefix has not landed. In the line's path, a row's id under a former
-    prefix is the same place (ADR-1.2).
+  - `relink` reads its id as the working tree's configuration does, else as the default branch's does.
   - A pending Entry may be relinked: since `relink` writes only a line, it can bind again an Entry an earlier
     build relinked straight into the Ledger from a branch that never landed, and `sync` records it once the line
     lands. `E-CITE-PENDING` names both causes of a pending Entry, an unlanded mint and such a relink.
@@ -833,7 +831,7 @@ guessing which file a vanished one became.
     the branch added itself, under the text or the title it has in the judged tree. What the default branch has held is
     read in its first-parent history. At a merge the walk follows the parent whose text the result kept, else the one
     whose title it kept, else each parent that holds the place. A document that the branch deletes and writes again is
-    an edit, which is what its squash shows. A change of prefix or of row form takes no document from its number: the
+    an edit, which is what its squash shows. A change of row form takes no document from its number: the
     place is read under the judged tree's, else under the default branch's.
   - **A new storage path moves the place, never the document** (AC-684). The default branch's document of the
     Entry is the one that its own configuration binds. Any file that the judged tree holds at the place its new path
@@ -905,7 +903,6 @@ guessing which file a vanished one became.
       author's side, where `check` is not told the commits it replaced; one commit that writes another document over a
       landed one; and a second document merged, then put in place of the first.
     - Two documents with one title are one to this rule.
-    - `tessr mint` writes the prefix that ADR-draft-bcc7b7-1.2.2 says, not one that the branch declares.
     - A second document that lands with no check is the default branch's. The first author, whose branch still holds his
       own, is told nothing before he merges.
     - A number adopted with no `title` line, as builds that write none leave it, is not judged until its document lands,
@@ -940,21 +937,21 @@ guessing which file a vanished one became.
 - **A blob that the comparison needs and the clone cannot read** is refused `E-GIT`, exit 2, naming the blob, its
   `next:` that of a damaged store (ADR-29.2.5, AC-40). It is never read as no move: the Entry would read
   unbound, and the user would be offered its retirement.
-- **Supersession is an edge the Ledger records**. `tessr retire <id> --by <address>
-  [--reason <text>]` retires an Entry and names its successor in one Ledger commit. On an Entry already retired,
-  the same command records its successor, the first or a correction, the one change a retired Entry admits
-  (decided on 2026-11-11, from the review of UG-2.1): the Ledger's `superseded` file holds the last one, every read follows
-  it, and the commits before it keep each earlier one. A correction carries no reason of its own, since the reason
-  is the tombstone's; naming the recorded successor writes nothing. `retire --plan` prints what the retire would
-  record, the successor it would replace included, and writes nothing. A successor, recorded or typed, reads the same in each prefix of its Registry (ADR-1.2). The successor must
-  be bound in the default branch's tree, of any declared Registry, and neither the Entry nor an Address inside
-  it (`E-RETIRE-BY`). An Entry that a `retire` line ends, in the default branch's moves file or in the working tree's,
-  is retired here, recorded or not (AC-210): two entries of one uncommitted tree never retire each other. Since a
-  successor is bound when it is named and a retired Entry is never bound, no chain can close on itself. Every read that
-  meets a retired Entry follows the chain to its first Entry that is not retired with a successor, listing each hop:
-  `resolve` and `brief` (whose retired node carries the chain and `next: tessr brief <last>`), "did you mean" (a retired
-  suggestion labelled with its successor, ADR-10.2) and the Prompt hint (ADR-22). A hop that is released, removed or
-  unbound ends the chain with its state. A stale document is then never served without its successor.
+- **Supersession is an edge the Ledger records**. `tessr retire <id> --by <address> [--reason <text>]` retires an Entry
+  and names its successor in one Ledger commit. On an Entry already retired, the same command records its successor, the
+  first or a correction, the one change a retired Entry admits (decided on 2026-11-11, from the review of UG-2.1): the
+  Ledger's `superseded` file holds the last one, every read follows it, and the commits before it keep each earlier one.
+  A correction carries no reason of its own, since the reason is the tombstone's; naming the recorded successor writes
+  nothing. `retire --plan` prints what the retire would record, the successor it would replace included, and writes
+  nothing. The successor must be bound in the default branch's tree, of any declared Registry, and neither the Entry nor
+  an Address inside it (`E-RETIRE-BY`). An Entry that a `retire` line ends, in the default branch's moves file or in the
+  working tree's, is retired here, recorded or not (AC-210): two entries of one uncommitted tree never retire each
+  other. Since a successor is bound when it is named and a retired Entry is never bound, no chain can close on itself.
+  Every read that meets a retired Entry follows the chain to its first Entry that is not retired with a successor,
+  listing each hop: `resolve` and `brief` (whose retired node carries the chain and `next: tessr brief <last>`), "did
+  you mean" (a retired suggestion labelled with its successor, ADR-10.2) and the Prompt hint (ADR-22). A hop that is
+  released, removed or unbound ends the chain with its state. A stale document is then never served without its
+  successor.
 - **Human ids only** (RUL-33): citations bind to the human id; there is no second machine identity.
 - **Watch, never auto-mint** (RUL-14): a local, derived, rebuildable index lives under
   `$GIT_DIR/tessera/`; only explicit commands write the Ledger. An opt-in policy,

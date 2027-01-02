@@ -537,7 +537,7 @@ The words on a numbered file are of 2026-12-30.
 
 **Date:** 2026-10-26.
 
-**Decision:** `check` judges a tree with the configuration that the tree holds, whatever a change does to it, and the stamp says what the change does. What the change stops judging is told in one line, by `check` and on the pull request itself, and is never refused. What guards the numbers, the keys and prefixes of the registries among it, is still compared with the Default branch, and may be refused.
+**Decision:** `check` judges a tree with the configuration that the tree holds, whatever a change does to it, and the stamp says what the change does. What the change stops judging is told in one line, by `check` and on the pull request itself, and is never refused. What guards the numbers, the keys and prefixes of the registries among it, is compared with the commit that the branch left and with what the ledgers hold, and may be refused.
 
 **Informs:** ADR-8 (check, the only tree gate).
 
@@ -725,11 +725,11 @@ The words on a numbered file are of 2026-12-30.
 
 **Informs:** no ADR: it governs this repository's own documentation.
 
-## RUL-103 — A fully retired Registry may be withdrawn, and a red button purges a Registry's history
+## RUL-103 — A fully retired Registry may be withdrawn, and Tessera never deletes a Ledger
 
 **Date:** 2026-10-27.
 
-**Decision:** A Registry whose Ledger holds no active row may be withdrawn from the declaration, and convergence accepts it while its Ledger ref keeps every number it ever granted; a second red button, `tessr purge`, deletes an undeclared Registry's Ledger history explicitly, leaving a floor per prefix so no number is granted twice.
+**Decision:** A Registry whose Ledger holds no active row may be withdrawn from the declaration, and convergence accepts it while its Ledger ref keeps every number it ever granted. Tessera never deletes a Ledger. An id of that Registry left in the text is refused. A Registry declared later on the same prefix takes its key, and counts above every number that it granted.
 
 **Informs:** ADR-1 (convergence and withdrawal) and ADR-13 (red buttons).
 
@@ -2908,3 +2908,18 @@ refusal says why and what to do, and no flag or setting avoids it.
 adoption. The document that bore it gets it back when it returns unchanged.
 
 **Informs:** ADR-2.2; ADR-5.2; RUL-199.
+
+## RUL-draft-4fa3f0-1 — What Tessera gave keeps its meaning
+
+**Date:** 2027-01-02.
+
+**Decision:**
+
+1. Nothing behind the Horizon is judged, and the Horizon only moves forward.
+2. The files of a commit are judged by the configuration in that same commit, never by another branch's.
+3. A citation stands for what it named when it was written. If a later change makes it name something else, Tessera refuses it and asks.
+4. A number, a prefix, a name or a file name never passes to something else while it is in use.
+5. Once a registry has given a number, its prefix never changes. Before that, it is free.
+6. An id left behind when a registry is removed is refused.
+
+**Informs:** ADR-draft-bcc7b7-1; ADR-1.2; ADR-6.2; RUL-103; RUL-77.

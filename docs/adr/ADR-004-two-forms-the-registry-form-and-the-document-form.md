@@ -77,11 +77,12 @@ Tessera must work on their documents as they are, without guessing.
       it writes, and the number a validation writes over a Provisional id. At one Coordinate an Entry's id is written
       one way in every answer, so two answers are compared by their id strings as before.
     - **What it never changes.** A token a document already holds: under `relaxed` both spellings of a dashed id are
-      citations, neither is a finding (a token without a dash is read at the exact digits, below), and a rewriter that changes a token's prefix or segments keeps its digits as written (ADR-7.2): `tessr fix prefix OLD=SE` makes
-      `OLD-296` `SE-296`, while a finding that names the Entry names `SE-0296` (amended on 2026-12-07). The width applies to the digits Tessera chooses, never
+      citations, neither is a finding (a token without a dash is read at the exact digits, below), and a rewriter that
+      changes a token's number or segments keeps its digits as written (ADR-7.2), while a finding that names the Entry
+      names `SE-0296` (amended on 2026-12-07). The width applies to the digits Tessera chooses, never
       to those a writer chose. **What breaks if this is wrong:** a rewriter that padded the
       tokens it touches would change digits no finding names, so a `registry migrate` would re-spell every unpadded
-      token of the repository along with its prefix, and each rewriter would read `id_width`, one more site of the build
+      token of the repository, and each rewriter would read `id_width`, one more site of the build
       the width already reaches. A file's name, which the template writes. An address given as an argument, read
       whatever its padding.
     - **Independent of the template's padding.** Tessera's own source repository names its files with three digits and
@@ -133,9 +134,9 @@ Tessera must work on their documents as they are, without guessing.
       Provisional id, which keeps its dashes, `E-draft-<clone>-<k>`, until a validation writes the id over it in the
       declared form.
     - **Refused, `E-CONFIG-SEMANTIC`**, three rules across keys numbered after the width's S16, in the order they
-      were decided. S17: `id_separator = ""` or `cite_separator = "either"` on a Registry whose prefix, or one of
-      whose Former prefixes, ends in a digit: `H2` and `12` written together are also `H21` and `2`. S18: either of
-      them where another declared prefix or Former prefix of the repository is that prefix followed by a digit, `E`
+      were decided. S17: `id_separator = ""` or `cite_separator = "either"` on a Registry whose prefix
+      ends in a digit: `H2` and `12` written together are also `H21` and `2`. S18: either of
+      them where another declared prefix of the repository is that prefix followed by a digit, `E`
       beside `E1`: `E1-2` would read as an id of each. S19: either of them beside `cite_policy = "strict"`, whose
       lookalikes are dashed tokens. With these, a token has one reading: its trailing digits are its number.
       Any other value of either key is `E-CONFIG-SCHEMA`: the separator is the dash or nothing.
@@ -290,7 +291,7 @@ Tessera must work on their documents as they are, without guessing.
   name.
   - **The file-name template reads first**, and names every new document.
   - **`candidates = "numbered"`** (ADR-5.2) then reads any other name that holds a number: the one after the Registry's
-    prefix or a Former prefix, in any case, where the prefix starts a word, with at most one of `-`, `_`, `.` and a
+    prefix, in any case, where the prefix starts a word, with at most one of `-`, `_`, `.` and a
     space before the digits; else the first one, unless a date written `2024-01-12` or `2024-01` opens the name. So
     `0229a.md` bears 229. Where the number so found is 0, the name bears none.
   - **It leaves out** the ending of the name and a provisional id. For a `README` or an `index` file it reads the name

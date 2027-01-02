@@ -101,22 +101,18 @@ about which registries exist, and so about which numbers they own.
     Registry dropped with active entries.
   - **What breaks if this is wrong.** Too strict, one push stops a team. Too lax, a Ledger is started over numbers that
     only a copy still records, and they are given twice.
-- **One prefix, one owner** (ADR-draft-bcc7b7-1.2.2). A Ledger that gave any number guards every prefix that it
-  records; a Ledger that gave none guards nothing. Another Registry that declares a guarded prefix is refused
-  `E-CONVERGE-PREFIX`. A Ledger owns each prefix that it held a number under: its own commits say so, along their first
-  parents.
-  - *A Ledger that records a prefix it does not own is inert for it*: no verdict reads the prefix as its, and no refusal is
-    located at its Registry. It may be declared with that prefix again, unless another Ledger owns it.
-  - *`check` and convergence read the same facts*, the judged configuration and each Ledger's history as the clone holds it. So
+- **One prefix, one Registry** (ADR-draft-bcc7b7-1.2.2). Once a Ledger gave a number, its Registry's prefix is the last
+  one that it records, and no other table is accepted. A Ledger that gave any number guards every prefix that it
+  records; a Ledger that gave none guards nothing, and records the declared prefix alone. A Registry that has given no
+  number is refused a guarded prefix. Both are refused `E-CONVERGE-PREFIX`.
+  - *`check` and convergence read the same facts*, the judged configuration and each Ledger as the clone holds it. So
     a configuration that one refuses the other refuses, at the same key with the same message, but for a copy, which
-    convergence alone refuses (above), and for the question on older words, which `check` alone asks. `check` runs these
-    refusals on every Judged tree, the default branch's included. Ownership is computed only for a prefix two Ledgers
-    record.
-- **A prefix may change, a key may not.** A Registry's key names its Ledger, `refs/tessera/alloc/<key>`, which
-  holds every number the Registry granted, and no command renames a Ledger: **a Registry's key is permanent**. A tree
+    convergence alone refuses (above). `check` runs these refusals on every Judged tree, the default branch's included.
+- **A Registry's key is permanent.** A Registry's key names its Ledger, `refs/tessera/alloc/<key>`, which
+  holds every number the Registry granted, and no command renames a Ledger. A tree
   that removes a Registry and declares, under another key, a prefix the removed Registry's Ledger records is refused
   `E-CONVERGE-PREFIX`, its message saying that the key is permanent, before any Ledger is required. A Registry's
-  prefix, title, storage and forms may change under its key, and so may the Global registry's prefix.
+  title, storage and forms may change under its key, and its prefix until it has given a number.
   - **A key keeps its kind** (AC-623). A Ledger that holds a row, in any state, numbers documents or binds
     names, and its key resumes it for that kind alone. A number released as unknown names no document and no name
     (ADR-13.2), so a Ledger whose rows are all such says no kind, as one with no row. A Ledger that binds a name is the
@@ -130,9 +126,6 @@ about which registries exist, and so about which numbers they own.
     and `[global]` takes its key under the prefix `TERM`. `tessr resolve DEC-1` then gives `TERM-1` as its rewrite, a
     name nobody declared. The other way round, `tessr check` finds nothing, and the retired name `TERM-1` reads as
     `DEC-1`.
-- **A former prefix is a second name.** A prefix that a Registry's Ledger owns, and that the configuration judging the tree
-  no longer declares for it, is a **former prefix** of that Registry. It reads the same Address as the declared one, wherever
-  an id is read, and nobody has to rewrite it (ADR-draft-bcc7b7-1.2.2).
 - **One file** (RUL-148). `.tessera/registries.toml` declares the project, its registries, the remote that holds
   the ledgers (`[allocator]`) and the Global registry (ADR-23). A Registry's table states **what** it is (key,
   prefix, title, first number, forms, lifetime), and its `storage` table **where** its entries live: `kind`
@@ -163,8 +156,7 @@ about which registries exist, and so about which numbers they own.
     the landed configuration declares.
   - *Before a change lands, the Ledger gains only grants.* No prefix is stamped, no withdrawal accepted
     and no move recorded from a branch: convergence writes those once the change is on the default branch.
-  - *A prefix change* touches no id and no file name (above), and a Registry's key is permanent. In a draft it may sit beside
-    the other structural changes.
+  - *A prefix change*, which a Registry with no number may have, may sit in a draft beside the other structural changes.
   - *A form change*: `registry migrate` writes the Address map of the nested addresses it changes as `section` lines
     of the moves file, and writes no Ledger.
   - **What breaks if this is wrong.** Read from the default branch only, a structural refactor is several
@@ -503,8 +495,8 @@ about which registries exist, and so about which numbers they own.
 
   Kept, as no compatibility with a pre-release state: the MCP door's legacy era (UGD-6), which follows the MCP
   protocol's own versions that external clients speak; the reading of a schema bump in flight (ADR-8.2), which every
-  future bump uses; a former prefix, which is a feature of a prefix change. The documents each item governs (its
-  ADR and guide sections, its criteria) are rewritten with its build.
+  future bump uses; the earlier prefixes that a Ledger records (ADR-draft-bcc7b7-1.2.2). The documents each item governs
+  (its ADR and guide sections, its criteria) are rewritten with its build.
 - **One advisory class, outside every verdict** (RUL-113, RUL-115, RUL-128): the
   **notices** of `tessr status`, four kinds. The **age notice**: a Temporary registry may declare `max_age` (days);
   `status` then lists each of its entries present in the default branch's commit it reads whose Ledger
@@ -547,12 +539,8 @@ about which registries exist, and so about which numbers they own.
   sets the new name.
 - A remote must name its HEAD: two clones of a remote with none could each record a different branch by hand,
   and act on two Desired states.
-- **One prefix names one Ledger**, even a Ledger that granted no number. Nothing is granted twice when an empty
-  Ledger's prefix is reused, but the former-prefix reading and the purge floors both read a prefix as naming one
-  Ledger. With two Ledgers recording one prefix, declaring the empty Registry again under another prefix made that
-  prefix a former prefix of one Registry and the declared prefix of another, and `check` then refused the other's
-  true citations `E-CITE-STALE`, each with a rewrite into the wrong Registry (measured in a throwaway clone). Freeing an
-  empty Ledger's prefix costs one purge, which leaves no floor.
+- **One prefix names one Ledger**, once that Ledger gave a number. An id carries its prefix and not its key, so a prefix
+  of two Ledgers would name two documents.
 - **A key is the name of a Ledger.** Renaming it would make a second Ledger for one numbering, or a Ledger move
   that some clones see and others do not.
 - Declaring the Desired state, and converging to it, is the model infrastructure teams already
@@ -611,10 +599,6 @@ about which registries exist, and so about which numbers they own.
 
 ## 5. Alternatives rejected
 
-- **Exempting from the guard an undeclared Ledger that owns no number.** It grants nothing twice, and it lets two
-  Ledgers record one prefix, the state in which a former prefix can name two registries (section 3).
-- **Rewriting the old tokens at convergence.** Convergence writes ledgers, never the tree, and no review would see
-  the rewrite.
 - **YAML.** Significant indentation and implicit typing make a hand-written declaration easy to
   get subtly wrong; TOML was chosen (RUL-2).
 - **A storage file of its own**, `.tessera/storage.toml`, as schema 8 had it. Every declaration and every removal
@@ -669,7 +653,7 @@ about which registries exist, and so about which numbers they own.
 - AC-129 — Withdrawing a fully retired Registry
 - AC-216 — The view notice of tessr status
 - AC-272 — In remote mode the default branch is the remote's HEAD: init takes it from there, every verb reads it, and convergence asks the remote before it writes a Ledger ref
-- AC-282 — A changed prefix is a second name of its Registry, and a Registry's key is permanent
+- AC-282 — Once a Registry has given a number its prefix never changes, and its key never does
 - AC-644 — A copy of a Ledger pushed under another name stops no clone, and none of its numbers is given again where it is in view
 - AC-623 — A key whose Ledger holds a number is never given to the other kind of Registry
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name

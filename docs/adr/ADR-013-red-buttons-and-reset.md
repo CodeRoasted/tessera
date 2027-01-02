@@ -107,8 +107,7 @@ only remedy was a hand-made `git push`, which is exactly how numbers get granted
     That search ends at the Horizon and at a schema this build does not read, so it needs a reason, a printed step and a
     rename for the numbers beyond. It can also meet a template that reads another number in the same name first.
   - **What breaks if this is wrong.** A team lands a new `file_name` and moves its files. `check` finds nothing, and
-    before anyone runs `tessr sync`, a reset releases every number for good. After a new prefix, so does one in a clone
-    that never fetched the ledgers, or whose Ledger is gone or on another history: its view holds no former prefix.
+    before anyone runs `tessr sync`, a reset releases every number for good.
     Where the reset is what a regressed Ledger asks for, no sync can run first.
 - **A reset reaches the Global registry as a join by its names** (ADR-34.2.4; built on 2026-11-28). A Global
   entry's row states no number (ADR-23.2.2), so the rows rule would release every active Entry of the Global registry
