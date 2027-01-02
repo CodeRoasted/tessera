@@ -36,9 +36,8 @@ def test_a_line_holds_whatever_is_written_later_at_the_name_that_the_entry_left(
         landed(names, act, recorded=when == "recorded")
     names.holds({"old": PAGE})
     found = findings(names)
-    if retitled and when == "in the same commit":  # DEC-5 is not settled: the second row of the table, or the criterion's line
-        assert [*found] == [(UNREGISTERED, at("old"))]
-        assert RENAME in found[UNREGISTERED, at("old")]
+    if retitled and when == "in the same commit":  # DEC-5's newest title is the one that `main` has
+        assert found == {(UNREGISTERED, at("old")): question(5, "old", RENAME, "its name alone tells")}
     else:
         assert found == {(UNREGISTERED, at("old")): name_line("old")}
         assert messages(names)[at("old")].endswith("; DEC-5 has had this name")

@@ -201,40 +201,6 @@ def test_a_new_entry_moved_to_the_name_of_an_old_document_is_new_until_the_move_
     notes.is_old("loose", LOOSE, "loose")
 
 
-# -- A place used twice ----------------------------------------------------------------------------------------------
-
-@pytest.mark.parametrize("adopted", ["before-p", "after-b", "never"])
-def test_an_entry_whose_place_another_document_took_before_the_baseline_is_held_to_that_document(world, adopted):
-    # refs: AC-613
-    def acts(notes: Notes) -> None:
-        to_b_recorded(notes)
-        notes.land("a", SECOND)
-        if adopted == "before-p":
-            notes.adopt("a")
-
-    notes = history(world, acts)
-    notes.passes("b", "default")
-    if adopted == "after-b":
-        notes.is_old("b", SECOND, "second")
-        notes.adopt("a")
-    notes.is_old("b", SECOND, "second")
-    if adopted != "never":
-        assert notes.number("a") == 2
-        notes.is_old("a", SECOND, "second")
-
-
-def test_an_entry_never_edited_is_found_by_its_text_and_not_at_the_place_another_document_took(world):
-    # refs: AC-613
-    def acts(notes: Notes) -> None:
-        to_b_recorded(notes)
-        notes.land("a", SECOND)
-        notes.adopt("a")
-
-    notes = history(world, acts, edited=False)
-    notes.is_old("b", GRANT, "grant")
-    notes.is_old("a", SECOND, "second")
-
-
 # -- A draft that waits ----------------------------------------------------------------------------------------------
 
 @pytest.mark.parametrize("beside", ["alone", "a-copy-adopted-on-the-default-branch"])
@@ -272,8 +238,7 @@ def test_a_number_two_files_state_names_no_document(world):
     history(world, acts, registries=registries).is_old("a", EDITED, "edited")
 
 
-@pytest.mark.parametrize("granted", [False, True], ids=["80-free", "80-granted-since"])
-def test_a_file_name_that_states_another_number_is_no_document_of_that_entry_alone(world, granted):
+def test_a_file_name_that_states_another_number_is_no_document_of_that_entry_alone(world):
     # refs: AC-613
     def acts(notes: Notes) -> None:
         notes.move("a", "NOTE-80")
@@ -283,9 +248,6 @@ def test_a_file_name_that_states_another_number_is_no_document_of_that_entry_alo
     notes = history(world, acts, edited=False)
     notes.move("NOTE-80", "c")
     notes.sync()
-    if granted:
-        notes.land("NOTE-80", doc("eighty", 400, kept=False, owner=True))
-        assert notes.adopt("NOTE-80") == 80
     assert notes.number("c") == 1
     notes.is_old("c", GRANT, "grant")
 

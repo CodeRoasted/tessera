@@ -39,10 +39,10 @@ def title(name: str) -> str:
     return f"give it a title of its own, then: tessr adopt {at(name)} --plan"
 
 
-def asked(number: int, held: str, title_was: str | None = None) -> str:
-    """The message of the second row."""
+def asked(number: int, held: str | None, title_was: str | None = None) -> str:
+    """The message of the second row; `held` is the file at the Entry's place, None where it is gone."""
     was = f'DEC-{number} was "{title_was or SUBJECTS[number]}"'
-    return f"the file may be DEC-{number}'s document: {was}, and its file {at(held)} holds another text"
+    return f"the file may be DEC-{number}'s document: {was}, and its file {at(held) + ' holds another text' if held else 'is gone'}"
 
 
 def at_anothers(name: str, owner: int, holds: int) -> str:
@@ -81,6 +81,8 @@ _SECOND = re.compile(r"rename (\S+) to (docs/\S+)")
 _RESTORE = re.compile(r"to restore it: put (\S+) back(?: as ([0-9a-f]{12}) holds it)?")
 _AS_MAIN = re.compile(r"(\S+) binds \S+ at (\S+): (?:git checkout|put its document there)")
 _RELINK = re.compile(r"if it is ([A-Z]+-\d+): (?:rename \S+ to <a new name>, then: )?tessr relink \1 (\S+|<a new name>)(?=;|$)")
+_NOT_THERE = re.compile(r"if ([A-Z]+-\d+)'s document is in another file: tessr relink \1 <its file>; if it is in none: put (\S+) "
+                        r"back as ([0-9a-f]{12}) holds it")
 _NOT_READ = re.compile(r"if (\S+) is ([A-Z]+-\d+)'s document: tessr relink \2 \1; if it is not: tessr relink \2 <its file>")
 
 
@@ -191,6 +193,12 @@ class Author:
                 self.a_new_document(place, line)
         elif code == UNBOUND and (found := _NOT_READ.fullmatch(line)):
             self.relinked(found[2], self.where(found[2]) or place)
+        elif code == UNBOUND and (found := _NOT_THERE.fullmatch(line)):
+            where = self.where(found[1])
+            if where:
+                self.relinked(found[1], where)
+            else:
+                self.restored(*found.groups())
         elif code == UNBOUND:
             number = re.search(rf"{self.prefix}-\d+", error["message"])[0]
             where, back, as_main = self.where(number), _RESTORE.match(line), _AS_MAIN.match(line)

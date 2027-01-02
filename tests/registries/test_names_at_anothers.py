@@ -6,8 +6,8 @@ from __future__ import annotations
 import pytest
 
 from support.exchanged import EXCHANGE, REGISTRIES, SHIFT, SUBJECTS, TURN, Names, at, document, new_text, relink
-from support.filenames import (NAME, UNBOUND, UNREGISTERED, Author, at_anothers, choice, findings, in_turn, landed, lands_right,
-                               messages, of_files, right)
+from support.filenames import (NAME, UNBOUND, UNREGISTERED, Author, asked, at_anothers, choice, findings, in_turn, landed, lands_right,
+                               messages, of_files, question, right, title)
 
 ACTS = {"shift": (SHIFT, {5: "other", 6: "third"}), "exchange": (EXCHANGE, {5: "other", 6: "old"}),
         "turn": (TURN, {5: "other", 6: "last", 7: "old"})}
@@ -24,14 +24,13 @@ def acted(world, act: str, edited: tuple[int, ...] = (), **options) -> tuple[Nam
     return names, {7: "last"} | truth
 
 
-def test_a_document_at_the_name_of_another_gets_the_choice_and_the_other_its_relink(world):
+def test_a_document_at_the_name_of_another_gets_the_choice_and_the_other_the_question(world):
     # refs: AC-draft-90a03e-1
     names, _ = acted(world, "shift", edited=(6,))
     found = findings(names)
     assert found[NAME, at("other")] == choice("other")
-    assert found[UNREGISTERED, at("third")].startswith(f"if it is DEC-6: {relink(6, 'third')}; ") or \
-        found[UNREGISTERED, at("third")] == relink(6, "third")
-    assert messages(names)[at("other")] == at_anothers("other", 6, 5)
+    assert found[UNREGISTERED, at("third")] == question(6, "third", title("third"))
+    assert (messages(names)[at("other")], messages(names)[at("third")]) == (at_anothers("other", 6, 5), asked(6, "other"))
     [error] = [error for error in names.errors() if error["code"] == NAME]
     assert (error["expected"], error["found"]) == ("the document of DEC-6, or no file", "the document of DEC-5")
 

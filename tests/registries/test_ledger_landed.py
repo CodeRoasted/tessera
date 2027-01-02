@@ -16,6 +16,7 @@ from pathlib import Path
 
 import pytest
 
+from support.asked import exclusion
 from support.ledgerlanded import ADR, CONFIG, REGISTRIES, TASKS, configured, intact, land, mint, write_lf
 from support.question import at_a_console
 from support.racing import Raced, raced
@@ -822,11 +823,23 @@ def test_the_number_goes_back_to_the_file_that_landed(world, landed_before, debt
     assert f"  next: {line}\n" in text, text
     ok(world.tessr(fresh, *GIVEN_BACK.split()[1:]), "the relink, as printed")
     assert BY_HAND in ok(world.tessr(fresh, "resolve", "DOC-5"), "DOC-5").out
-    ok(world.tessr(fresh, "adopt", LOOSE), "loose.md is a new document again")
-    assert LOOSE in ok(world.tessr(fresh, "resolve", "DOC-6"), "DOC-6").out
+    loose = LOOSE
+    if landed_before:  # a name that DOC-5 has had is given to no other document
+        loose = "docs/adr/loose-again.md"
+        refused = world.tessr(fresh, "adopt", LOOSE)
+        assert refused.code == 1 and "error[E-ADOPT-KNOWN]" in refused.err, refused.out + refused.err
+        assert refused.err.rstrip().endswith(
+            f"if it is a record of adr: rename it to <a new name>; if it is not: {exclusion('adr', 'loose.md')}"), refused.err
+        world.git(fresh, "mv", LOOSE, loose)
+        write_lf(fresh / CONFIG, (fresh / CONFIG).read_text("utf-8").replace(LOOSE, loose))
+        world.git(fresh, "commit", "-q", "-a", "--no-verify", "-m", "loose.md renamed")
+        world.git(fresh, "push", "-q", "origin", "HEAD:main")
+    ok(world.tessr(fresh, "adopt", loose), "loose.md is a new document again")
+    assert loose in ok(world.tessr(fresh, "resolve", "DOC-6"), "DOC-6").out
     if landed_before:
         for repo in (fresh, a):
             ok(world.tessr(repo, "system", "fetch"), "fetch")
+            world.git(repo, "merge", "-q", "--ff-only", "origin/main")
             ok(world.tessr(repo, "check", "--tree", "default"), "check --tree default")
         head = world.git(remote, "rev-parse", ADR)
         ok(world.tessr(fresh, "sync"), "sync")

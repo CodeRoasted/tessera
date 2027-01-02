@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from support.asked import no_record, question
+from support.asked import may_be, no_record, question
 from support.check import shim
 from support.view import ok
 from support.world import git_shell, local_repo_with, run_bounded, write_lf
@@ -396,8 +396,7 @@ def test_ac30_a_moved_and_edited_file_is_withheld_then_relinked(world, tmp_path)
     unbound = next(error for (code, _), error in found.items() if code == "E-ENTRY-UNBOUND")
     assert "SPEC-3" in unbound["message"], unbound
     assert found[("E-ENTRY-UNREGISTERED", "docs/spec/fourth.md")]["next"] == \
-        "if it is that entry: tessr relink SPEC-3 docs/spec/fourth.md; if it is a new document: tessr adopt " \
-        "docs/spec/fourth.md --plan" + no_record("spec", "fourth.md", listed=True), found
+        may_be("SPEC-3", "spec", "docs/spec/fourth.md", "fourth.md", listed=True), found
 
     assert world.tessr(clone, "relink", "SPEC-3", "docs/spec/fourth.md").code == 0
     world.git(clone, "add", ".tessera/moves")
@@ -441,7 +440,7 @@ def test_ac30_two_unbound_entries_withhold_every_candidate_of_their_registry(wor
     choice = ("if it is one of the unbound entries SPEC-2, SPEC-3: tessr relink <its id> {path}; if it is a new document: "
               "tessr adopt {path} --plan")
     assert nexts == {"docs/spec/SPEC-2-second.md": "tessr relink SPEC-2 docs/spec/SPEC-2-second.md",
-                     "docs/spec/fourth.md": choice.format(path="docs/spec/fourth.md") + no_record("spec", "fourth.md", listed=True),
+                     "docs/spec/fourth.md": may_be("SPEC-3", "spec", "docs/spec/fourth.md", "fourth.md", listed=True),
                      GENERIC[0]: choice.format(path=GENERIC[0]) + no_record("spec", "new.md", listed=True)}, nexts
 
 
