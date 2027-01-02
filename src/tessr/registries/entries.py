@@ -386,7 +386,8 @@ def _each_at_its_own(git: Git, judgement: Judgement, landed: str) -> bool:
     bound = {entry.path: entry for entry in judgement.entries.values() if entry.path is not None}
     if judgement.earlier or any(path not in bound for path in judgement.candidates):
         return False
-    other = {path: bound[path] for path in tree.differing_from({path: entry.row.blob for path, entry in bound.items()})}
+    other = {path: bound[path] for path in tree.differing_from({path: entry.row.blob for path, entry in bound.items()
+                                                             if entry.state != OTHER_KIND})}
     if not other:
         return True
     there = CommitTree(git, DEFAULT, landed).listed(registry.path)

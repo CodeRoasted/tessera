@@ -23,6 +23,7 @@ from .kept_places import Retitled, says_number_alone, titled_by_template
 from .ledger import RETIRED, VACATED, Row
 from .recorded_documents import RecordedDocuments
 from .trees import DEFAULT, CommitTree, blobs_at, merge_heads, versions_before
+from .states import OTHER_KIND
 from .whose import Copy, Document, Elsewhere, Entry, Had, Held, May, Merge, Name, NotRead, Told, Tree, Twice, Unread, whose
 
 if TYPE_CHECKING:
@@ -289,7 +290,8 @@ class _Gathering:
 
     def asked(self, lines: Mapping[int, str]) -> FileNames:
         registry, tree, recorded = self.registry, self.judgement.tree, self.recorded
-        files = tree.files(registry.path)
+        other = {entry.path for entry in self.judgement.entries.values() if entry.state == OTHER_KIND}
+        files = {path: blob for path, blob in tree.files(registry.path).items() if path not in other}
         told = {*(row.locator for row in self.rows.values()), *lines.values()}
         at = {registry.locator(path): path for path in files if registry.follows(path)
               or path.endswith(CANDIDATE_SUFFIX) and registry.contains(path) and registry.locator(path) in told}
