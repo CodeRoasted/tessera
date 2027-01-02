@@ -24,7 +24,7 @@ import re
 from contextlib import nullcontext
 from dataclasses import dataclass, field
 from functools import partial
-from typing import Callable, Iterable
+from typing import Callable
 
 from ..documents.markdown import canonical_body, masked_form
 from ..foundation import leftout
@@ -75,7 +75,6 @@ class BlobForms:
         self._masked: dict[str, str | None] = {} if masked is None else masked
         self._unstored = unstored
         self._held: dict[str, bytes] = {}
-        self._outlines: dict[str, tuple[bytes, int]] = {}
         self._plain: dict[str, bytes | None] = {}
 
     def reading(self, unstored: Callable[[list[str]], dict[str, bytes]]) -> "BlobForms":
@@ -109,14 +108,6 @@ class BlobForms:
                     self._held[blob] = data
         return {blob: self._canonical[blob] for blob in blobs}
 
-    def outlines(self, blobs: Iterable[str]) -> dict[str, tuple[bytes, int]]:
-        """What two blobs that are the same under either form have in common, told with no parse: the text before the
-        first link destination, and how many lines there are."""
-        missing = sorted({blob for blob in blobs if blob not in self._outlines})
-        for blob, item in (self.git.read_objects(missing) if missing else {}).items():
-            self._outlines[blob] = _outline(canonical_body(item[1]) if item is not None else b"")
-        return {blob: self._outlines[blob] for blob in blobs}
-
     def by_lines(self, others: dict[str, str]) -> Callable[[str], dict[str, str]]:
         """For a blob, those of `others`, blob to path, whose lines with no destination may be its own (`under_mask`)."""
         lined: dict[bytes | None, dict[str, str]] = {}
@@ -149,10 +140,6 @@ class BlobForms:
                 if masked is not None:
                     self._masked[blob] = self.git.object_oid("blob", masked)
         return {blob: self._masked[blob] for blob in paths}
-
-
-def _outline(text: bytes) -> tuple[bytes, int]:
-    return hashlib.sha256(_DESTINATION.split(text, maxsplit=1)[0]).digest(), text.count(b"\n")
 
 
 def _plain_lines(text: bytes) -> bytes | None:

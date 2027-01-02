@@ -321,10 +321,6 @@ class RecordedDocuments:
         """Whether nothing says whose the document is: its text is recorded for no entry, and it has no title."""
         return not self.knows(blob) and not self.title(blob, read, path)
 
-    def text_of_another(self, number: int, blob: str) -> bool:
-        """`of_another`, by the text alone."""
-        return self.knows(blob) and not self.holds(number, blob)
-
 
 def recorded_documents(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead) -> RecordedDocuments:
     """The record of `registry` at `head`, one for a request: what it computed ends with the request (ADR-29.2.2)."""
