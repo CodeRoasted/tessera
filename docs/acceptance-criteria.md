@@ -19677,8 +19677,6 @@ Decided, not built (ADR-draft-bcc7b7-1.2.3 and ADR-draft-bcc7b7-1.2.4).
   that results, compared with the commit it left and with each side.
 - **A removal with an active Entry.** The change that takes out the table of a Registry with an active Entry is refused
   `E-CONVERGE-REMOVED`. A branch that merely never had the table is not.
-- **Written without a dash.** Where `plan` declares `id_separator = ""` and the text says `PLN2`, the commit that takes
-  its table out refuses it the same way, and so does the merge of a branch that left before.
 - **A Provisional id.** `run` has given no number, `docs/run/RUN-draft-<c6>-1.md` is a draft, and `docs/c.md` cites it.
   With `prefix = "GO"` for `run`, `check` refuses each of the two lines `E-CITE-UNKNOWN`, and exits 0 once both say
   `GO`.

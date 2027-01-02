@@ -405,8 +405,7 @@ be missing from the brief.
     own label, its identity fields included (ADR-4.2), is no Citation: under `"{id}.{label} — "`, the heading
     `## ADR-6.D1 — …` of `ADR-6` declares `ADR-6.D1` and cites nothing.
 - **An id left behind is a finding** (ADR-draft-bcc7b7-1.2.4). A token whose prefix this tree declares for no Registry,
-  and that a Registry had, is refused `E-CITE-UNKNOWN`. It is read in the forms that its table gave, where a commit
-  compared has that table, and as `PLN-2` otherwise.
+  and that a Registry had, is refused `E-CITE-UNKNOWN`. It is read in the one form `PLN-2`.
 - **History is read, never judged** (RUL-113, RUL-169.7). `citations.history` lists git
   wildmatch patterns of files that are history (a changelog, a done log, a journal): their citations are
   in the one table, resolved and listed (`check` prints their count and how many do not resolve,
