@@ -19756,8 +19756,6 @@ about both files, `E-CITE-IDENTITY`: `old.md` from the first commit, `new.md` fr
 
 ## AC-draft-495df9-1 — An Entry is judged at its own place, and no other file answers for it
 
-Decided, not built.
-
 `main` binds `DEC-5` at `docs/adr/old.md` ("Cold store") and `DEC-6` at `docs/adr/other.md` ("Night shift").
 
 - **A line holds whatever is written later.** `old.md` is renamed `fresh.md`, edited, and `tessr relink DEC-5
@@ -19796,8 +19794,6 @@ Decided, not built.
 
 ## AC-draft-495df9-2 — One function says whose each file is, and each small tree of it is checked
 
-Decided, not built.
-
 The function takes the names of each Entry, its place, what the record holds of it, what each file holds, the lines of
 the tree and whether the branch is behind. It gives each file its finding of AC-draft-90a03e-1 or AC-draft-90a03e-2, or
 none. It reads no git.
@@ -19826,8 +19822,6 @@ none. It reads no git.
   other module says that a name is free or whose a file is.
 
 ## AC-draft-90a03e-1 — A file name that an Entry has had is never given to another Entry
-
-Decided, not built.
 
 `main` binds `DEC-5` at `old.md` ("Cold store"), `DEC-6` at `other.md` ("Night shift") and `DEC-7` at `last.md`, in
 `docs/adr`. "The name line" is, at `old.md`, `next: if it is a record of adr: rename it to <a new name>; if it is not:
@@ -19886,8 +19880,6 @@ add exclude = ["old.md"] under [registries.adr.storage] in .tessera/registries.t
 
 ## AC-draft-90a03e-2 — Two files that can be one Entry's document are asked about once, and a branch that is behind merges first
 
-Decided, not built.
-
 `main` binds `DEC-5` at `docs/adr/old.md` ("Cold store") and `DEC-6` at `docs/adr/other.md`. "The question" is, at the
 unregistered file, `E-ENTRY-UNREGISTERED`, its message `the file may be DEC-5's document: DEC-5 was "Cold store", and
 its file <the file at DEC-5's place> holds another text`, with `next: if it is DEC-5: tessr relink DEC-5 <this
@@ -19928,8 +19920,6 @@ the name line of AC-draft-90a03e-1.
 - **A new page that the branch wrote** at a path that `main` changed since gets its own finding, never the merge.
 
 ## AC-draft-90a03e-3 — Names that an earlier build let change hands stand as the Ledger records them, and each Citation from before keeps its meaning or is questioned
-
-Decided, not built.
 
 `main` binds `DEC-5` at `old.md` ("Cold store") and `DEC-6` at `other.md` ("Night shift"). `docs/plan.md` cites
 `DEC-5.1` and `DEC-6.1`, whose titles differ. Then the two files exchanged names, and an earlier build let that land. A

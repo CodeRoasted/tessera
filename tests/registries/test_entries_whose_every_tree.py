@@ -1,7 +1,7 @@
 """One function says whose document each file is, and nothing else answers (ADR-5.2, *A file name that an Entry has had is
 never given to another Entry*): on every tree up to a stated size, beside the rule said apart from it (`support.placerule`).
 Nothing is drawn, no process starts and no git is read. The trees of the model are put to the same function in
-`test_whose_model_states.py`."""
+`test_entries_whose_model_states.py`."""
 
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 """The model of the search over every tree of four names (ADR-5.2): a tree is what a branch leaves at `old.md`, `other.md`,
 `last.md` and `third.md`, each one of the three documents `main` holds at the first three, a new text or nothing. It says
-which documents' numbers must end on them, for each of the two authors who follow the printed lines."""
+where each document is, for the author who answers the printed lines as it is."""
 
 from __future__ import annotations
 
@@ -10,63 +10,21 @@ NAMES = ("old", "other", "last", "third")
 A, B, C, NEW, NOTHING = "abcn-"
 HOME = {A: "old", B: "other", C: "last"}
 OWNER = {home: each for each, home in HOME.items()}
-AUTHORS = ("first", "second")
-"""Who takes the first action of every choice (the document moved, the page is new, the name goes back), and who takes
-the second (each number is right where it stands, the page was rewritten, the text is a new document, the Entry is
-retired)."""
-
 Tree = tuple[str, str, str, str]
 
 
-def moved(tree: Tree) -> dict[str, str]:
-    """Each document that has moved, and the name it has: its home no longer holds it and exactly one name does."""
-    held = dict(zip(NAMES, tree))
-    return {each: NAMES[tree.index(each)] for each, home in HOME.items() if held[home] != each and tree.count(each) == 1}
-
-
-def exchanged(tree: Tree) -> set[str]:
-    """The documents of a change of names, read from ADR-5.2. A moved document stands at another's home: where that
-    one's document moved too, both are of it, whatever stands at the name the first left; else the first alone, and
-    only where that name holds nothing or another moved document."""
-    held, away, found = dict(zip(NAMES, tree)), moved(tree), set()
-    for each, name in away.items():
-        if name not in OWNER:
-            continue
-        left = held[HOME[each]]
-        if OWNER[name] in away:
-            found |= {each, OWNER[name]}
-        elif left == NOTHING or left in away:
-            found.add(each)
-    return found
-
-
-def turned(tree: Tree) -> set[str]:
-    """The documents of an exchange or a turn: each stands at the home of the next, and the last at that of the first."""
-    away, found = moved(tree), set()
-    for each in away:
-        round_, at = [], each
-        while at in away and at not in round_:
-            round_.append(at)
-            at = OWNER.get(away[at])
-        if at == each:
-            found |= {*round_}
-    return found
-
-
-def settled(tree: Tree, author: str, equal: bool = False) -> set[str]:
-    """The documents whose numbers must end on them once `author` has followed every line. With `equal`, `old.md` and
-    `other.md` have one text on `main`, neither is told from the other, and `last.md`'s alone is settled."""
-    held, away = dict(zip(NAMES, tree)), moved(tree)
-    if equal:
-        alone = NEW not in tree and tree.count(C) == 1 and held["last"] in (C, NOTHING)
-        return {C} if alone and (author == "first" or held["last"] == C or held["third"] == C) else set()
-    at_home = {each for each, home in HOME.items() if held[home] == each}
-    found = at_home | exchanged(tree) | {each for each, name in away.items() if name not in OWNER}
-    if author == "second":
-        rewritten = {each for each in away if held[HOME[each]] not in (NOTHING, *away)}
-        retired = {each for each, name in away.items() if name in OWNER and OWNER[name] not in away}
-        found -= rewritten | retired | turned(tree)
-    return found
+def truth(tree: Tree, equal: bool = False) -> dict[str, str | None]:
+    """The name of each document, for an author who says what is: its home where that holds it, else the first other name that
+    does, None where none does. With `equal`, `old.md` and `other.md` have one text on `main`, and each name that holds it is
+    one document's."""
+    held = {name: token for name, token in zip(NAMES, tree)}
+    text = {A: A, B: A if equal else B, C: C}
+    found: dict[str, str | None] = {each: home for each, home in HOME.items() if held[home] == text[each]}
+    for each in HOME:
+        if each not in found:
+            found[each] = next((name for name in NAMES if held[name] == text[each] and name not in found.values()),
+                               None)
+    return {each: found[each] for each in HOME}
 
 
 def shown(tree: Tree) -> str:

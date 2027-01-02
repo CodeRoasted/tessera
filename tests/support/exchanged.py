@@ -223,7 +223,8 @@ def _built(builder: World, name: str, remote: bool, registries: str, files: dict
     for path in adopted:
         service = Service(repo)
         service.begin_operation()
-        service.adopt([path], False)
+        if path not in {node["path"] for node in service.graph("worktree")["nodes"]}:  # a name that states it gave it
+            service.adopt([path], False)
     assert builder.git(repo, "status", "--porcelain") == "", "the numbers are in the Ledger alone"
     if remote:
         builder.git(repo, "fetch", "-q", "origin", *VIEW)
@@ -362,11 +363,13 @@ class Names:
             self.git("merge", "-q", *(["--no-ff", "-m", "Merge work"] if how == "merge" else ["--ff-only"]), "work")
         self.push()
 
-    def row(self, number: int) -> str:
-        """The row of `number` in the Ledger, as its file holds it."""
+    def rows(self) -> list[str]:
+        """The rows of the Ledger, as its file holds them."""
         home = self.root / "remote.git" if self.remote else self.repo
-        held = (self.world.ledger_file(home, "refs/tessera/alloc/adr", "entries") or "").splitlines()
-        return next(line for line in held if line.split("\t")[0] == str(number))
+        return (self.world.ledger_file(home, "refs/tessera/alloc/adr", "entries") or "").splitlines()
+
+    def row(self, number: int) -> str:
+        return next(line for line in self.rows() if line.split("\t")[0] == str(number))
 
     # -- readings ----------------------------------------------------------------------------------------------------
 
@@ -552,12 +555,12 @@ ADOPTING = "\n[policy]\nadopt_on_commit = true\n"
 
 def hooked(world, names: Names, tmp_path) -> list[str]:
     """The lines a commit prints when the hook that adopts refuses it; the Ledger stays as it was."""
-    head = names.git("rev-parse", "refs/tessera/alloc/adr")
+    rows = names.rows()
     names.git("add", "-A")
     assert world.tessr(names.repo, "setup", "hooks").code == 0
     commit = run_bounded(["git", "commit", "-q", "-m", "an act"], cwd=names.repo, env={**world.env, **shim(tmp_path)},
                          capture_output=True, encoding="utf-8")
     said = commit.stdout + commit.stderr
     assert commit.returncode != 0, said
-    assert names.git("rev-parse", "refs/tessera/alloc/adr") == head, said
+    assert names.rows() == rows, said
     return said.splitlines()
