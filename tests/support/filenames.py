@@ -8,7 +8,7 @@ import re
 from collections.abc import Callable
 
 from support.asked import exclusion, no_record
-from support.exchanged import SUBJECTS, Names, at, item_of, relink, title_of
+from support.exchanged import MOVES, SUBJECTS, Names, at, item_of, relink, title_of
 from support.world import write_lf
 
 UNBOUND, UNREGISTERED, NAME, LINE = "E-ENTRY-UNBOUND", "E-ENTRY-UNREGISTERED", "E-ENTRY-NAME", "E-MOVES-LINE"
@@ -163,7 +163,9 @@ class Author:
         if code == LINE and "delete" in line:
             number = re.search(rf"{self.prefix}-\d+", error["message"])[0]
             assert self.where(number) != error["found"], f"the line is true: {error}"
-            self.names.untyped(int(number.rpartition("-")[2]))
+            moves = self.names.repo / MOVES
+            write_lf(moves, "".join(f"{kept}\n" for kept in moves.read_text("utf-8").splitlines()
+                                    if not kept.startswith(f"relink\t{number}\t")))
             self.ran.append(f"delete the line of {number}")
             return
         if found := _SECOND.fullmatch(line):
