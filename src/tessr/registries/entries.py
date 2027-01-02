@@ -468,7 +468,7 @@ def _given_elsewhere(git: Git, judgement: Judgement, default: str | None) -> fro
                 and not shown_own(number, path)}
     if not unproven:
         return frozenset()
-    blobs = tree.blobs(judgement.candidates)
+    blobs = tree.blobs([*{*judgement.candidates, *unproven.values()}])
     strange = {number: path for number, path in judgement.edited(unproven).items() if not judgement.as_recorded(number, path)
                and not its_own(number, blobs[path])}
     if not strange:
