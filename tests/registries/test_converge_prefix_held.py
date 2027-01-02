@@ -226,6 +226,42 @@ def test_a_prefix_under_which_a_clone_behind_the_change_tells_a_number_is_held_t
     scene.guarded("NEW")
 
 
+def test_a_ledger_whose_every_number_a_reset_wrote_holds_its_prefix_against_one_that_recorded_it_before(scene):
+    # refs: AC-129, ADR-1.2
+    """`other` recorded NEW and gave nothing. `adr` lost its Ledger, gave NEW-1 on another and was joined by a reset, which
+    releases NEW-1, for two documents have it, and keeps NEW-2. `other`, declared again, does not take NEW back."""
+    assert [scene.give("adr"), scene.give("adr")] == ["RFC-1", "RFC-2"]
+    scene.land(adr="RFC", other="NEW")
+    scene.world.first_ledgers(scene.a, "other")
+    scene.world.git(scene.remote, "update-ref", "-d", ALLOC + "adr")
+    scene.land(adr="NEW")
+    fresh = scene.world.clone(scene.remote, "fresh")
+    scene.world.first_ledgers(fresh, "adr")
+    assert scene.give("adr", at=fresh) == "NEW-1"
+    plan = scene.ok("ledger", "reset", "adr", "--plan", "--json").json()
+    assert (plan["kept"], [item["id"] for item in plan["released"]]) == (["NEW-2"], ["NEW-1"]), f"the premise: {plan}"
+    scene.ok("ledger", "reset", "adr", "--confirm", "adr", "--digest", plan["digest"])
+    scene.withdrawn("NEW-2")
+    scene.guarded("NEW")
+
+
+def test_a_number_told_by_a_clone_that_the_change_of_prefix_overtook_holds_the_prefix_it_was_told_under(scene):
+    # refs: AC-129, ADR-1.2
+    """`adr` gave nothing. NEW lands, and its Ledger records it, just before a clone that read RFC pushes its first number."""
+    slow = scene.world.clone(scene.remote, "slow")
+    names = ("refs/heads/main", ALLOC + "adr")
+    before = {name: scene.world.git(scene.remote, "rev-parse", name) for name in names}
+    scene.becomes("NEW")
+    after = {name: scene.world.git(scene.remote, "rev-parse", name) for name in names}
+    for name, commit in before.items():
+        scene.world.git(scene.remote, "update-ref", name, commit)
+    ran = raced(scene.world, slow, scene.remote, "mint", "adr", "A document", "--json", at="push", steps=put(after))
+    assert ran.acted and ran.result.code == 0, f"the premise: it gives a number after the change: {ran.result}"
+    told = ran.result.json()["id"]
+    scene.withdrawn("NEW-1")
+    scene.guarded(told.rpartition("-")[0], "NEW")
+
+
 def test_a_first_ledger_refused_its_prefix_leaves_by_the_lines_that_are_printed(scene):
     # refs: AC-129, ADR-1.2
     """`fresh` starts under NEW just after `other` gave NEW-1, so its Ledger records no prefix. Dropped at once, it is

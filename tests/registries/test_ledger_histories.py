@@ -19,7 +19,7 @@ from support import oldrecords
 from support.clearing import clear
 from support.question import answered, at_a_console
 from support.unfetched import declared
-from support.world import Result, World, write_lf
+from support.world import Result, World, remove_tree, write_lf
 
 HEAD = 'schema = 15\n\n[project]\nname = "histories"\n'
 ADR = declared("adr", "ADR")
@@ -204,7 +204,8 @@ def restarted(node: Node) -> None:
     oldrecords.purged(node.world, node.a, "plan")
     floor = node.heads()["refs/tessera/floor/PLN"]
     oldrecords.ref(node.world, node.remote, "refs/tessera/floor/PLN", None)
-    shutil.rmtree(node.a / ".git/tessera", ignore_errors=True)
+    node.run("system", "engine", "stop")  # Windows deletes no file that the engine holds open
+    remove_tree(node.a / ".git/tessera")
     node.run("setup", "horizon", node.world.git(node.a, "rev-parse", "HEAD"))
     node.declares("plan")
     node.given.clear()
@@ -253,7 +254,7 @@ def test_no_sequence_of_acts_gives_a_number_twice_or_loses_a_ledger(tmp_path, le
                         child.world.git(child.remote, "merge-base", "--is-ancestor", head, after[ref])
                 assert oldrecords.records(child.world, child.remote) == records, f"{child.done} changed a record"
                 below.append(child)
-            shutil.rmtree(node.root)
+            remove_tree(node.root)
         level = below
     told = f"of {len(level)} histories, those that still give a number: {answered_by}"
     assert answered_by["mint"] >= len(level) // 2 and answered_by["late_mint"] >= len(level) // 8, told
