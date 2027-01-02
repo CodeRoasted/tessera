@@ -237,12 +237,14 @@ class _Gathering:
     def _stood(self) -> dict[int, tuple[str, str]]:
         """The newest version of each Entry on the Default branch, with a commit that holds it. What a refused tree landed at
         its place is none, where the record gives it to another, or gives this one a file of no Entry."""
+        reads = self.readable
         loose = [blob for name, (_, blob) in self.there.items() if name not in self.places.values()]
         out = {}
         for number, row in self.rows.items():
             place = self.places[number]
             path, blob = self.there[place] if place is not None else (None, row.blob)
-            strange = place is None or blob != row.blob and (self._anothers(number, blob) or not self._own(number, blob) and any(
+            shown = reads.get(number, blob)
+            strange = place is None or blob != row.blob and (self._anothers(number, shown) or not self._own(number, shown) and any(
                 self._own(number, other) for other in loose))
             if strange and self.whole and (path := path or self._path_before(row)) is not None:
                 found = versions_before(self.git, self.default, path, lambda commit, path=path: blobs_at(
@@ -252,6 +254,15 @@ class _Gathering:
             else:
                 out[number] = row.blob if strange else blob, self.default
         return out
+
+    @cached_property
+    def readable(self) -> dict[int, str]:
+        """The version before it that reads, for each Entry whose file on the Default branch holds a text that a reader fails on
+        (ADR-40.2.5); of a merge that kept neither side's, its first parent's."""
+        held = {number: self.there[place] for number, place in self.places.items() if place is not None}
+        fails = {path: blob for path, blob in held.values() if not self.recorded.reads(blob)} if self.whole else {}
+        before = self.recorded.standing(self.default, fails) if fails else {}
+        return {number: before[path][0] for number, (path, _) in held.items() if path in before}
 
     def _path_before(self, row: Row) -> str | None:
         return next((path for storage in self.storages if (path := storage.repo_path(row.locator)) in self.history.held), None)
@@ -301,13 +312,21 @@ class _Gathering:
                 return Document(blob, recorded.body(blob, lambda: tree.read(path), path) if name in bodies else "",
                                 recorded.title(blob, lambda: tree.read(path), path))
 
+        def known(number: int) -> tuple[frozenset[str], frozenset[str]]:
+            texts, titles = recorded.of_entry(number, stood[number][0])
+            before = self.readable.get(number)
+            if before is None or self._anothers(number, before):
+                return texts, titles
+            return texts | {before}, titles | {recorded.title(before)} - {""}
+
         blank = self._blank({blob for name, blob in text.items() if name not in self.there or self.there[name][1] != blob})
         entries = {number: Entry(self.names[number], self._one(self.places[number]), self.one(row.locator),
                                  (self.one(followed[number]),) if number in followed else (),
                                  self._held(stood[number][0], bool(compared[number])),
-                                 *recorded.of_entry(number, stood[number][0]), row.state == RETIRED)
+                                 *known(number), row.state == RETIRED)
                    for number, row in self.rows.items()}
-        changed = {name for name in {*text, *self.there} if text.get(name) != self.there.get(name, (None, None))[1]}
+        gone = {self.places[number] for number, name in followed.items() if self.places[number] not in text}
+        changed = {name for name in {*text, *self.there} - gone if text.get(name) != self.there.get(name, (None, None))[1]}
         values = Tree({name: held(name) for name in text}, {number: self.one(name) for number, name in lines.items()
                                                             if number in entries}, changed, blank)
         values = replace(values, behind=self._behind(entries, values))
@@ -357,6 +376,10 @@ class FileNames:
 
     def path(self, name: str) -> str:
         return self.registry.repo_path(name)
+
+    def stood_at(self, path: str) -> bool:
+        """Whether the Default branch holds a file at the path."""
+        return self.of.there.get(self.registry.locator(path), (None,))[0] == path
 
     def place(self, number: int) -> str | None:
         """The file of the Entry in the judged tree."""
@@ -549,7 +572,7 @@ class FileNames:
 
     def waits(self, path: str) -> bool:
         """Whether the file waits for the merge of the Default branch."""
-        return isinstance(self.told.files.get(self.registry.locator(path)), Merge)
+        return self.registry.locator(path) in self.tree.behind
 
     def misnamed(self, path: str) -> frozenset[int]:
         """The entries with no file whose document has, at `path`, a name that the template does not give: that line alone speaks."""
@@ -578,10 +601,10 @@ class FileNames:
         return number in found.entries - found.moved if isinstance(found, May) else \
             found is None and name in self.tree.files and self.by(name) <= {number}
 
-    def takers(self, path: str) -> list[str]:
-        """The id of each Entry that has had the name of `path`, where no file need stand."""
-        name = self.of.one(self.registry.locator(path))
-        return [self._id(number) for number, entry in sorted(self.entries.items()) if name in entry.names]
+    def takers(self, locator: str, but: int | None = None) -> list[str]:
+        """The id of each Entry that has had the name `locator`, `but` one, where no file need stand."""
+        name = self.of.one(locator)
+        return [self._id(number) for number, entry in sorted(self.entries.items()) if name in entry.names and number != but]
 
     def retaken(self) -> list[Retitled]:
         """Each active Entry whose file has on the branch the title of another one's document, and had another title on the
@@ -622,7 +645,7 @@ class FileNames:
         if had:
             return target(f"a name that {self._ids(had)} {'has' if len(had) == 1 else 'have'} had", said or aside)
         by = self.by(name)
-        if by and number not in by:
+        if by and number not in by and (here is not None or self.tree.files[name].text not in self.tree.blank):
             return target(f"the document of {self._ids(by, ' or ')}", said or f"tessr relink {entry_id} <its file>")
         if owners:
             return target(f"a file of {self._ids(owners)}", f"tessr relink {entry_id} <its file>")
@@ -631,8 +654,10 @@ class FileNames:
         newest = here is not None and here not in (None, name) and self._settled(number, here)
         asked = isinstance(found, May) and number in found.entries or number in by and not newest or any(
             isinstance(each, NotRead) and each.entry == number for each in self.told.files.values())
+        if name in self.entries[number].names and self.with_line(number, path).told.places[number] != name:
+            return target(f"a place that {entry_id} had before", aside)
         if here is not None and not asked:
-            asked = any(self.of.follow({number: (self.path(each),)}).get(number) == path for each in self.entries[number].names)
+            asked = self._untold(here) and self._untold(name) or any(self.of.follow({number: (self.path(each),)}).get(number) == path for each in self.entries[number].names)
         followed = here == name and here not in (self.entries[number].place, self.entries[number].recorded)
         if here is not None and not asked and not followed:
             return Diagnostic("E-RELINK-STATE", entry_id, "an entry that has a file is relinked where a finding asks for it",
@@ -641,9 +666,12 @@ class FileNames:
                               if newest or here == name else
                               f"if {file_in_next(self.path(here))} is not {entry_id}'s document: take it out of "
                               f"{file_in_next(self.registry.path)}, then: {self._relink(number, path)}")
-        if self.with_line(number, path).told.places[number] != name:
-            return target(f"a place that {entry_id} had before", aside)
         return None
+
+    def _untold(self, name: str) -> bool:
+        """Whether nothing but its author's word says whose the file is: it has no title, and the record gives its text to none."""
+        held = self.tree.files[name]
+        return isinstance(held, Document) and not held.title and not self.by(name)
 
     def _settled(self, number: int, name: str) -> bool:
         held, newest = self.tree.files[name], self.entries[number].newest

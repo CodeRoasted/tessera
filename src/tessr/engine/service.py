@@ -96,6 +96,7 @@ from ..registries.returning import ASKS as CONVERGE, ASKS_DRAFTING as STOP_PLAN,
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
                                   declared_place, file_names, final_removals, judge, judge_all, keys_seen, relink_path, removing_commit, shallow_error,
                                   recorded_removals, stated_numbers, worktree_names)
+from ..registries.file_names import FileNames
 from ..registries.history import first_parent_of
 from ..registries.index import IN_FLIGHT, DerivedIndex, nodes_key
 from ..registries.kept_places import given_titles
@@ -5753,7 +5754,7 @@ class Service:
                 for index in indices:
                     outcomes[index] = blocked
                 continue
-            refuse = None if reg.is_file else self._locator_refusal(reg)
+            refuse = None if reg.is_file else self._locator_refusal(state, reg)
             left = list(indices)
             again = not reg.is_file
             while again and left:
@@ -5838,7 +5839,7 @@ class Service:
         each Registry's Entries written once its commit won. None where a condition fails in one of them, the push
         never sent: the mint then fetches first, as every other command that writes a Ledger does. Else what the push
         did (`First`): a lost Registry wrote nothing, and the read-back is the fetch the mint goes on from."""
-        refuses = {key: None if state.registries[key].is_file else self._locator_refusal(state.registries[key])
+        refuses = {key: None if state.registries[key].is_file else self._locator_refusal(state, state.registries[key])
                    for key in groups}
         view = self._held(state, allocator, groups, requests, owners, refuses)
         if view is None:
@@ -6105,7 +6106,7 @@ class Service:
             day = allocator.today()
             if not reg.is_file:
                 refused = self._existing_refusals(reg, allocator.numbers(reg, head), units, list(range(len(units))),
-                                                  self._locator_refusal(reg))
+                                                  self._locator_refusal(state, reg))
                 if refused:
                     raise refused[min(refused)]
             planned = []
@@ -6645,11 +6646,12 @@ class Service:
         refuse_misplaced(places)
         denied.folders(self.git, places)
 
-    def _locator_refusal(self, reg: Registry):
+    def _locator_refusal(self, state: DesiredState, reg: Registry):
         """What refuses a directory registry's title against the number it would be granted, before the ledger moves: a
         rendered locator that is not portable, or that does not read back as that number, `E-MINT-TITLE`; a link on the way
         to the entry's folder (`converge.allow_documents`); an entry path equal to a tracked path of the
-        storage under full case folding and NFC, `E-MINT-EXISTS`."""
+        storage under full case folding and NFC, or a name that an Entry has had (ADR-5.2), `E-MINT-EXISTS`."""
+        names = self._names(state, reg)
         tracked = Folded(record.decode("utf-8", "surrogateescape")
                          for record in self.git.check("ls-files", "-z", "--", reg.path).stdout.split(b"\0") if record)
 
@@ -6668,8 +6670,19 @@ class Service:
                 return fail("E-MINT-EXISTS", path, "a tracked file holds the entry path under case folding and NFC",
                             "no tracked path equal to the entry path under full case folding and NFC (UGD-16.1)",
                             ", ".join(others), "rename or move the tracked file, then mint again")
+            had = names.takers(reg.locator(path)) if names is not None else []
+            if had:
+                return fail("E-MINT-EXISTS", path, f"{' and '.join(had)} had this name, which is given to no other entry; nothing "
+                            "is granted", "a name that no entry has had", f"a name of {' and '.join(had)}", "mint it under another title"
+                            if "{title}" in reg.template.source else "give the template another form (UG-16.2), then mint again")
             return None
         return refuse
+
+    def _names(self, state: DesiredState, registry: Registry) -> FileNames | None:
+        """The file names of `registry` in the working tree."""
+        judgement = self._judge_one(state, registry, self._view(state)[registry.key],
+                                    WorktreeTree(self.git, "worktree", head_commit(self.git)))
+        return file_names(self.git, judgement, state.coordinate)
 
     def _existing_refusals(self, reg: Registry, numbers: Iterator[int], requests: list[MintRequest],
                            pending: list[int], refuse: Callable[[int, str], TesseraError | None]
@@ -10360,6 +10373,13 @@ class Service:
         clashes = moving.duplicates(planned)
         if clashes:
             raise _occupied(clashes)
+        names = file_names(self.git, judgement, state.coordinate) if planned else None
+        had = {move.target: ids for move in planned if names is not None and (owner := judgement.owner_of(move.source)) is not None
+               and (ids := names.takers(move.target if target == ROOT else move.target[len(target) + 1:], owner.row.number))}
+        if had:
+            listed = ", ".join(f"{path} ({', '.join(ids)})" for path, ids in had.items())
+            raise fail("E-MIGRATE-TARGET", listed, "the plan would give an entry a name that another one has had", "a name that no "
+                       "other entry has had", listed, "choose another template, then plan again")
         occupied = sorted(move.target for move in planned if clonefiles.exists(self.worktree / move.target)
                           or clonefiles.is_link(self.worktree / move.target))
         if occupied:

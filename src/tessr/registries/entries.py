@@ -148,6 +148,8 @@ class Judgement:
     """Each Entry that keeps its document under a title the branch changed, by number (`kept_places.keep`)."""
     names: FileNames | None = None
     """The judgement of the file names, None while each file is where the Ledger records its Entry (`file_names`)."""
+    walked: tuple[list[Registry], dict[str, history.Track]] | None = None
+    """The declarations and the tracks that the history of the judged tree gave for the files that are gone (`_walked`)."""
     line_numbers: dict[int, int] = field(default_factory=dict)
     """The number of each line of `lines`, by its entry's number."""
     twins: dict[str, list[Diagnostic]] = field(default_factory=dict)
@@ -409,27 +411,23 @@ def file_names(git: Git, judgement: Judgement, default: str | None) -> FileNames
         rows = tuple(row for row in judgement.head.rows if row.state not in VACATED)
 
         def follow(starts: Mapping[int, tuple[str, ...]]) -> dict[int, str]:
-            return _followed(git, registry, rows, starts, tree, index, judgement.head) if whole else {}
+            return _followed(git, registry, rows, starts, tree, index, judgement) if whole else {}
         judgement.names = gather(git, index, judgement, landed, [registry, *(
             former for former in former_declarations(git, registry, tree) if not former.is_file)], follow, judgement.lines, whole)
     return judgement.names
 
 
 def _followed(git: Git, registry: Registry, rows: tuple[Row, ...], starts: Mapping[int, tuple[str, ...]], tree: Tree,
-              index: DerivedIndex, head: LedgerHead) -> dict[int, str]:
+              index: DerivedIndex, judgement: Judgement) -> dict[int, str]:
     """Where git's exact moves have the document of each number of `starts`, commit by commit, from the first of its paths
     that the history holds."""
     from_ = [replace(row, locator=locator) for row in rows for locator in dict.fromkeys(
         registry.locator(path) if registry.contains(path) else row.locator for path in starts.get(row.number, ()))]
     others = tuple(row for row in rows if row.number not in starts)
-    declarations, tracks = _tracks(git, registry, (*others, *from_), from_, tree, index)
-    shown = _drafted_files(git, registry, tree, head, from_, declarations, tracks)
-    if any(own is not None for own in shown.values()):
-        _, tracks = _tracks(git, registry, (*others, *from_), from_, tree, index, shown=shown)
+    _, tracks = _walked(git, registry, (*others, *from_), from_, tree, index, judgement)
     out = {}
     for number, paths in starts.items():
-        seen = next((track for path in paths if (track := tracks.get(path)) is not None and track.seen
-                     and not (path in shown and shown[path] is None)), None)
+        seen = next((track for path in paths if (track := tracks.get(path)) is not None and track.seen), None)
         if seen is not None and seen.current is not None:
             out[number] = seen.current
     return out
@@ -900,13 +898,9 @@ def _follow(git: Git, registry: Registry, rows: tuple[Row, ...], absent: list[Ro
     (UGD-7.1), from its locator below each former directory declaration, newest first: the first of those paths the
     judged tree's history holds decides the row, but where another document is written there since (`_written_since`). Where
     the names are judged, they alone follow a move, and the history says which state an Entry with no place has."""
-    declarations, tracks = _tracks(git, registry, rows, absent, tree, index)
-    shown = _drafted_files(git, registry, tree, judgement.head, absent, declarations, tracks)
-    if any(own is not None for own in shown.values()):
-        _, tracks = _tracks(git, registry, rows, absent, tree, index, shown=shown)
-    for path, own in shown.items():
-        if own is None:
-            tracks[path] = history.Track()
+    declarations, tracks = judgement.walked or ([], {})
+    if not all(declaration.repo_path(row.locator) in tracks for declaration in declarations or [registry] for row in absent):
+        declarations, tracks = _walked(git, registry, rows, absent, tree, index, judgement)
     files = tree.files(registry.path)
     said = {entry.path for entry in judgement.entries.values() if entry.state == RELINKED}  # a line is read before a move
     for row in absent:
@@ -929,6 +923,20 @@ def _follow(git: Git, registry: Registry, rows: tuple[Row, ...], absent: list[Ro
     unbound = [row for row in absent if judgement.entries[row.number].state == UNBOUND]
     if unbound and isinstance(tree, WorktreeTree):
         judgement.staged_moves = _staged_moves(git, registry, rows, unbound, tree, index)
+
+
+def _walked(git: Git, registry: Registry, rows: tuple[Row, ...], absent: list[Row], tree: Tree, index: DerivedIndex,
+            judgement: Judgement) -> tuple[list[Registry], dict[str, history.Track]]:
+    """`_tracks`, each from the first commit that shows the Entry's own document at a path where a draft's file stood."""
+    declarations, tracks = _tracks(git, registry, rows, absent, tree, index)
+    shown = _drafted_files(git, registry, tree, judgement.head, absent, declarations, tracks)
+    if any(own is not None for own in shown.values()):
+        _, tracks = _tracks(git, registry, rows, absent, tree, index, shown=shown)
+    for path, own in shown.items():
+        if own is None:
+            tracks[path] = history.Track()
+    judgement.walked = declarations, tracks
+    return judgement.walked
 
 
 def _drafted_files(git: Git, registry: Registry, tree: Tree, head: LedgerHead, gone: list[Row],
@@ -1840,7 +1848,7 @@ def _ending(entry_id: str) -> str:
 
 
 def unbound_error(git: Git, registry: Registry, entry: EntryState, tree_label: str, candidate: str | None = None,
-                  landed: str | None = None, staged: str | None = None):
+                  landed: str | None = None, staged: str | None = None, beyond: frozenset[str] | None = None):
     """`E-ENTRY-UNBOUND` for `entry`, its `next:` naming `candidate` when the judged tree holds exactly one file or row
     that could be it (`sole_candidate`), else a placeholder for it. `landed`: the default branch's ref when that branch,
     as last fetched, binds a directory registry's entry at its recorded file (`landed_pending`); its `next:` is then the
@@ -1850,7 +1858,8 @@ def unbound_error(git: Git, registry: Registry, entry: EntryState, tree_label: s
     `next:` is then the order that passes, that move committed alone, then the edit, or the relink (ADR-8.2), the commit
     in words where the index holds more than the move or a git operation is under way (ADR-26.2.24.2). A File
     registry's row names none either way, and its retirement is offered with `--by` or `--force`, which every
-    retirement of an Entry accepts whether or not the default branch binds it."""
+    retirement of an Entry accepts whether or not the default branch binds it. `beyond`: the paths of the index's own versions
+    (`landing.beyond_head`), for a caller that knows them."""
     if registry.is_file != entry.row.locator.startswith(LOCATOR_MARK):
         recorded = entry.row.locator
         wanted = f"a row keyed {entry.entry_id}" if registry.is_file else f"one file the template numbers {entry.row.number}"
@@ -1886,7 +1895,8 @@ def unbound_error(git: Git, registry: Registry, entry: EntryState, tree_label: s
                     "in one step", f"the file {path}, or an exact move of it", "no file git proves to be it", remedy,
                     path=path)
     if landed is not None:
-        beyond = remembered(("beyond-head", git.reader_key, git.extra_env.get(INDEX_FILE_ENV)), lambda: beyond_head(git))
+        if beyond is None:
+            beyond = remembered(("beyond-head", git.reader_key, git.extra_env.get(INDEX_FILE_ENV)), lambda: beyond_head(git))
         back = f"git checkout {operand(landed)} -- {named_file(path)}" if free(git, path, beyond) else \
             "put its document there and stage it, keeping the work that stands there"
     remedy = (f"{branch_in_next(landed)} binds {entry.entry_id} at {file_in_next(path)}: {back}; to bind it to another file: {relink}; "

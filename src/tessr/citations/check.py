@@ -2216,6 +2216,7 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
             error = names.error(path, config, state.default_ref)
             out.append(replace(error, next=(relinking or {}).get(path, error.next)))
             renamed |= names.misnamed(path)
+    beyond: frozenset[str] | None = frozenset() if tree.kind == "index" else None  # the index holds no file that its tree lacks
     for number in sorted(judgement.entries):
         entry = judgement.entries[number]
         conflict = (relinking or {}).get(entry.entry_id)
@@ -2228,7 +2229,8 @@ def entry_errors(state: DesiredState, registry: Registry, judgement: Judgement, 
             offers = {} if names is None else {"offers": names.offers}
             unbound = unbound_error(tree.git, registry, entry, tree.label, sole_candidate(
                 registry, judgement, entry, titled=titles.admit, **offers),
-                                    state.default_ref if landed else None, judgement.staged_moves.get(number))
+                                    state.default_ref if landed else None, judgement.staged_moves.get(number),
+                                    beyond if registry.repo_path(entry.row.locator) not in tree.files(registry.path) else None)
             out.extend(replace(diagnostic, about=(diagnostic.code, registry.key, number),
                                next=diagnostic.next if conflict is None else conflict)
                        for diagnostic in unbound.diagnostics)
@@ -2479,6 +2481,8 @@ def unregistered_errors(state: DesiredState, registry: Registry, judgement: Judg
     def remedy(member: str, stated: int | None) -> str:
         if member in drafted:
             return "tessr sync"
+        if names is not None and names.waits(member):
+            return f"merge {branch_in_next(state.default_ref)}"
         held = held_next(member, stated)
         if held is not None:
             return held[0]

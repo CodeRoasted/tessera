@@ -552,7 +552,7 @@ def asked_files(state: DesiredState, judgements: dict[str, Judgement]) -> dict[s
                     out[path] = Withheld(key, path, unbound=unbound)
                 continue
             out[path] = Withheld(key, path, behind=state.default_ref) if names.waits(path) else \
-                Withheld(key, path, name=", ".join(names.takers(path))) if number is None else \
+                Withheld(key, path, name=", ".join(names.takers(judgement.registry.locator(path)))) if number is None else \
                 Withheld(key, path, text=judgement.registry.entry_id(number), file=names.place(number))
     return out
 

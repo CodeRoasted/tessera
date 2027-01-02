@@ -297,6 +297,11 @@ class _Commits:
         """The file that holds the place of entry `number`, as `registry` declares it."""
         return registry.path if registry.is_file else registry.repo_path(self.judgement.head.row(number).locator)
 
+    def holds(self, path: str) -> bool:
+        """Whether the default branch holds a file at the path."""
+        names = self.judgement.names
+        return self.blob(self.default, path) is not None if names is None else names.stood_at(path)
+
     def blob(self, commit: str, path: str) -> str | None:
         """The blob `commit` holds at `path`, read from the tree above it: the file itself is not."""
         folder, _, name = path.rpartition("/")
@@ -577,7 +582,7 @@ def _suspects(git: Git, index: DerivedIndex, judgement: Judgement, commits: _Com
     emptied = {} if registry.is_file else {
         number: entry for number, entry in judgement.entries.items()
         if number not in judged and number not in judgement.earlier and entry.row is not None and entry.state == BOUND and entry.row.state == ACTIVE
-        and entry.path == registry.repo_path(entry.row.locator) and commits.blob(commits.default, entry.path) is None}
+        and entry.path == registry.repo_path(entry.row.locator) and not commits.holds(entry.path)}
     standing = {number: entry for number, entry in judged.items()
                 if entry.path is not None and entry.state in (BOUND, RETIRED)}
     given = cache(lambda: given_titles(git, index, registry, head.commit))

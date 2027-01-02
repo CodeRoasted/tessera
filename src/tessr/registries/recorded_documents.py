@@ -6,6 +6,7 @@ The rows are those of every commit of the Ledger, a join's every parent followed
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Callable, Iterable, Mapping
 from copy import copy
 from functools import cached_property, partial
@@ -27,6 +28,8 @@ RECORDS = "ledger-records"
 """The derived index's record of every row a Ledger recorded, by number, oldest first, up to the head it names."""
 RECORDED_TITLES = "recorded-titles"
 """The derived index's record of the title of each text a Ledger recorded, by its blob."""
+BODIES = "bodies"
+"""The derived index's record of what a text says beside its title, by its blob."""
 TITLES = "titles"
 """The derived index's record of the title of one other document, by its blob."""
 HEADS_READ = 64
@@ -55,6 +58,7 @@ class RecordedDocuments:
         document is."""
         self._whole = self
         self._read: dict[str, str] = {}
+        self._bodies: dict[str, str] = {}
         self._obtained: dict[str, bool] = {}
         self._unread: dict[tuple[Callable[[bytes], Any], str], leftout.Unread] = {}
 
@@ -224,9 +228,20 @@ class RecordedDocuments:
         return bool(body) and body == self.body(was)
 
     def body(self, blob: str, read: Bytes | None = None, path: str | None = None) -> str:
-        """What the text says with its title left out; empty for one that this clone does not hold."""
-        data = read() if read is not None else self._texts([blob]).get(blob) if blob else None
-        return (self._told(body_text, blob, data, path) or "") if data is not None else ""
+        """A digest of what the text says with its title left out; empty for a text that says nothing else, and for one that this
+        clone does not hold."""
+        if not blob:
+            return ""
+        if blob not in self._bodies and (kept := self.index.get(BODIES, {"blob": blob})) is not None:
+            self._bodies[blob] = kept["body"]
+        if blob not in self._bodies:
+            data = read() if read is not None else self._texts([blob]).get(blob)
+            said = self._told(body_text, blob, data, path) if data is not None else None
+            if said is None:
+                return ""
+            self._bodies[blob] = hashlib.sha256(said.encode("utf-8", "surrogateescape")).hexdigest() if said else ""
+            self.index.put(BODIES, {"blob": blob}, {"body": self._bodies[blob]})
+        return self._bodies[blob]
 
     def held(self, blob: str) -> bool:
         """Whether this clone holds the text: a mint records one that no commit may ever hold."""

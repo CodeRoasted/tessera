@@ -131,6 +131,11 @@ def earlier(git: Git, index: DerivedIndex, judgement: Judgement, default: str | 
     places = {row.number: registry.repo_path(row.locator) for row in active}
     held = tree.files(registry.path)
     differing = set(tree.differing_from({places[row.number]: row.blob for row in active if places[row.number] in held}))
+    if not differing and all(place in held for place in places.values()):
+        return {}
+    folders = _folders(git, index, registry.key, default)
+    if all(folder == registry.path for folder, _ in folders):
+        return {}
     edited = [place for row in active if (place := places[row.number]) in differing
               and stated(place) != row.number]
     here = {path: blob for path, blob in tree.blobs(edited).items() if blob}
@@ -140,8 +145,7 @@ def earlier(git: Git, index: DerivedIndex, judgement: Judgement, default: str | 
     seen = {row.number: recorded.title(here[place], lambda place=place: tree.read(place), place)
             for row in rows if (place := places[row.number]) in here}
     rows = [row for row in rows if row.number not in seen or not its_own(row, here[places[row.number]])]
-    folders = _folders(git, index, registry.key, default) if rows else []
-    if all(folder == registry.path for folder, _ in folders):
+    if not rows:
         return {}
     landed = folders[0][0] == registry.path
     out: dict[int, Earlier] = {}
