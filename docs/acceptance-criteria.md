@@ -19842,6 +19842,10 @@ DEC-1.2 here.`, which means `Beta` (ADR-6.2). All is committed and green.
   Citation of a section that is not there is never green.
 - **An author's choice.** With no page changed, `DEC-1.2` rewritten `DEC-1.1` by hand gives exit 0 (AC-646). With
   `Beta` taken out of `DEC-1` and the line rewritten `DEC-2.1` by hand, `tessr check` exits 0.
+- **A title that stands twice.** Another `Beta`, with another text, is put above `Beta`, and the line is rewritten
+  `DEC-1.3` by hand. `DEC-1.3` holds the cited title and text, so `tessr check` exits 0. Its text is then replaced by a
+  third one, or `Other` is put above it, at `DEC-1.3`. Each time `tessr check` exits 1 with one `E-CITE-STALE` at the
+  line, the question of the first case.
 - **What stays silent.** From a line that cites `DEC-1.1`, for `Alpha`, `New` is put above and `tessr fix` writes
   `DEC-1.2`. The page is then put back as in `HEAD`, where `DEC-1.2` is `Beta`. The line reads as an author's
   correction, and `tessr check` exits 0 (AC-646).
