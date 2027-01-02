@@ -125,3 +125,13 @@ def test_a_brief_of_a_row_that_states_another_number_says_what_the_check_says(wo
         answer = world.tessr(repo, "brief", f"COIN-{number}")
         assert answer.code == 1, answer.out
         assert f"write COIN-{number} in this row" in answer.err and "relink" not in answer.err, answer.err
+
+
+def test_a_key_changed_to_other_words_that_name_each_other_s_row_is_refused(world):
+    # refs: AC-draft-bcc7b7-8
+    """A row that states no number is unbound until it is relinked, where the earlier key named another row."""
+    repo = landed(world, {COINS: table([("Beta", "Alpha"), ("Alpha", "Beta")])}, HEAD + registry("coins", "COIN", BY_WORDS))
+    adopted = world.tessr(repo, "adopt", COINS)
+    assert adopted.code == 0 and errors(world, repo) == [], adopted.out + adopted.err
+    write(repo, {".tessera/registries.toml": HEAD + registry("coins", "COIN", BY_WORDS.replace('"Name"', '"Id"'))})
+    assert [code for code, _ in errors(world, repo)] == ["E-ENTRY-UNBOUND"] * 2

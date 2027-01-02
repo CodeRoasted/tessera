@@ -8,6 +8,10 @@ from pathlib import Path
 
 import pytest
 
+from tessr.citations import meaning
+from tessr.citations.citations import Citation
+from tessr.citations.identity import OUTSIDE, Verdict
+
 from support.keptmeaning import REGISTRIES, land
 from support.landedrepo import CONFIG, unhooked, write
 from support.world import write_lf
@@ -145,3 +149,12 @@ def test_a_page_that_nothing_tells_is_asked_about_and_one_answer_ends_it(world, 
     unhooked(world, repo, "answered")
     write(repo, {LAST: page("New", title, "Two", "Three", title="Another title")})
     stale(world, repo, "worktree")
+
+
+def test_a_section_that_was_not_there_is_said_with_its_proof_or_not_at_all():
+    # refs: AC-679
+    for told in (meaning.Absent("it was not there"), meaning.Untold()):
+        with pytest.raises(TypeError):
+            bool(told)
+    with pytest.raises((TypeError, ValueError)):
+        Verdict(Citation(NOTES, 1, 8, 15, "DEC-1.1"), OUTSIDE)
