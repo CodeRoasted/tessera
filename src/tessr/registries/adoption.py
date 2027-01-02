@@ -869,7 +869,7 @@ def name_notice(registry: Registry, judgement: Judgement, path: str, stated: Off
         line = f"if it is a record of {key_in_next(registry.key)}: rename it as {template_in_next(registry)} names a record, then adopt it under its new name"
     else:
         to = f"{file_in_next(target)}, then: {adoption(target)}" if target is not None else \
-            f"{NEW_PATH}, as {template_in_next(registry)} names a record, then: tessr adopt {NEW_PATH} --plan"
+            f"<new path>, as {template_in_next(registry)} names a record, then: tessr adopt <new path> --plan"
         line = f"if it is a record of {key_in_next(registry.key)}: rename it to {to}; if it is not: {exclusion.words_alone(config, registry, path)}"
     return {"path": path, "registry": registry.key, "template": registry.template.source, "target": target, "holder": held, "next": line}
 

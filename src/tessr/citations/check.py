@@ -2292,7 +2292,7 @@ def off_template_entry(registry: Registry, entry: EntryState, tree: Tree) -> Dia
                       f"{registry.template.source}, does not name, so a reader of the folder cannot tell it from the "
                       "files beside it", f"a name {registry.template.source} names",
                       posixpath.basename(entry.path), renamed_back(registry, entry) or
-                      f"rename it as {template_in_next(registry)} names {entry.entry_id}", path=entry.path)
+                      f"rename it as {template_in_next(registry)} names {operand(entry.entry_id)}", path=entry.path)
 
 
 def renamed_back(registry: Registry, entry: EntryState) -> str | None:

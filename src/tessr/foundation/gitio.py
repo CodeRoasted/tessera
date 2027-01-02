@@ -1740,7 +1740,8 @@ class Git:
         return self.resolve(f"{commit}^") is not None
 
     def valid_branch_name(self, name: str) -> bool:
-        return self.run("check-ref-format", f"refs/heads/{name}").returncode == 0
+        return remembered((self.reader_key, "branch-name", name), lambda: self.run(
+            "check-ref-format", f"refs/heads/{name}").returncode == 0)
 
     # -- object reads -------------------------------------------------------
 

@@ -386,17 +386,19 @@ def _each_at_its_own(git: Git, judgement: Judgement, landed: str) -> bool:
     bound = {entry.path: entry for entry in judgement.entries.values() if entry.path is not None}
     if judgement.earlier or any(path not in bound for path in judgement.candidates):
         return False
-    blobs = tree.blobs(list(bound))
-    other = {path: entry for path, entry in bound.items() if blobs[path] != entry.row.blob}
+    other = {path: bound[path] for path in tree.differing_from({path: entry.row.blob for path, entry in bound.items()})}
     if not other:
         return True
     there = CommitTree(git, DEFAULT, landed).listed(registry.path)
-    of = {blobs[path]: path for path in other}
+    shown = {path: tree.shown(path) or b"" for path in other}
+    texts = [(path, git.object_oid("blob", text), text) for path, data in shown.items()  # as the disk or as git may hold it
+             for text in dict.fromkeys((data, data.replace(b"\r\n", b"\n")))]
+    of = {blob: path for path, blob, _ in texts}
     with leftout.of(tree):
-        recorded.read_titles(of, lambda wanted: {blob: tree.read(of[blob]) for blob in wanted}, of)
-        return not any(recorded.of_another(entry.row.number, blobs[path], lambda path=path: tree.read(path), path)
-                       or (entry.state == RETIRED if path not in there else not recorded.reads(there[path]))
-                       for path, entry in other.items())
+        recorded.read_titles(of, lambda wanted: {blob: text for _, blob, text in texts if blob in wanted}, of)
+        return not any(recorded.of_another(other[path].row.number, blob, lambda text=text: text, path)
+                       for path, blob, text in texts) and not any(
+            entry.state == RETIRED if path not in there else not recorded.reads(there[path]) for path, entry in other.items())
 
 
 def file_names(git: Git, judgement: Judgement, default: str | None) -> FileNames | None:

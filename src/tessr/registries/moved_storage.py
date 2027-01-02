@@ -7,13 +7,13 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
-from itertools import pairwise
 from typing import TYPE_CHECKING
 
 from ..config.config import REGISTRIES_FILE, ROOT, Registry, check_storage_path
 from ..documents.rows import LOCATOR_MARK
 from ..foundation import toml
 from ..foundation.gitio import Git
+from .history import first_parent_of
 from .index import DerivedIndex
 from .kept_places import DELETED, HELD, SecondDocument, in_index
 from .ledger import ACTIVE, Row
@@ -25,9 +25,7 @@ if TYPE_CHECKING:
 EARLIER_FOLDERS = "earlier-folders"
 """The derived index's record of the storage paths that the Default branch's configurations gave each Registry."""
 CONFIGURED = "configured"
-"""The derived index's record of the commits that changed the configuration on the first-parent history of a commit."""
-NEAR = 256
-"""How many commits back a record of `CONFIGURED` is looked for before the whole history is read."""
+"""The derived index's record of the commits that changed the configuration on the first-parent history of the last commit read."""
 STOOD = "stood"
 """The derived index's record of the document each place of a Ledger's head had under an earlier path."""
 
@@ -56,19 +54,13 @@ def _folders(git: Git, index: DerivedIndex, key: str, default: str) -> list[tupl
 
 
 def _changes(git: Git, index: DerivedIndex, default: str) -> list[str]:
-    """The commits of the first-parent history of `default` that change the configuration, the newest first: those since the
-    nearest commit that has a record, then what that record holds."""
-    near = git.check("rev-list", "--first-parent", f"--max-count={NEAR}", default).lines
-    at, known = next(((at, found) for at, commit in enumerate(near)
-                      if (found := index.get(CONFIGURED, {"commit": commit})) is not None), (0, None))
-    if known is None:
-        changes = git.first_parent_changes(default, REGISTRIES_FILE)
-    else:
-        chain = near[:at + 1]
-        held = git.object_ids([f"{commit}:{REGISTRIES_FILE}" for commit in chain])
-        changes = [commit for commit, before in pairwise(chain)
-                   if held[f"{commit}:{REGISTRIES_FILE}"] != held[f"{before}:{REGISTRIES_FILE}"]] + list(known)
-    index.put(CONFIGURED, {"commit": default}, changes)
+    """The commits of the first-parent history of `default` that change the configuration, the newest first. Only the commits
+    since the last record are read."""
+    kept = index.get(CONFIGURED, {})
+    known = kept is not None and first_parent_of(git, kept["tip"], default)
+    changes = git.first_parent_changes(f"{kept['tip']}..{default}" if known else default, REGISTRIES_FILE) + (
+        list(kept["changes"]) if known else [])
+    index.put(CONFIGURED, {}, {"tip": default, "changes": changes})
     return changes
 
 
@@ -133,9 +125,6 @@ def earlier(git: Git, index: DerivedIndex, judgement: Judgement, default: str | 
     differing = set(tree.differing_from({places[row.number]: row.blob for row in active if places[row.number] in held}))
     if not differing and all(place in held for place in places.values()):
         return {}
-    folders = _folders(git, index, registry.key, default)
-    if all(folder == registry.path for folder, _ in folders):
-        return {}
     edited = [place for row in active if (place := places[row.number]) in differing
               and stated(place) != row.number]
     here = {path: blob for path, blob in tree.blobs(edited).items() if blob}
@@ -145,7 +134,8 @@ def earlier(git: Git, index: DerivedIndex, judgement: Judgement, default: str | 
     seen = {row.number: recorded.title(here[place], lambda place=place: tree.read(place), place)
             for row in rows if (place := places[row.number]) in here}
     rows = [row for row in rows if row.number not in seen or not its_own(row, here[places[row.number]])]
-    if not rows:
+    folders = _folders(git, index, registry.key, default) if rows else []
+    if all(folder == registry.path for folder, _ in folders):
         return {}
     landed = folders[0][0] == registry.path
     out: dict[int, Earlier] = {}

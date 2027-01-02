@@ -14,7 +14,7 @@ from ..config.config import CANDIDATE_SUFFIX, ROOT, Registry
 from ..config.template import NUMBERED, fold_key
 from ..documents.rows import LOCATOR_MARK
 from ..foundation import leftout
-from ..foundation.errors import Diagnostic, adoption, branch_in_next, command, file_in_next, is_utf8, key_in_next
+from ..foundation.errors import Diagnostic, adoption, branch_in_next, command, file_in_next, is_utf8, key_in_next, operand
 from ..foundation.gitio import Git, remembered
 from . import history
 from . import moves as moving
@@ -178,10 +178,9 @@ class _Gathering:
 
     @cached_property
     def names(self) -> dict[int, frozenset[str]]:
-        """Each name that each Entry has had. One that an earlier build let pass is the last one's."""
-        joined: dict[str, set[str]] = {}
-        for path, to in self.history.moves:
-            joined.setdefault(self.locator(path), set()).add(self.locator(to))
+        """Each name that each Entry has had. One that an earlier build let pass is the last one's. A move to a file that stands,
+        while the Entry is at another, is that of a page written at the name that the Entry had left."""
+        joined, _ = self._moved
         now = {number: {row.locator, *([place] if (place := self.places[number]) is not None else [])}
                for number, row in self.rows.items()}
         owner = {**self._last, **{name: number for number, names in now.items() for name in names}}
@@ -193,7 +192,7 @@ class _Gathering:
                 if name is None or name in met or owner.get(name, number) != number:
                     continue
                 met.add(name)
-                ahead += joined.get(name, ())
+                ahead += [to for to, end in joined.get(name, ()) if self.places[number] in (None, end) or end not in self.there]
             out[number] = frozenset(map(self.one, met))
         return out
 
@@ -220,6 +219,18 @@ class _Gathering:
         took it since."""
         return {number: self._place(number, row.locator) for number, row in self.rows.items()}
 
+    @cached_property
+    def _moved(self) -> tuple[dict[str, set[tuple[str, str]]], dict[str, str]]:
+        """Where each landed move took the file of a name, at once and in the end; and where the first file of each name is in
+        the end."""
+        joined: dict[str, set[tuple[str, str]]] = {}
+        ends: dict[str, str] = {}
+        for path, to in reversed(self.history.moves):
+            name, next_ = self.locator(path), self.locator(to)
+            ends[name] = ends.get(next_, next_)
+            joined.setdefault(name, set()).add((next_, ends[name]))
+        return joined, ends
+
     def _place(self, number: int, recorded: str) -> str | None:
         def own(name: str) -> bool:
             return name in self.there and self._own(number, self.there[name][1])
@@ -231,10 +242,7 @@ class _Gathering:
         start = lined if known else recorded
         if start in self.there and (known or self.there[start][1] == self.rows[number].blob or own(start)):
             return start
-        end = start
-        for path, to in self.history.moves:
-            if self.locator(path) == end:
-                end = self.locator(to)
+        end = self._moved[1].get(start, start)
         if end in self.there and end != start and not self._anothers(number, self.there[end][1]):
             return end
         return start if start in self.there else None
@@ -301,7 +309,8 @@ class _Gathering:
         starts = {number: tuple(path for name in dict.fromkeys([self.places[number], row.locator]) if name is not None
                                 for path in dict.fromkeys(storage.repo_path(name) for storage in self.storages))
                   for number, row in self.rows.items() if ahead(number)}
-        followed = {number: registry.locator(path) for number, path in (self.follow(starts) if starts else {}).items() if path in files}
+        followed = {number: registry.locator(path) for number, path in (
+            {} if self._as_landed(files) else self.follow(starts) if starts else {}).items() if path in files}
         for number, name in followed.items():
             if name not in text:
                 at[name] = registry.repo_path(name)
@@ -340,6 +349,11 @@ class _Gathering:
         values = replace(values, behind=self._behind(entries, values))
         return FileNames(self, entries, values, whose(entries, values), {number: commit for number, (_, commit) in stood.items()})
 
+    def _as_landed(self, files: Iterable[str]) -> bool:
+        """Whether no file has moved since the Default branch's commit: no commit since, and no path that it does not hold."""
+        return self.judgement.tree.commit == self.default and {path for path in files if path.endswith(CANDIDATE_SUFFIX)} <= {
+            path for path, _ in self.there.values()}
+
     def _blank(self, blobs: set[str]) -> set[str]:
         """Those of `blobs` that say nothing of whose they are: an empty text, or one that the Default branch holds at two paths."""
         known = {blob for blob in blobs if self.recorded.knows(blob)}
@@ -375,7 +389,7 @@ class FileNames:
     of: _Gathering
     entries: Mapping[int, Entry]
     tree: Tree
-    told: Told
+    verdict: Told
     stood: Mapping[int, str]
 
     @property
@@ -391,16 +405,16 @@ class FileNames:
 
     def place(self, number: int) -> str | None:
         """The file of the Entry in the judged tree."""
-        name = self.told.places.get(number)
+        name = self.verdict.places.get(number)
         return None if name is None else self.path(name)
 
     def finding(self, path: str) -> object | None:
         """What is asked of the file at `path`; of one that is no candidate and no Entry's place, nothing but whose it is."""
         name = self.registry.locator(path)
-        found = self.told.files.get(name)
+        found = self.verdict.files.get(name)
         if isinstance(found, Had) and any(self._kept(number, name) for number in found.entries):
             return None
-        if found is None or self.registry.is_candidate(path) or name in self.told.places.values():
+        if found is None or self.registry.is_candidate(path) or name in self.verdict.places.values():
             return found
         return found if self.registry.follows(path) and isinstance(found, May) and self._own_name(name) is not None else None
 
@@ -417,18 +431,18 @@ class FileNames:
     @cached_property
     def asked(self) -> tuple[str, ...]:
         """Each file that a line is given for, but for the one that a reader fails on."""
-        return tuple(path for name in sorted(self.told.files, key=lambda name: name.encode("utf-8", "surrogateescape"))
+        return tuple(path for name in sorted(self.verdict.files, key=lambda name: name.encode("utf-8", "surrogateescape"))
                      if isinstance(self.finding(path := self.path(name)), (Merge, Name, NotRead, May, Had)))
 
     def with_line(self, number: int, path: str) -> FileNames:
         """The same tree, once its line gives the file at `path` to the Entry."""
         tree = replace(self.tree, lines={**self.tree.lines, number: self.of.one(self.registry.locator(path))})
-        return replace(self, tree=tree, told=whose(self.entries, tree))
+        return replace(self, tree=tree, verdict=whose(self.entries, tree))
 
     @cached_property
     def merged(self) -> Told:
         """What is asked once the branch has merged the Default branch."""
-        return whose(self.entries, replace(self.tree, behind=())) if self.tree.behind else self.told
+        return whose(self.entries, replace(self.tree, behind=())) if self.tree.behind else self.verdict
 
     def _id(self, number: int) -> str:
         return self.registry.entry_id(number)
@@ -492,7 +506,7 @@ class FileNames:
         else:
             message = (f"the file is a candidate of registry {self.registry.key} and no ledger row resolves to it; "
                        f"{self._ids(found.entries)} {'has' if len(found.entries) == 1 else 'have'} had this name")
-        if isinstance(self.told.files[name], Merge):
+        if isinstance(self.verdict.files[name], Merge):
             message = f"{message}; {default_ref} changed it since this branch forked"
         return Diagnostic(code, path, message, expected, held, self.next(path, config, default_ref), path=path)
 
@@ -505,7 +519,7 @@ class FileNames:
     def next(self, path: str, config: str, default_ref: str) -> str:
         """The `next:` of the file at `path`, one of `asked`: the words of each action that only its author can choose."""
         name, shown = self.registry.locator(path), file_in_next(path)
-        found = self.told.files[name]
+        found = self.verdict.files[name]
         if isinstance(found, Merge):
             return f"merge {branch_in_next(default_ref)}"
         if not is_utf8(path):
@@ -517,7 +531,7 @@ class FileNames:
             own = f"tessr relink {self._id(found.entry)} <its file>"
             if found.anothers:
                 return (f"if {self._id(found.entry)}'s document is in another file: {own}; if it is in none: put {shown} back as "
-                        f"{self.stood[found.entry][:12]} holds it")
+                        f"{operand(self.stood[found.entry][:12])} holds it")
             return f"if {shown} is {self._id(found.entry)}'s document: {self._relink(found.entry, path)}; if it is not: {own}"
         if isinstance(found, Had):
             return f"if it is a record of {key_in_next(self.registry.key)}: rename it to {A_NEW_NAME}; if it is not: {self._excluded(path, config)}"
@@ -535,15 +549,15 @@ class FileNames:
 
     def stated(self, path: str) -> int | None:
         """The Entry with no file whose number the name of the file states, where the file is no other Entry's."""
-        found, outcome = self.told.files.get(self.registry.locator(path)), self.registry.read(self.registry.locator(path))
+        found, outcome = self.verdict.files.get(self.registry.locator(path)), self.registry.read(self.registry.locator(path))
         alone = isinstance(found, May) and outcome.kind == NUMBERED and found.entries == {outcome.number} \
-            and self.told.places[outcome.number] is None
+            and self.verdict.places[outcome.number] is None
         return outcome.number if alone else None
 
     def copy_next(self, path: str, config: str) -> str | None:
         """The `next:` of a copy of the document of an Entry whose place holds another text under its newest title; None for
         any other file."""
-        found = self.told.files.get(self.registry.locator(path))
+        found = self.verdict.files.get(self.registry.locator(path))
         if not isinstance(found, Copy):
             return None
         return (f"if it is {self._id(found.entry)}, moved: give {file_in_next(self.place(found.entry))} another title, then: tessr "
@@ -553,7 +567,7 @@ class FileNames:
         return f"if it is no record of {key_in_next(self.registry.key)}: {self._excluded(path, config)}"
 
     def _excluded(self, path: str, config: str) -> str:
-        placed = {self.path(name) for name in self.told.places.values() if name is not None}
+        placed = {self.path(name) for name in self.verdict.places.values() if name is not None}
         standing = {**{member: member in placed for member in self.of.judgement.candidates}, path: False}
         return exclusion.words(config, self.registry.key, [path], standing) + SAME_COMMIT
 
@@ -591,11 +605,11 @@ class FileNames:
     def landed_there(self) -> frozenset[int]:
         """The entries that the Default branch has where the judged tree has them."""
         return frozenset(number for number, entry in self.entries.items() if entry.place is not None
-                         and entry.place == self.told.places[number])
+                         and entry.place == self.verdict.places[number])
 
     def late(self, number: int) -> bool:
         """Whether the file at the place of the Entry waits for the merge."""
-        return isinstance(self.told.files.get(self.told.places.get(number)), Merge)
+        return isinstance(self.verdict.files.get(self.verdict.places.get(number)), Merge)
 
     def may_be(self, path: str) -> int | None:
         """The first Entry whose document the file may be; None where its name alone is asked about."""
@@ -605,7 +619,7 @@ class FileNames:
     def offers(self, number: int, path: str) -> bool:
         """Whether nothing says that the file is not the document of the Entry."""
         name = self.registry.locator(path)
-        found = self.told.files.get(name)
+        found = self.verdict.files.get(name)
         return number in found.entries - found.moved if isinstance(found, May) else \
             found is None and name in self.tree.files and self.by(name) <= {number}
 
@@ -621,7 +635,7 @@ class FileNames:
                   if isinstance(entry.newest, Document) and entry.newest.title}
         out = []
         for number, entry in sorted(self.entries.items()):
-            name = self.told.places[number]
+            name = self.verdict.places[number]
             held = self.tree.files.get(name)
             if name not in self.tree.changed or not isinstance(held, Document) or not isinstance(entry.newest, Document) \
                     or held.title in entry.titles or (self.of.fork or {}).get(name, (None, None))[1] == held.text:
@@ -637,8 +651,8 @@ class FileNames:
         author alone can know; None where the line would say where the Entry is."""
         name, shown, entry_id = self.of.one(self.registry.locator(path)), file_in_next(path), self._id(number)
         bound = self.of.judgement.owner_of(path)
-        found, here = self.told.files.get(name), self.told.places.get(number)
-        owners = [other for other, place in self.told.places.items() if place == name and other != number
+        found, here = self.verdict.files.get(name), self.verdict.places.get(number)
+        owners = [other for other, place in self.verdict.places.items() if place == name and other != number
                   and (place in (self.entries[other].place, self.entries[other].recorded, self.tree.lines.get(other)))]
         had = [other for other, entry in self.entries.items() if other != number and name in entry.names]
         aside = f"rename {shown} to {A_NEW_NAME}, then: tessr relink {entry_id} {A_NEW_NAME}"
@@ -648,7 +662,7 @@ class FileNames:
         said = self.next(path, config, default_ref) if path in self.asked and self.code(path) != "E-ENTRY-UNBOUND" else None
         if name in self.tree.behind:
             return target(f"a file {default_ref} changed since this branch forked", f"merge {branch_in_next(default_ref)}")
-        if bound is not None and bound.row.number != number and (bound.state == RETIRED or self.told.places[bound.row.number] == name):
+        if bound is not None and bound.row.number != number and (bound.state == RETIRED or self.verdict.places[bound.row.number] == name):
             return target(f"a file of {bound.entry_id} ({bound.state})", said or aside)
         if had:
             return target(f"a name that {self._ids(had)} {'has' if len(had) == 1 else 'have'} had", said or aside)
@@ -661,8 +675,8 @@ class FileNames:
             return None
         newest = here is not None and here not in (None, name) and self._settled(number, here)
         asked = isinstance(found, May) and number in found.entries or number in by and not newest or any(
-            isinstance(each, NotRead) and each.entry == number for each in self.told.files.values())
-        if name in self.entries[number].names and self.with_line(number, path).told.places[number] != name:
+            isinstance(each, NotRead) and each.entry == number for each in self.verdict.files.values())
+        if name in self.entries[number].names and self.with_line(number, path).verdict.places[number] != name:
             return target(f"a place that {entry_id} had before", aside)
         if here is not None and not asked:
             asked = self._untold(here) and self._untold(name) or any(self.of.follow({number: (self.path(each),)}).get(number) == path for each in self.entries[number].names)
@@ -690,7 +704,7 @@ class FileNames:
 
     def line_next(self, number: int) -> str | None:
         """What is asked of the line of the Entry; None where it binds, or is an old line, or its file has the finding."""
-        found, name = self.told.lines.get(number), self.tree.lines.get(number)
+        found, name = self.verdict.lines.get(number), self.tree.lines.get(number)
         if found is None:
             return None
         path = file_in_next(self.path(name))
@@ -704,8 +718,8 @@ class FileNames:
     def old(self, number: int) -> bool:
         """Whether the line of the Entry names a place that it had, and counts for nothing."""
         name, entry = self.tree.lines.get(number), self.entries[number]
-        return name in entry.names and name != entry.recorded and (entry.retired or self.told.places[number] != name) \
-            and not isinstance(self.told.lines.get(number), Twice)
+        return name in entry.names and name != entry.recorded and (entry.retired or self.verdict.places[number] != name) \
+            and not isinstance(self.verdict.lines.get(number), Twice)
 
     def restore(self, number: int) -> str | None:
         """What puts back the document of an Entry with no file, where the Default branch holds another's at its place."""
@@ -713,7 +727,7 @@ class FileNames:
         name = None if entry is None else entry.place
         if name is None or self.of.there.get(name, (None, None))[1] == entry.newest.text or self.stood[number] == self.of.default:
             return None
-        return f"to restore it: put {file_in_next(self.path(name))} back as {self.stood[number][:12]} holds it; if it is in another file: " \
+        return f"to restore it: put {file_in_next(self.path(name))} back as {operand(self.stood[number][:12])} holds it; if it is in another file: " \
                f"{self._to_its_file(number)}"
 
 
