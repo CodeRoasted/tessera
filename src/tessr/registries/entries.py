@@ -1352,6 +1352,10 @@ def version_keys(git: Git, registry: Registry) -> VersionKeys:
     return read
 
 
+VERSIONS_READ = 16
+"""How many commits are read at once, newest first, for the version whose text the Ledger recorded."""
+
+
 def _places(git: Git, registry: Registry, judgement: Judgement, index: DerivedIndex, rows: dict[str, Row]
             ) -> dict[str, FileRow | None]:
     """The row that each recorded key of `rows` names under an earlier Row form of the registry, as the tree's own form reads
@@ -1362,14 +1366,14 @@ def _places(git: Git, registry: Registry, judgement: Judgement, index: DerivedIn
     by_key = {row.key: row for row in judgement.rows.rows}
     by_start = {row.start: row for row in judgement.rows.rows}
     unsettled = {key: row for key, row in rows.items() if (held := by_key.get(key)) is None
-                 or held.number != row.number and _blob(git, judgement.data, held) != row.blob}
+                 or held.number != row.number and _blob(git, judgement.data, held) != row.blob
+                 and not _recorded_as_declared(git, registry, judgement.tree, index, key, row)}
     places: dict[str, FileRow | None] = {}
     for former in reformed_declarations(git, registry, judgement.tree) if unsettled else ():
         for row in index.rows(judgement.data, former).rows:
             if row.key in unsettled:
                 places.setdefault(row.key, by_start.get(row.start))
-    return {key: place for key, place in places.items() if key not in by_key
-            or by_key[key] is not place and not _recorded_as_declared(git, registry, judgement.tree, index, key, unsettled[key])}
+    return {key: place for key, place in places.items() if key not in by_key or by_key[key] is not place}
 
 
 def _blob(git: Git, data: bytes, row: FileRow) -> str:
@@ -1378,13 +1382,15 @@ def _blob(git: Git, data: bytes, row: FileRow) -> str:
 
 def _recorded_as_declared(git: Git, registry: Registry, tree: Tree, index: DerivedIndex, key: str, row: Row) -> bool:
     """Whether the newest commit whose own Row form gives `key` to the text that the Ledger recorded declares the tree's."""
-    commits = git.first_parent_changes(tree.commit, registry.path, REGISTRIES_FILE)
-    held = git.read_paths([f"{commit}:{registry.path}" for commit in commits])
-    for commit, declared in registries_at_many(git, commits).items():
-        data, form = held[f"{commit}:{registry.path}"], (declared or {}).get(registry.key)
-        if data is not None and form is not None and form.is_file and any(
-                found.key == key and _blob(git, data, found) == row.blob for found in index.rows(data, form).rows):
-            return form.rows == registry.rows
+    commits = git.first_parent_changes(tree.commit, registry.path, REGISTRIES_FILE) if tree.commit is not None else []
+    for start in range(0, len(commits), VERSIONS_READ):
+        some = commits[start:start + VERSIONS_READ]
+        held = git.read_paths([f"{commit}:{registry.path}" for commit in some])
+        for commit, declared in registries_at_many(git, some).items():
+            data, form = held[f"{commit}:{registry.path}"], (declared or {}).get(registry.key)
+            if data is not None and form is not None and form.is_file and any(
+                    found.key == key and _blob(git, data, found) == row.blob for found in index.rows(data, form).rows):
+                return form.rows == registry.rows
     return False
 
 
