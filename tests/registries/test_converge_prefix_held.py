@@ -245,6 +245,23 @@ def test_a_ledger_whose_every_number_a_reset_wrote_holds_its_prefix_against_one_
     scene.guarded("NEW")
 
 
+def test_a_reset_records_no_prefix_that_another_ledger_owns(scene):
+    # refs: AC-129, ADR-1.2
+    """`other` gave NEW-1 and is declared no more, and `main` then gives NEW to `adr`. Convergence refuses it; a reset of
+    `adr`, which would name RFC-1 as NEW-1, refuses it too."""
+    scene.land(adr="RFC", other="NEW")
+    scene.world.first_ledgers(scene.a, "other")
+    assert [scene.give("adr"), scene.give("other")] == ["RFC-1", "NEW-1"]
+    scene.ok("retire", "--now", "NEW-1", "--force", "--reason", "done")
+    scene.land(adr="NEW")
+    before = scene.world.remote_refs(scene.remote)
+    plan = scene.world.tessr(scene.a, "ledger", "reset", "adr", "--floor", "3", "--plan", "--json")
+    refused = plan if plan.code else scene.world.tessr(
+        scene.a, "ledger", "reset", "adr", "--floor", "3", "--confirm", "adr", "--digest", plan.json()["digest"], "--json")
+    assert refused.code == 1 and refused.error()["code"] == GUARDED, f"NEW-1 is two documents: {refused.out}"
+    assert scene.world.remote_refs(scene.remote) == before, "a refusal writes nothing"
+
+
 def test_a_number_told_by_a_clone_that_the_change_of_prefix_overtook_holds_the_prefix_it_was_told_under(scene):
     # refs: AC-129, ADR-1.2
     """`adr` gave nothing. NEW lands, and its Ledger records it, just before a clone that read RFC pushes its first number."""
