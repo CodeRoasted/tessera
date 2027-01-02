@@ -3914,7 +3914,7 @@ class Service:
         if reach.stop is not None:
             raise TesseraError(outcome.errors)
         if self.git.is_shallow():
-            raise TesseraError(shallow_clone())
+            raise TesseraError([shallow_clone()])
         if reach.counted is not None:
             raise TesseraError(reach.counted.refusal(self._drafting() is not None))
         tree, state, configuration = self._configured(reach)
