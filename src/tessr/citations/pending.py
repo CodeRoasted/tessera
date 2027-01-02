@@ -929,14 +929,16 @@ def _no_word(lines: str, them: str, addresses: str) -> str:
 
 def lone_question(citation: Citation, title: str, was: str, to: str | None) -> Diagnostic:
     """The question about a line of `HEAD` with no other alike: `title`, the section its Address holds now; `was`, the one
-    it cites in `HEAD`, which is at `to` now, None where it is gone."""
-    address = citation.address
+    it cites in `HEAD`, which is at `to` now, None where it is gone, or, under the same title, had another text."""
+    address, alike = citation.address, to is None and title == was
+    here, before = (f" as {in_next(address, 'this line')} holds it", " as HEAD holds it") if alike else ("", "")
     choice = either(address, title, was, to) if to is not None else (
-        f"if you meant {title_in_next(title, 'what this line cites now')}: {OWN_WORD}; if you meant "
-        f"{title_in_next(was, 'what this line cited before')}: take this citation out")
+        f"if you meant {title_in_next(title, 'what this line cites now')}{here}: {OWN_WORD}; if you meant "
+        f"{title_in_next(was, 'what this line cited before')}{before}: take this citation out")
+    became = "had another text" if alike else "is gone" if to is None else f"is at {to} now"
     return Diagnostic("E-CITE-STALE", citation.location,
-                      f"{_is(address, title)} now, and in HEAD this line cites {literal(was)}, which is "
-                      f"{'gone' if to is None else f'at {to} now'}: nothing tells which one it means", to or literal(was), address,
+                      f"{_is(address, title)} now, and in HEAD this line cites {literal(was)}, which "
+                      f"{became}: nothing tells which one it means", to or literal(was), address,
                       choice + _no_word("this line", "it", "the address"), path=citation.path)
 
 

@@ -3807,20 +3807,20 @@ class _Sections:
         return None if title is None or self.judge._compared(title) == left.title else title
 
     def lost(self, address: str, credit: str, now: str) -> bool:
-        """Whether the section that `address` named at `credit` stood in `HEAD` and is not told now, and `now`, of its Entry, holds
-        another title, or is where a line of the moves file says that it went."""
+        """Whether the section that `address` named at `credit` stood in `HEAD` and is not told now, and `now`, of its Entry, does not
+        hold its title and its text, or is where a line of the moves file says that it went."""
         led = self.led(address, credit, self.uncommitted)
         if not isinstance(led, _Gone) or led.astray == now:
             return isinstance(led, _Gone)
         stood = self.led(address, credit, self.tree.commit)
-        meant = self._heading(stood, self.tree.commit) if isinstance(stood, str) else None
         return isinstance(stood, str) and pending.entry_of(address) == pending.entry_of(now) and (
-            not meant or meant != self._heading(now, self.uncommitted))
+            self._title_and_text(stood, self.tree.commit) != self._title_and_text(now, self.uncommitted))
 
-    def _heading(self, address: str, at: str) -> str | None:
-        """The title of the section at `address` in the version `at`, as the rule compares it."""
-        title = self.title(address, at)
-        return None if title is None else self.judge._compared(title)
+    def _title_and_text(self, address: str, at: str) -> tuple[str, str] | None:
+        """The title and the text of the section at `address` in the version `at`, as the rule compares them."""
+        entry, address = self.entry(pending.entry_of(address), at), self.judge.state.as_declared(address)
+        node = None if entry is None else entry.nodes.get(address)
+        return None if node is None else (self.judge._compared(node.title), node.body)
 
     # -- neighbours
 
