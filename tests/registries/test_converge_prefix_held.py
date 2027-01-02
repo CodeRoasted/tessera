@@ -134,6 +134,18 @@ def test_the_second_of_two_first_numbers_under_a_prefix_is_refused_whole(scene, 
     assert scene.give("adr") == "NEW-2"
 
 
+def test_a_reset_that_gives_the_second_first_number_is_refused_whole(scene, met):
+    # refs: AC-132, AC-129
+    """`adr` gives NEW-1 just before the push of the reset, on a `main` that stands where the reset read it."""
+    slow, steps = met
+    steps = [step for step in steps if step[1] != "refs/heads/main"]
+    plan = scene.ok("ledger", "reset", "other", "--floor", "3", "--plan", "--json", at=slow).json()
+    ran = raced(scene.world, slow, scene.remote, "ledger", "reset", "other", "--floor", "3", "--confirm", "other",
+                "--digest", plan["digest"], at="push", steps=steps)
+    assert ran.acted and ran.result.code == 1, f"NEW-1 to NEW-3 are two documents: {ran.result}"
+    assert [step for step in put(scene.held()) if step[1] != "refs/heads/main"] == steps, "the remote took something of the reset"
+
+
 @pytest.mark.skipif(os.name == "nt", reason="the kill is a signal")
 def test_an_engine_killed_after_the_push_that_lost_leaves_one_ledger_with_a_number(scene, met):
     # refs: AC-132

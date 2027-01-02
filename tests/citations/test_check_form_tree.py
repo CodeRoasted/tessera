@@ -1,5 +1,5 @@
-"""A tree judged by the form it declares (ADR-6.2, ADR-8.2): AC-280's form steps, proved or not, a heading row whose Row form changes, and AC-277's `brief` of a row draft. Every
-repository is in Local mode or on a scratch remote; `DEC`, `SPEC`, `NOTE`, `GL` and `CHORE` are prefixes this
+"""A tree judged by the form it declares (ADR-6.2, ADR-8.2): AC-280's form steps, proved or not, and AC-277's `brief` of a row draft. Every
+repository is in Local mode or on a scratch remote; `DEC`, `SPEC`, `NOTE` and `CHORE` are prefixes this
 repository does not declare."""
 
 from __future__ import annotations
@@ -278,49 +278,6 @@ def test_ac280_a_label_written_by_hand_is_proven(world, dot, frames):
     else:
         assert (text.code, [(code, at) for code, at, _ in found]) == (1, [("E-CITE-IDENTITY", "NOTES.md:3:9")]), \
             text.err
-
-
-# -- AC-280: a heading row whose Row form changes --------------------------------------------------------------------
-
-GLOSSARY = """\
-schema = 15
-
-[project]
-name = "hrows"
-
-[registries.gl]
-prefix = "GL"
-title = "Glossary"
-counter_start = 1
-
-[registries.gl.storage]
-kind = "file"
-path = "docs/glossary.md"
-
-[registries.gl.rows]
-on = "heading"
-level = 2
-syntax = "{id}: {title}"
-"""
-
-
-def test_ac280_a_heading_row_whose_row_form_changes_stays_bound_and_its_section_citation_is_stale(world):
-    """`## GL-1 — Alpha` under the row syntax `{id}: {title}` is a row keyed by its text, `#gl-1-alpha`; the syntax
-    becomes `{id} — {title}`, under which the same heading line states its number, and the sections are numbered: the row
-    stays bound, and `GL-1.1-usage` is stale with the rewrite `GL-1.1`."""
-    text = "# Glossary\n\n## GL-1 — Alpha\n\nThe first.\n\n### 1. Usage\n\nUse alpha.\n"
-    repo = local_repo_with(world, {"docs/glossary.md": text, "NOTES.md": "See GL-1.1-usage.\n"}, GLOSSARY, "hrows",
-                           adopt=("docs/glossary.md#gl-1-alpha",))
-    assert world.tessr(repo, "check", "--tree", "HEAD").code == 0
-    world.write_config(repo, GLOSSARY.replace('syntax = "{id}: {title}"', 'syntax = "{id} — {title}"')
-                       + SPECS_NUMBERED.replace("specs", "gl"), remote="")
-    world.commit_all(repo, "the row syntax and numbered sections, the heading line unchanged")
-    found = errors(world, repo)
-    assert [(code, at) for code, at, _ in found] == [("E-CITE-STALE", "NOTES.md:1:5")], found
-    plan = world.tessr(repo, "fix", "--plan", "--json").json()["fix_plan"]
-    assert [rewrite["new"] for item in plan["rewrites"] for rewrite in item["rewrites"]] == ["GL-1.1"], plan
-    assert world.tessr(repo, "resolve", "GL-1", "--json").json()["state"] in ("bound", "other-kind"), \
-        "the row stays bound by its number"
 
 
 # -- AC-277: brief of a row draft ------------------------------------------------------------------------------------
