@@ -94,8 +94,8 @@ from ..registries.allocator import (DRAFTS, MARK_AGAIN, MARK_NEXT, Allocator, Co
 from ..registries.kept_places import entry_title, holds
 from ..registries.returning import ASKS as CONVERGE, ASKS_DRAFTING as STOP_PLAN, Absent, asking_command
 from ..registries.entries import (BOUND, FOLLOWED, OTHER_KIND, RELINKED, SHALLOW, UNBOUND, EntryState, Judgement,
-                                  declared_place, file_names, final_removals, judge, judge_all, keys_seen, relink_path, removing_commit, shallow_error,
-                                  recorded_removals, stated_numbers, worktree_names)
+                                  declared_place, file_names, final_removals, judge, judge_all, keys_seen, recorded_or_landed, relink_path, removing_commit,
+                                  recorded_removals, shallow_error, stated_numbers, worktree_names)
 from ..registries.file_names import FileNames
 from ..registries.history import first_parent_of
 from ..registries.index import IN_FLIGHT, DerivedIndex, nodes_key
@@ -6651,7 +6651,7 @@ class Service:
         rendered locator that is not portable, or that does not read back as that number, `E-MINT-TITLE`; a link on the way
         to the entry's folder (`converge.allow_documents`); an entry path equal to a tracked path of the
         storage under full case folding and NFC, or a name that an Entry has had (ADR-5.2), `E-MINT-EXISTS`."""
-        names = cache(partial(self._names, state, reg))
+        had = self._had(state, reg)
         tracked = Folded(record.decode("utf-8", "surrogateescape")
                          for record in self.git.check("ls-files", "-z", "--", reg.path).stdout.split(b"\0") if record)
 
@@ -6670,13 +6670,30 @@ class Service:
                 return fail("E-MINT-EXISTS", path, "a tracked file holds the entry path under case folding and NFC",
                             "no tracked path equal to the entry path under full case folding and NFC (UGD-16.1)",
                             ", ".join(others), "rename or move the tracked file, then mint again")
-            had = names().takers(reg.locator(path)) if names() is not None else []
-            if had:
-                return fail("E-MINT-EXISTS", path, f"{' and '.join(had)} had this name, which is given to no other entry; nothing "
-                            "is granted", "a name that no entry has had", f"a name of {' and '.join(had)}", "mint it under another title"
+            owners = had(reg.locator(path))
+            if owners:
+                return fail("E-MINT-EXISTS", path, f"{' and '.join(owners)} had this name, which is given to no other entry; nothing "
+                            "is granted", "a name that no entry has had", f"a name of {' and '.join(owners)}", "mint it under another title"
                             if "{title}" in reg.template.source else "give the template another form (UG-16.2), then mint again")
             return None
         return refuse
+
+    def _had(self, state: DesiredState, registry: Registry) -> Callable[[str], list[str]]:
+        """The id of each Entry that has had a name. The working tree is judged only for a name that the record or the Default
+        branch's history holds."""
+        names = cache(partial(self._names, state, registry))
+
+        @cache
+        def known() -> Folded | None:
+            allocator = self.allocator(state)
+            return recorded_or_landed(self.git, self.index, registry, allocator.head(registry.key, allocator.local_view()),
+                                      WorktreeTree(self.git, "worktree", head_commit(self.git)), state.coordinate)
+
+        def had(locator: str) -> list[str]:
+            if known() is not None and not known().matching(locator):
+                return []
+            return names().takers(locator) if names() is not None else []
+        return had
 
     def _names(self, state: DesiredState, registry: Registry) -> FileNames | None:
         """The file names of `registry` in the working tree; None in a clone that lacks the Ledger's history, which tells none:

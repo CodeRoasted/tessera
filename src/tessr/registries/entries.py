@@ -29,7 +29,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Callable, Collection, Iterable, Mapping
 
 from ..config.config import REGISTRIES_FILE, RESERVED_FOLDERS, UNREGISTERED, Registry, registries_at_many, relocated
-from ..config.template import NUMBERED, REFUSED, number_in
+from ..config.template import NUMBERED, REFUSED, Folded, number_in
 from ..documents.rows import LOCATOR_MARK, FileRow, RowTable, row_keys
 from ..foundation import clonefiles, leftout, wire
 from ..foundation.errors import Blank, Diagnostic, branch_in_next, command, fail, file_in_next, is_utf8, operand
@@ -45,7 +45,7 @@ from .ledger import RELEASED as RELEASED  # re-exported: the citations package r
 from . import moves as moving
 from .drafts import row_draft
 from . import moved_storage
-from .file_names import FileNames, gather
+from .file_names import FileNames, gather, landed
 from .kept_places import MOST_NAMED, Retitled, SecondDocument, keep, landed_rows, says_number_alone
 from .recorded_documents import RecordedDocuments, recorded, recorded_documents
 from .shown import History, drafted_places
@@ -417,6 +417,19 @@ def file_names(git: Git, judgement: Judgement, default: str | None) -> FileNames
         judgement.names = gather(git, index, judgement, landed, [registry, *(
             former for former in former_declarations(git, registry, tree) if not former.is_file)], follow, judgement.lines, whole)
     return judgement.names
+
+
+def recorded_or_landed(git: Git, index: DerivedIndex, registry: Registry, head: LedgerHead | None, tree: Tree, default: str | None
+                       ) -> Folded | None:
+    """Every name that an Entry may have had (`_Gathering.names`): a name that is none of these needs no judgement. None where
+    this clone lacks the history that tells them."""
+    commit = default or tree.commit
+    if head is None or commit is None or tree.commit is None or history_gap(git, tree.commit, registry.horizon) is not None:
+        return None
+    storages = [registry, *(former for former in former_declarations(git, registry, tree) if not former.is_file)]
+    held = landed(git, index, tuple(dict.fromkeys(storage.path for storage in storages)), commit).held
+    return Folded([*(row.locator for row in head.rows), *(
+        storage.locator(path) for path in held for storage in storages if storage.contains(path))])
 
 
 def _followed(git: Git, registry: Registry, rows: tuple[Row, ...], starts: Mapping[int, tuple[str, ...]], tree: Tree,
