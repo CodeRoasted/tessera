@@ -63,7 +63,8 @@ class EntryState:
     """One ledger row's state in a judged tree: `path` is the file it resolves to (for a file registry, the
     registry's file), `key` the row key of a file registry's entry, and `followed_from` the path a followed entry
     was followed from: its locator below the declaration whose history holds it, a former one across a move. `restated`: the row
-    of an unbound one that an earlier Row form keyed, where it states another number now. A draft `brief` answers (state `DRAFT`) has no ledger row: its `row` is None."""
+    of an unbound one that an earlier Row form keyed, where it states another number now. A draft `brief` answers (state
+    `DRAFT`) has no ledger row: its `row` is None."""
 
     row: Row | None
     entry_id: str

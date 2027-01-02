@@ -19760,8 +19760,6 @@ In a repository with `adr` declared, a Global registry, and no engine running, a
 
 ## AC-679 — The page of an old commit is found by the record, absent by a proof, or not told, and not told is always asked
 
-Decided, not built: the search of the page.
-
 `DEC-3`, adopted at a file whose name states no number, holds sections `1`, titled `One`, and `2`. A committed line of
 `notes.md` cites `DEC-3.1`. A section titled `New` is then put above the first one. In each case, the Citation is
 `E-CITE-STALE`, expecting `DEC-3.2`:
