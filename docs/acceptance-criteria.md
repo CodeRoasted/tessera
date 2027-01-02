@@ -19821,7 +19821,7 @@ is in `citations.debt`. All has landed at the commit C.
 ## AC-draft-bcc7b7-7 — A citation whose section is gone or whose recorded move names another section is asked about
 
 `DEC-1` holds `## 1. Alpha` and `## 2. Beta`, `DEC-2` holds `## 1. Gamma`, and `plan.md` holds the line `We follow
-DEC-1.2 here.`, which means `Beta` (ADR-6.2). All is committed and green.
+DEC-1.2 here.`, written for `Beta`. All is committed and green.
 
 - **Replaced after `tessr fix`.** `## 1. New` is put above `Alpha`, and `tessr fix` writes `DEC-1.3`. The title and
   the text of section 3 are then replaced by those of `Other`. `tessr check` exits 1 with one `E-CITE-STALE` at the
