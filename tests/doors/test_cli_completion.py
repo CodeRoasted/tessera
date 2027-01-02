@@ -438,7 +438,7 @@ SHELL_PATHS = {("adopt", ""): "files", ("adopt", "a.md", ""): "files", ("relink"
 NOTHING_WORDS = [("mint", "adr", ""), ("retire", "ADR-1", "--reason", ""), ("status", "adr", "--offset", ""),
                  ("ledger", "reset", "adr", "--confirm", ""), ("ledger", "reset", "adr", "--digest", ""),
                  ("ledger", "reset", "adr", "--include", ""), ("ledger", "reset", "adr", "--floor", ""),
-                 ("ledger", "purge", ""), ("system", "hint", "")]
+                 ("system", "hint", "")]
 
 
 def test_ac360_closed_sets_paths_and_no_fallback(world: World, tmp_path: Path) -> None:

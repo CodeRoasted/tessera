@@ -150,9 +150,7 @@ def test_no_word_of_the_name_of_a_ledger_that_was_pushed_is_a_word_of_a_next(wor
     judged(world, repo, (("check",), ("status",), ("setup", "converge"), ("setup", "converge", "--plan"), ("system", "fetch"),
                          ("mint", "dec", "Another"), ("status", PUSHED[0]),
                          *((*command, name, *after) for name in PUSHED for command, after in (
-                             (("ledger", "purge"), ()), (("ledger", "purge"), ("--plan",)), (("ledger", "reset"), ("--plan",)),
-                             (("ledger", "purge"), ("--confirm", name, "--digest", "0" * 16)),
-                             (("ledger", "purge"), ("--confirm", "another", "--digest", "0" * 16))))), 20)
+                             (("ledger", "purge"), ("--plan",)), (("ledger", "reset"), ("--plan",))))), 20)
 
 
 @pytest.mark.parametrize("text", WRITTEN, ids=KINDS)
@@ -160,7 +158,7 @@ def test_no_word_of_the_prefix_that_a_pushed_ledger_records_is_a_word_of_a_next(
     # refs: AC-647, AC-610, ADR-26.2.24.14
     """And it stops nothing that the same Ledger with a prefix of the usual kind does not: a push that is odd is no lock."""
     commands = (("check",), ("status",), ("brief", ID), ("setup", "converge", "--plan"), ("mint", "dec", "Another", "--plan"),
-                ("ledger", "purge", "gone", "--plan"), ("system", "fetch"))
+                ("system", "fetch"))
     commit, codes = world.git(repo, "rev-parse", "refs/tessera/alloc/dec"), []
     for prefix in ("GONE", text):
         commit = amended(world, repo, commit, registry="gone\n", prefixes=f"{prefix}\n")
@@ -168,21 +166,6 @@ def test_no_word_of_the_prefix_that_a_pushed_ledger_records_is_a_word_of_a_next(
         codes.append([world.tessr(repo, *argv).code for argv in commands])
     assert codes[0] == codes[1] and codes[0][:3] == [0, 0, 0], codes
     judged(world, repo, (*commands, ("setup", "converge"), ("mint", "dec", "Another")), 4)
-
-
-@pytest.mark.parametrize("text", [f"$({MARK});{MARK}", f"{MARK},{MARK}", f"{MARK}'{MARK}&{MARK}'{MARK}"], ids=["expansion", "comma", "single"])
-def test_the_purge_of_a_pushed_ledger_with_an_odd_prefix_is_made_and_no_word_of_it_is_a_word_of_its_next(world, repo, text):
-    # refs: AC-130, AC-647, ADR-26.2.24.14
-    """In Local mode, where the purge writes the floor itself: a prefix that a ref can hold, whatever else it holds."""
-    commit = world.git(repo, "rev-parse", "refs/tessera/alloc/dec")
-    world.git(repo, "update-ref", "refs/tessera/alloc/gone", amended(world, repo, commit, registry="gone\n", prefixes=f"{text}\n"))
-    planned = world.tessr(repo, "ledger", "purge", "gone", "--plan", "--json")
-    assert planned.code == 0, planned
-    done = world.tessr(repo, "ledger", "purge", "gone", "--confirm", "gone", "--digest", planned.json()["digest"], "--json")
-    assert done.code == 0, done
-    step = done.json()["next"]
-    assert "move the horizon" in step and not loose(step), step
-    assert "refs/tessera/alloc/gone" not in world.git(repo, "for-each-ref", "--format=%(refname)")
 
 
 @pytest.mark.parametrize("finals", [("{}",), ("{}-1", "{}-2")], ids=["one", "two"])
@@ -229,8 +212,7 @@ HONEST = (
     (("registry", "move", "dec"), "name the new path, the new template or both: tessr registry move dec --path <path> --template <template>"),
     (("retire", "DEC-1"), "if DEC-1 is superseded: tessr retire DEC-1 --by <its successor>; if it is withdrawn for good: tessr retire DEC-1 "
                           "--force"),
-    (("ledger", "purge", "dec", "--plan"), "remove [registries.dec] from the configuration on the default branch first, or reset it and keep "
-                                           "it declared"),
+    (("ledger", "purge", "dec", "--plan"), "tessr explain E-CONVERGE-REMOVED"),
     (("setup", "horizon", "v9"), "name a first-parent commit of the default branch: git log --first-parent --format=%H main"),
     (("check",), question("dec", "docs/dec/draft.md", "draft.md")),
     (("setup", "validate", "--worktree"), "remove colour from [global]"),

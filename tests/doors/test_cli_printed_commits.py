@@ -115,9 +115,10 @@ def test_below_the_top_the_same_line_opens_with_the_top(world, tmp_path, name):
         assert ACTS[name].reads(line.replace(opening, "")), line
 
 
-@EVERY_ACT
+@pytest.mark.parametrize("name", [name for name in ACTS if name != "clear"])
 def test_json_writes_the_line_of_the_top_from_every_folder(world, tmp_path, name):
     # refs: AC-39, ADR-26.2.24.2
+    """Each act but the clear, which a person answers at a terminal and `--json` never asks (AC-354)."""
     at = scene(world, tmp_path, name, "subfolder", strangers=False)
     done = at.tessr(*ACTS[name].argv(at), "--json")
     assert done.code == 0, at.story()

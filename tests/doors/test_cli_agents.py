@@ -497,7 +497,6 @@ def test_ac348_a_block_exists_only_where_its_file_holds_it(world):
     assert MOVED in (repo / "CLAUDE.md").read_text("utf-8")
 
 
-
 # -- AC-377 (ADR-26.2.24.4): setup agents asks before it edits a file the project holds ---------------------------------
 
 HELD_CLAUDE = "# Acme\n\nOur own notes.\n"
@@ -735,7 +734,7 @@ def test_ac480_every_text_an_agent_reads_tells_it_to_draft_and_never_to_validate
     repo = set_up(world)
     assert world.tessr(repo, "setup", "agents").code == 0
     block = (repo / "AGENTS.md").read_text("utf-8")
-    retire = block.index("- `tessr retire`, `tessr ledger reset` and `tessr ledger purge`")
+    retire = block.index("- `tessr retire` and `tessr ledger reset`")
     after = block[block.index("\n", retire) + 1:]
     assert after.startswith(DRAFT_RULES), after
     assert "- If `.tessera/moves` begins" not in block

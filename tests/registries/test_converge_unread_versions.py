@@ -215,10 +215,10 @@ def test_the_names_are_not_reset_beside_a_branch_whose_names_file_fails(world):
 
 
 @pytest.mark.parametrize("plan", [True, False], ids=["the-plan", "the-act"])
-def test_the_horizon_moved_past_a_version_that_fails_never_says_that_it_frees_no_number(world, plan):
+def test_the_horizon_moved_past_a_version_that_fails_never_says_that_it_leaves_no_number_unread(world, plan):
     # refs: AC-654, ADR-40.2.5, AC-352
     fails = armed(world, HEADINGS)
     repo, (_, _, mended) = a_row_gone(world)
     write_lf(fails, "RuntimeError")
     moved = ok(world.tessr(repo, "setup", "horizon", mended, *(("--plan",) if plan else ())), "horizon")
-    assert "frees no number" not in moved.out + moved.err, moved.out + moved.err
+    assert "no number unread" not in moved.out + moved.err, moved.out + moved.err

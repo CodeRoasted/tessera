@@ -10,11 +10,10 @@ from pathlib import Path
 
 import pytest
 
-from support.ledgerlanded import REGISTRIES, configured, intact, land, write_lf
+from support.ledgerlanded import intact, write_lf
 from support.view import ok
 
 VARIABLE = "GIT_NO_REPLACE_OBJECTS"
-TABLE = REGISTRIES[REGISTRIES.index("[registries.adr]"):REGISTRIES.index("[registries.notes]")]
 
 
 def started(log: Path) -> list[tuple[list[str], dict[str, str]]]:
@@ -63,10 +62,6 @@ def test_every_git_process_is_told_to_read_no_replace_ref(world, own):
     run("adopt", "docs/adr/loose.md")
     run("sync")
     run("brief", "DOC-1")
-    for path in (a / "docs/adr").glob("*.md"):
-        path.unlink()
-    land(world, a, "adr is removed", configured(a, TABLE, ""))
-    plan = run("ledger", "purge", "adr", "--plan", "--json").json()
-    run("ledger", "purge", "adr", "--confirm", "adr", "--digest", plan["digest"])
+    run("ledger", "reset", "adr", "--plan")
     assert not found, json.dumps(found, indent=1)
     assert viewed, "the premise: a git reads an object view"

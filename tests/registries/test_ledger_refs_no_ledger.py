@@ -11,20 +11,19 @@ from support.lacking import emptied, ended, loose
 from support.recording_git import counting, recorded
 from support.straycopy import (ALLOC, BASE, CHECK, CONVERGE, DEC, FETCH, HEAD, MINT, NOTES, OTHER, REGRESSED, Stray, answer, local,
                                nexts, refused_at, stray)
-from support.straycopy import withdrawn as withdrawn_dec
 from support.unfetched import declared
 from support.world import run_bounded, write_lf
 
 SYNC, STATUS = ("sync", "--plan"), ("status",)
-RESET, PURGE = ("ledger", "reset", "dec", "--plan"), ("ledger", "purge", "rulings", "--plan")
-READ_BY_PLANS = (FETCH, CHECK, STATUS, SYNC, RESET, PURGE, MINT, CONVERGE)
+RESET = ("ledger", "reset", "dec", "--plan")
+READ_BY_PLANS = (FETCH, CHECK, STATUS, SYNC, RESET, MINT, CONVERGE)
 LONG = b"9" * 4400
 """More digits than Python reads as one number."""
 BLOB = b"0" * 40
 
 
 def withdrawn(world) -> Stray:
-    """`rulings` retired whole and no longer declared: what a purge can plan."""
+    """`rulings` retired whole and no longer declared."""
     s = stray(world)
     s.ok(s.author, "retire", "--now", "RLG-1", "--force", "--reason", "done")
     s.land(HEAD + DEC, {"docs/rulings/RLG-1.md": None}, "Withdraw the rulings")
@@ -163,7 +162,7 @@ def test_a_ledger_that_the_clone_cannot_read_is_never_said_to_be_deleted(world, 
     lost = loose(world, repo / ".git")[s.head]
     lost.unlink() if "gone" in held else emptied(lost)
     said = {}
-    for argv in (RESET, CHECK, MINT, ("mint", "dec", "x", "--plan"), OTHER, ("ledger", "purge", "dec", "--plan"), SYNC, STATUS, FETCH):
+    for argv in (RESET, CHECK, MINT, ("mint", "dec", "x", "--plan"), OTHER, SYNC, STATUS, FETCH):
         result = s.run(repo, *argv)
         said[argv] = result.out + result.err
         assert s.at("dec") is not None, argv
@@ -174,27 +173,14 @@ def test_a_deletion_is_not_printed_again_once_the_copy_s_commit_is_lost(world):
     # refs: ADR-1.2, ADR-29.2.5
     """One engine answers both plans, so it remembers what it read of the copy."""
     s = local(world)
-    copy = s.put("dec-bak", s.rootless(s.head))
-    purge = ("ledger", "purge", "dec-bak", "--plan")
-    refused_at(s, s.author, [purge], ALLOC + "dec-bak", s.choice("dec-bak", copy))
+    s.land(BASE + NOTES, {}, "Declare the notes")
+    copy = s.put("notes", s.rootless(s.head))
+    plan = ("mint", "notes", "x", "--plan")
+    refused_at(s, s.author, [plan], ALLOC + "notes", s.choice("notes", copy))
     loose(world, s.author / ".git")[copy].unlink()
-    result = s.run(s.author, *purge)
+    result = s.run(s.author, *plan)
     assert result.code == 2 and "error[E-GIT]" in result.err, result.out + result.err
     assert not any(one in result.err for one in DELETES), result.err
-
-
-def test_the_purge_of_a_ledger_whose_ref_is_a_tag_of_its_head_is_applied(world):
-    # refs: ADR-13.2
-    s = stray(world)
-    last = withdrawn_dec(s)
-    s.put("dec-bak", None)
-    s.put("dec", s.tagged(last))
-    purge = ("ledger", "purge", "dec")
-    repo = s.clone("new")
-    digest = s.ok(repo, *purge, "--plan", "--json").json()["digest"]
-    s.ok(repo, *purge, "--confirm", "dec", "--digest", digest)
-    assert s.at("dec") is None
-    assert world.ledger_file(s.remote, "refs/tessera/floor/DEC", "counter") == "3\n"
 
 
 def test_a_ref_that_holds_no_ledger_costs_a_mint_no_git_process(world):

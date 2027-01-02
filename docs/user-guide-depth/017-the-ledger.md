@@ -362,8 +362,7 @@ by UTF-8 bytes. Every later commit carries it. A section move is no grant, and l
 `epoch` appears after a reset (UGD-18).
 
 `prefixes` holds every prefix the Registry was declared under, one per line, in the order first seen. Every later
-commit carries it. It guards the prefix of a Registry no longer declared (UGD-16.2), and a purge turns it into floor refs
-(UG-18.3).
+commit carries it. It guards the prefix of a Registry no longer declared (UGD-16.2).
 
 `names` is in the Global registry's Ledger once a name is bound (UG-12). It holds one
 `<name>\t<n>\t<state>\t<successor>` line per name ever bound, sorted by the name's UTF-8 bytes. The state is `active`,
@@ -381,7 +380,7 @@ commit that adopted nothing. Its lines:
 - `release-name <n> <name>`, a name's release, after the lines of the retirement that retires it in the same act
   (UG-12.4);
 - `relink <n>`, `retire <n>[ <reason>]`, `supersede <n> <address>`, `record-move <n>…`, `confirm <address>…`, `remove
-  <n>`, `prefix <P>`, `reset <k>` with `release <n>` lines, and `release <n>` alone, before the `mint` or `adopt` line
+  <n>`, `prefix <P>`, `unprefix <P>` (a prefix that another Ledger guards, taken out), `reset <k>` with `release <n>` lines, and `release <n>` alone, before the `mint` or `adopt` line
   that replaces that number.
 
 `minter` holds `<clone-id> <nonce>`. It is absent on the initial commit.
@@ -512,4 +511,4 @@ its own refspec, as `git pull origin main` does, brings none of them.
 - **They follow your git's pruning.** A Ledger deleted on the remote stays in the view after a pull, unless
   `remote.origin.prune` is true, which also prunes the remote's deleted branches. Until a command of Tessera's
   fetches, your reads answer at the newest head your clone saw. Every fetch of Tessera's prunes: the next one refuses
-  `E-ALLOC-REGRESSION`, or lets the Ledger go where a purge or a clear deleted it.
+  `E-ALLOC-REGRESSION`, or lets the Ledger go where a purge or a clear by an earlier build deleted it.

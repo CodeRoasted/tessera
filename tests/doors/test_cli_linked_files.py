@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+from support.clearing import clear
 from support.landedrepo import CONFIG
 from support.linked import (GIT_CONFIG, IGNORED, KEPT, OUTSIDE, RULES, SECRET, TARGETS, UNTRACKED, Clone, outcome,
                             stranger, way_out)
@@ -105,10 +106,7 @@ def test_setup_clear_leaves_nothing_of_a_linked_file_that_holds_a_block(world, n
         clone.keep(kind, PROSE + BLOCK)
     clone.link(name, clone.target(kind))
     clone.commit()
-    planned = clone.run("setup", "clear", "--plan", "--json")
-    if planned.code == 0:
-        plan = planned.json()
-        clone.run("setup", "clear", "--confirm", plan["project"], "--digest", plan["digest"])
+    clear(world, clone.path)
     clone.world.git(clone.path, "add", "-A")
     assert (clone.holding(), clone.reads()) == ([], []), clone.said
 

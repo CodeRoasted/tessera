@@ -8,19 +8,24 @@ from pathlib import Path
 
 import pytest
 
+from support import oldrecords
 from support.held import notice, passed, said
-from support.installed import run_line
 from support.question import at_a_console
 from support.stale import cloned
 from support.restore import hand_commit
 from support.straycopy import (ABOVE, ALLOC, BASE, CHECK, CONVERGE, DOCUMENTS, FETCH, HEAD, MINT, NOTES, OTHER, RULINGS, Stray,
-                               answer, cleared, local, nexts, past_the_horizon, refused_at, stray, undeclared, withdrawn)
+                               answer, local, past_the_horizon, refused_at, stray, withdrawn)
 from support.unfetched import LEXICON, NAMES
 from support.world import write_lf
 
 BAK = ALLOC + "dec-bak"
-PURGE = ("ledger", "purge", "dec-bak", "--plan")
+JOINING = "if those numbers are this repository's: "
 START = (*CONVERGE, "--new-ledger", "dec")
+
+
+def joining(copy: str) -> str:
+    """What `status` says of a copy that its Ledger does not contain."""
+    return f"{JOINING}tessr ledger reset dec --include {copy} --plan"
 
 
 def beyond(world, rootless: bool = False, built_here: bool = False) -> tuple[Stray, str]:
@@ -140,38 +145,24 @@ def test_the_way_out_of_a_copy_beyond_its_ledger_joins_it_then_deletes_it(world)
     # refs: AC-644, ADR-1.2, ADR-13.2
     s, copy = beyond(world)
     repo = s.clone("new")
-    refused_at(s, repo, [PURGE], BAK, s.choice("dec-bak", copy))
+    assert joining(copy) in s.ok(repo, "status").out
     s.printed(repo, f"tessr ledger reset dec --include {copy} --plan")
     s.reset(repo, "--include", copy)
     s.ok(repo, *FETCH)
     assert [one["contained"] for one in s.copies(repo)] == [True]
-    refused_at(s, repo, [PURGE], BAK, s.lone("dec-bak", copy))
+    assert JOINING not in s.ok(repo, "status").out
     s.printed(repo, s.deletion("dec-bak", copy))
     assert s.at("dec-bak") is None
     minted = s.ok(s.world.clone(s.remote, "later"), *MINT)
     assert minted.out.startswith("DEC-5\t") and said(minted) == [], "the reset kept DEC-4 in the Ledger itself"
 
 
-@pytest.mark.parametrize("state", ["set back since the last fetch", "the ledger is gone", "depth 1"])
-def test_a_deletion_never_stands_alone_where_the_copy_alone_may_hold_a_number(world, state):
+def test_status_in_a_clone_of_depth_1_names_the_reset_of_a_copy(world):
     # refs: AC-644, ADR-1.2
-    s = stray(world)
-    if state == "set back since the last fetch":
-        repo = world.clone(s.remote, "witness")
-        assert s.given(repo) == "DEC-4"
-        copy = s.put("dec-bak", s.at("dec"))
-        s.ok(repo, *FETCH)
-        s.put("dec", s.head)
-    elif state == "depth 1":
-        copy = s.put("dec-bak", s.set_back())
-        repo = cloned(world, s.remote, "shallow", "--depth=1", fetched=False)
-    else:
-        copy = s.put("dec-bak", s.head)
-        s.put("dec", None)
-        repo = s.clone("new")
-    result = s.run(repo, *PURGE)
-    floor = f" {ABOVE}" if state == "the ledger is gone" else ""
-    assert result.code == 1 and nexts(result) == [s.choice("dec-bak", copy, floor=floor)], result.out + result.err
+    s, copy = beyond(world)
+    repo = cloned(world, s.remote, "shallow", "--depth=1", fetched=False)
+    s.ok(repo, *FETCH)
+    assert joining(copy) in s.ok(repo, "status").out
 
 
 def test_a_plan_reads_the_ledger_on_the_remote_before_it_prints_a_deletion(world):
@@ -196,11 +187,11 @@ def test_the_printed_reset_joins_a_copy_whose_number_an_earlier_reset_released(w
     s, copy = beyond(world)
     repo = s.clone("new")
     s.reset(repo, "--floor", "4", "--unknown", "released")
-    refused_at(s, repo, [PURGE], BAK, s.choice("dec-bak", copy))
+    s.ok(repo, *FETCH)
+    assert joining(copy) in s.ok(repo, "status").out
     s.printed(repo, f"tessr ledger reset dec --include {copy} --plan")
     s.reset(repo, "--include", copy)
-    refused_at(s, repo, [PURGE], BAK, s.lone("dec-bak", copy))
-    assert s.given(repo) == "DEC-5"
+    assert [one["contained"] for one in s.copies(repo)] == [True] and s.given(repo) == "DEC-5"
 
 
 @pytest.mark.parametrize("act", ["adopt", "sync"])
@@ -230,21 +221,10 @@ def test_no_number_is_given_under_a_prefix_that_only_a_copy_records(world, act):
     assert s.held() == before
 
 
-def test_a_printed_deletion_removes_no_copy_that_moved_since(world):
-    # refs: ADR-1.2, UGD-16.2
-    s = stray(world)
-    s.put("dec-bak", s.head)
-    following, = nexts(s.run(s.early, *PURGE))
-    assert following == s.lone("dec-bak", s.head)
-    moved = s.put("dec-bak", s.set_back())
-    ran = run_line(world, s.early, following.partition(": ")[2])
-    assert ran.returncode != 0 and s.at("dec-bak") == moved, ran.stdout + ran.stderr
-
-
-# -- a copy whose end is recorded, and a clear ------------------------------------------------------------------------
+# -- a copy whose end an earlier build recorded ------------------------------------------------------------------------
 
 def over(world, by: str) -> tuple[Stray, str, str]:
-    """The numbers of `dec` ended by a purge or by a clear at `DEC-3`, its files deleted, `dec` declared again and no
+    """The numbers of `dec` ended by an earlier build's purge or clear at `DEC-3`, its files deleted, `dec` declared again and no
     Ledger of it; its last head, and one at `DEC-4`, which no record of that end holds."""
     s = stray(world)
     lost = s.set_back()
@@ -252,27 +232,25 @@ def over(world, by: str) -> tuple[Stray, str, str]:
         last = withdrawn(s)
         s.put("dec", last)
         s.put("dec-bak", None)
-        digest = s.ok(s.author, *PURGE[:2], "dec", "--plan", "--json").json()["digest"]
-        s.ok(s.author, *PURGE[:2], "dec", "--confirm", "dec", "--digest", digest)
+        oldrecords.purged(world, s.author, "dec")
     else:
         last = s.head
-        undeclared(s)
-        cleared(s, s.author)
+        oldrecords.cleared(world, s.author)
     assert s.at("dec") is None
     s.land(BASE, dict.fromkeys(DOCUMENTS) if by == "clear" else {}, "Declare dec again")
     return s, last, lost
 
 
 @pytest.mark.parametrize("by", ["purge", "clear"])
-def test_a_copy_whose_end_is_recorded_holds_up_no_start(world, by):
-    # refs: AC-644, ADR-1.2, ADR-13.2
+def test_a_copy_whose_end_is_recorded_holds_up_no_start_wherever_the_horizon_stands(world, by):
+    # refs: AC-644, AC-130, ADR-1.2, ADR-13.2
     s, last, _ = over(world, by)
+    past_the_horizon(s)
     s.put("dec-bak", last)
     repo = s.clone("new")
     s.ok(repo, *START, *(("--new-ledger", "rulings") if by == "clear" else ()))
     minted = s.ok(repo, *MINT)
     assert minted.out.startswith("DEC-4\t") and said(minted) == [], minted.out + minted.err
-    refused_at(s, repo, [PURGE], BAK, s.lone("dec-bak", last))
 
 
 @pytest.mark.parametrize("by", ["purge", "clear"])
@@ -287,60 +265,12 @@ def test_a_copy_beyond_the_recorded_end_holds_up_the_start(world, by):
     refused_at(s, repo, [START, MINT], BAK, s.choice("dec-bak", lost, floor=f" {ABOVE}"))
 
 
-def test_an_end_that_the_horizon_passed_says_nothing_of_a_later_ledger_s_copy(world):
-    # refs: AC-644, ADR-1.2, ADR-6.2, ADR-13.2
-    """`dec` ended at `DEC-3`, the horizon was moved past its purge, and a second Ledger gave `DEC-1` and `DEC-2`, whose only
-    trace is a copy: a start would give them again."""
-    s, _, _ = over(world, "purge")
-    past_the_horizon(s)
-    second = s.clone("second")
-    s.ok(second, *START)
-    assert [s.given(second), s.given(second)] == ["DEC-1", "DEC-2"], "the premise: the horizon freed the numbers"
-    copy = s.put("dec-bak", s.at("dec"))
-    s.put("dec", None)
-    refused_at(s, s.clone("new"), [START, MINT], BAK, s.choice("dec-bak", copy, floor=f" {ABOVE}"))
-
-
-@pytest.mark.parametrize("by", ["purge", "clear"])
-def test_an_end_that_the_horizon_passed_holds_for_no_copy(world, by):
-    # refs: AC-644, ADR-6.2, ADR-13.2
-    s, last, _ = over(world, by)
-    past_the_horizon(s)
-    s.put("dec-bak", last)
-    refused_at(s, s.clone("new"), [MINT], BAK, s.choice("dec-bak", last, floor=f" {ABOVE}"))
-
-
 def test_an_end_recorded_for_one_prefix_of_a_copy_ends_it_for_none(world):
     # refs: ADR-1.2, ADR-13.2
     """The purge recorded `DEC` alone, and the copy records another prefix beside it."""
     s, last, _ = over(world, "purge")
     copy = s.put("dec-bak", hand_commit(world, s.remote, last, {"prefixes": "DEC\nDCN\n"}))
     refused_at(s, s.clone("new"), [START, MINT], BAK, s.choice("dec-bak", copy, floor=f" {ABOVE}"))
-
-
-def test_a_clear_s_plan_lists_no_row_of_a_copy(world):
-    # refs: ADR-1.2, ADR-13.2
-    """What a reinstall cannot rebuild is read from the Ledger, and once."""
-    s = stray(world)
-    s.ok(s.author, "retire", "--now", "DEC-1", "--force", "--reason", "done")
-    undeclared(s)
-    meant = s.ok(s.author, "setup", "clear", "--plan", "--json").json()["not_rebuilt"]
-    assert [row["id"] for row in meant] == ["DEC-1"], meant
-    s.put("dec-bak", s.at("dec"))
-    assert s.ok(s.author, "setup", "clear", "--plan", "--json").json()["not_rebuilt"] == meant
-
-
-def test_a_clear_deletes_a_copy_and_records_its_numbers(world):
-    # refs: AC-644, ADR-13.2
-    s, _ = beyond(world)
-    undeclared(s)
-    printed = cleared(s, s.clone("new"))
-    assert set(s.held()) == {"refs/tessera/cleared"}
-    counters = world.ledger_file(s.remote, "refs/tessera/cleared", "counters").splitlines()
-    assert [line.split("\t")[:2] for line in counters] == [["DEC", "4"], ["RLG", "1"]]
-    assert "tessr ledger reset dec-bak" not in printed, printed
-    back = "if main declares dec again: git pull origin main && "
-    assert printed.count(f"{back}tessr ledger reset dec --plan --include {s.head} --floor 4") == 2, printed
 
 
 # -- the Global registry ----------------------------------------------------------------------------------------------

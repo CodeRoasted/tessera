@@ -575,6 +575,8 @@ def policy_repo(world):
     return remote, a
 
 
+APPLIED = {("ledger", "reset", "decisions"): ("--confirm", "decisions", "--digest", "0123456789abcdef"), ("setup", "clear"): ()}
+"""What makes each red button apply rather than plan."""
 CHECKOUTS = (("checkout", "-q", "main"), ("checkout", "-q", "cache"), ("checkout", "-q", "other"),
              ("checkout", "-q", "--detach", "main"))
 
@@ -592,17 +594,14 @@ def test_ac479_every_act_that_writes_what_others_share_is_refused_on_every_check
         plan = ok(world.tessr(a, "ledger", "restore", "DEC-2", "--plan", "--json"), "restore plan").json()
         assert refused_shared(world, a, "ledger", "restore", "DEC-2", "--now", "--confirm", "decisions", "--digest",
                               plan["digest"]) == POLICY_FOUND, checkout
-        for argv in (("ledger", "reset", "decisions"), ("ledger", "purge", "decisions"), ("setup", "clear")):
-            plan = world.tessr(a, *argv, "--plan", "--json").json()
-            assert refused_shared(world, a, *argv, "--confirm", "decisions" if argv[0] == "ledger" else "names",
-                                  "--digest", str(plan.get("digest", "0"))) == POLICY_FOUND, (checkout, argv)
+        for argv in (("ledger", "reset", "decisions"), ("setup", "clear")):
+            assert refused_shared(world, a, *argv, *APPLIED[argv]) == POLICY_FOUND, (checkout, argv)
         assert untouched(world, remote, a) == before, checkout
 
 
 def test_ac479_the_engine_s_writers_and_every_command_move_no_shared_ref(world):
     from tessr.engine.service import Service
     from tessr.foundation.errors import TesseraError
-    from tessr.recovery import clear as clearing
     from support.restore import refs_of
 
     remote, a = policy_repo(world)
@@ -621,10 +620,7 @@ def test_ac479_the_engine_s_writers_and_every_command_move_no_shared_ref(world):
         head = world.git(a, "rev-parse", "HEAD")
         before = shared()
         for writer in (lambda: allocator.push({"decisions": (head, None)}), lambda: allocator._write_refs({"decisions": (head, None)}),
-                       lambda: service.resetter(state).push(head, None, "refs/tessera/alloc/decisions", "refs/x"),
-                       lambda: service.purger(state).push(None, ()),
-                       lambda: clearing.Clear(service.git, service.index, service.worktree, service.runtime.dir, state,
-                                              None, service.runtime.high_water())._remote_part(None)):
+                       lambda: service.resetter(state).push(head, None, "refs/tessera/alloc/decisions", "refs/x")):
             with pytest.raises(TesseraError) as refused:
                 writer()
             assert refused.value.diagnostics[0].code == "E-DRAFT-SHARED", refused.value.diagnostics[0]
@@ -863,7 +859,7 @@ REVIEW = "stop here, and tell the human the draft is ready for review"
 MEANT = "stop here, and tell the human what you meant this command to do"
 PLAN_REPORT = ("when the work is done, review the draft's plan (an agent shows it to its human): tessr draft stop --plan; "
                "nothing is granted until the draft is validated")
-REFUSED_ON_A_DRAFTING_TREE = ("--now", "tessr sync --digest", "tessr ledger reset", "tessr ledger purge",
+REFUSED_ON_A_DRAFTING_TREE = ("--now", "tessr sync --digest", "tessr ledger reset",
                               "tessr setup clear", "tessr setup converge", "tessr init")
 
 
@@ -901,9 +897,8 @@ def test_ac481_each_refusal_of_a_drafting_tree_names_the_act_drafted_or_tells_it
     planned = ok(world.tessr(a, "ledger", "restore", "DEC-2", "--plan"), "restore --plan")
     assert planned.out.splitlines()[-1] == "next: tessr ledger restore DEC-2", planned.out
     assert next_of(world.tessr(a, "sync", "--digest", "0123456789abcdef")) == REVIEW
-    for argv in (("ledger", "reset", "decisions"), ("ledger", "purge", "decisions"), ("setup", "clear")):
-        planned = world.tessr(a, *argv, "--plan", "--json").json()
-        refused = world.tessr(a, *argv, "--confirm", "decisions", "--digest", str(planned.get("digest", "0")))
+    for argv in (("ledger", "reset", "decisions"), ("setup", "clear")):
+        refused = world.tessr(a, *argv, *APPLIED[argv])
         assert refused.code == 1 and next_of(refused) == MEANT, (argv, refused.err)
     drafted = ok(world.tessr(a, *shlex.split("tessr retire DEC-4 --reason obsolete --force")[1:]),
                  "the next: run as printed drafts it")

@@ -76,7 +76,7 @@ See: [what the hint shows you, and what the agent reads](../../../../docs/user-g
 
 ## 11. I am an agent arriving in a repository that uses Tessera
 
-Read the Tessera block in `AGENTS.md` or `CLAUDE.md`, then run `tessr status`. Read `tessr brief <id>` before you cite an id, take numbers with `tessr mint` only, and run `tessr check` before you commit. Never retire, reset or purge unless the human asks.
+Read the Tessera block in `AGENTS.md` or `CLAUDE.md`, then run `tessr status`. Read `tessr brief <id>` before you cite an id, take numbers with `tessr mint` only, and run `tessr check` before you commit. Never retire or reset unless the human asks.
 
 ```sh
 tessr status

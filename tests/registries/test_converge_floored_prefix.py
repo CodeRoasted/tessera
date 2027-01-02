@@ -52,10 +52,10 @@ def test_ac132_a_ledger_that_granted_nothing_takes_a_floored_prefix_from_its_own
     floored(world, repo, 4)
     converged = switched(world, repo, HEAD + registry("late", "OLD", 5) + names("WORD"))
     assert converged.code == 0, converged.out
-    assert recorded(world, repo, "late") == ("LATE\nOLD\n", "4\n")
+    assert recorded(world, repo, "late") == ("OLD\n", "4\n")
 
 
-def test_ac132_a_ledger_whose_counter_a_reset_raised_is_refused_a_floored_prefix_with_both_ways_out(world):
+def test_ac132_a_ledger_whose_counter_a_reset_raised_is_refused_a_floored_prefix(world):
     # refs: AC-132
     """It holds no row, yet the numbers up to 6 may have been granted: a reset says so."""
     repo = local_repo_with(world, {}, HEAD + registry("dec", "DEC", 1))
@@ -63,11 +63,10 @@ def test_ac132_a_ledger_whose_counter_a_reset_raised_is_refused_a_floored_prefix
     digest = world.tessr(repo, *argv, "--plan", "--json").json()["digest"]
     assert world.tessr(repo, *argv, "--confirm", "dec", "--digest", digest).code == 0
     before = recorded(world, repo, "dec")
-    read = floored(world, repo, 9)
+    floored(world, repo, 9)
     refused = switched(world, repo, HEAD + registry("dec", "OLD", 1))
     assert (refused.code, refused.error()["code"], refused.error()["next"]) == (
-        1, "E-CONVERGE-PREFIX", f"if nothing cites the purged ids: tessr setup horizon {read}; if something does: choose "
-        "another prefix"), refused.out
+        1, "E-CONVERGE-PREFIX", "choose another prefix"), refused.out
     assert recorded(world, repo, "dec") == before
 
 
@@ -76,9 +75,9 @@ def test_the_names_take_a_new_prefix_and_start_above_its_floor(world):
     repo = local_repo_with(world, {"docs/names.md": "# Names\n\n| Name | Aliases | Meaning |\n|---|---|---|\n"},
                            config + names("WORD"))
     assert switched(world, repo, config + names("TERMS")).code == 0
-    assert recorded(world, repo, "global") == ("WORD\nTERMS\n", "0\n")
+    assert recorded(world, repo, "global") == ("TERMS\n", "0\n")
     floored(world, repo, 9)
     assert switched(world, repo, config + names("OLD")).code == 0
-    assert recorded(world, repo, "global") == ("WORD\nTERMS\nOLD\n", "9\n")
+    assert recorded(world, repo, "global") == ("OLD\n", "9\n")
     minted = world.tessr(repo, "mint", "global", "Gate", "--json")
     assert (minted.code, minted.json()["id"]) == (0, "OLD-10"), minted.out

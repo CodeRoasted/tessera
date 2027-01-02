@@ -302,7 +302,7 @@ def horizon(world, repo: Path) -> Result:
     return world.tessr(repo, "setup", "horizon", world.git(repo, "rev-parse", "HEAD"))
 
 
-def test_the_horizon_frees_no_removed_number(world):
+def test_the_horizon_leaves_no_removed_number_unread(world):
     # refs: AC-676
     remote, a, _ = below(world)
     line = refused(horizon(world, a), "E-HORIZON-REMOVED")

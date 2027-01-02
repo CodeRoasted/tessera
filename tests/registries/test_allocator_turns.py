@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from support.recovery import cleared
+from support import oldrecords
 from support.regressed import rejoined, restored
 from support.serving import as_a_command
 from support.world import EXAMPLE_REGISTRIES, local_repo_with, write_lf
@@ -552,13 +552,13 @@ def test_ac473_another_ledgers_regression_found_by_the_read_back_refuses_the_min
 @pytest.mark.parametrize("first", [True, False], ids=["pushing first", "fetching first"])
 def test_ac473_every_ledger_cleared_by_another_clone_takes_no_ref(world, monkeypatch, tmp_path, first):
     # refs: AC-473, AC-627
-    """`b` clears every Ledger; `a`'s first push creates no ref, and its mint then ends as a mint that fetches first
+    """An earlier build's clear ended every Ledger from `b`; `a`'s first push creates no ref, and its mint then ends as a mint that fetches first
     ends in that state, run here too: `a`'s configuration still declares the Registry, and nobody gave the word for
     its next Ledger."""
     remote, a, b, engine, _ = owned(world, monkeypatch, tmp_path)
     if not first:
         engine.clock.now -= CYCLE
-    cleared(world, b, remote)
+    oldrecords.cleared(world, b)
     left = world.remote_refs(remote)
     assert REF not in left, left
     outcome, network = engine.attempt("after the clear")
