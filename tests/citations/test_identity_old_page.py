@@ -158,3 +158,21 @@ def test_a_section_that_was_not_there_is_said_with_its_proof_or_not_at_all():
             bool(told)
     with pytest.raises((TypeError, ValueError)):
         Verdict(Citation(NOTES, 1, 8, 15, "DEC-1.1"), OUTSIDE)
+
+
+@pytest.mark.parametrize("stood", [LAST, MID], ids=["of the same name", "of the same text"])
+def test_the_page_of_a_merged_branch_is_the_file_that_the_merge_brought_in(world, stood):
+    # refs: AC-679
+    """Nothing else names it: the branch moved it and wrote it again, beside another file that is no Entry's."""
+    repo, again = adopted(world), page("One", "Two", title="Said another way").replace(TEXT, "Every sentence of it is written anew, for other readers.\n")
+    moved(world, repo, OLD, stood, again)
+    step(world, repo, "the page, a line and a file beside it", {
+        NOTES: LINE, "docs/dec/beside.md": "# Beside\n\nIt waits for its number.\n", ".tessera/moves": f"relink\tDEC-1\t{stood}\n"})
+    if stood != LAST:
+        moved(world, repo, stood, LAST, again)
+        step(world, repo, "the page moved as it stands", {".tessera/moves": f"relink\tDEC-1\t{LAST}\n"})
+    world.git(repo, "rm", "-q", "docs/dec/beside.md")
+    unhooked(world, repo, "the file beside it is gone")
+    land(world, repo, "merge")
+    step(world, repo, "a section put above", {LAST: again.replace("## 1. One", "## 1. New\n\nIt is new.\n\n## 2. One").replace("## 2. Two", "## 3. Two")})
+    stale(world, repo)

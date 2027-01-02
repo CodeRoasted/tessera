@@ -64,8 +64,8 @@ def test_ac74_a_stale_citation_no_list_accepts_keeps_its_refusal_out_of_the_hook
 
 
 @EDITED
-def test_ac74_an_ignored_citation_a_section_line_moved_passes_whatever_the_change_does_to_its_target(world, edit):
-    """The guard of the first test: the line, not the node it leads to, decides the Citation's verdict."""
+def test_ac74_an_ignored_citation_a_section_line_moved_is_refused_where_the_change_puts_another_section_at_its_target(world, edit):
+    """A target taken out leaves the verdict of the line; another section there is a new finding, which the item does not accept."""
     target = "# REC-2 — Two\n\n## 1. Kept\n\nText.\n\n"
     repo = landed(world, {README: "See REC-1.1.\n", REC_2: target})
     write(repo, {REC_1: "# REC-1 — One\n\nNothing left.\n", REC_2: target + "## 2. First\n\nText.\n",
@@ -75,7 +75,10 @@ def test_ac74_an_ignored_citation_a_section_line_moved_passes_whatever_the_chang
     committed(world, repo, {IGNORE: ignoring(STALE)}, "the finding ignored")
     clean(world, repo)
     staged(world, repo, {REC_2: target + EDITS[edit]})
-    assert_left_out(world, repo, [])
+    if edit == "rewritten":
+        assert_refused_alike(world, repo, [("E-CITE-DROPPED", README), ("E-IGNORE-STALE", IGNORE)])
+    else:
+        assert_left_out(world, repo, [])
 
 
 # -- a list that takes the finding of another -------------------------------------------------------------------------

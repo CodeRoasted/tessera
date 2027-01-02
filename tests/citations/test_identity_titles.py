@@ -605,7 +605,10 @@ def test_a_section_that_lost_its_label_leaves_its_citations_to_no_new_section_of
     # refs: AC-draft-bcc7b7-4
     repo, found = judged(world, decision(SCOPE, ROLLBACK), decision(SCOPE, *after), *landing)
     assert {address: error["code"] for address, error in found.items()} == {"DEC-1.2": "E-CITE-IDENTITY"}
-    assert "DEC-1.3" not in found["DEC-1.2"]["next"].partition("fix renumber")[0], found
+    said = found["DEC-1.2"]["next"]
+    assert "DEC-1.3" not in said.partition("fix renumber")[0], found
+    if after[0] == BARE:
+        assert said.startswith("give the heading with no address another title first; "), said
     before = (repo / NOTES).read_bytes()
     world.tessr(repo, "fix")
     assert (repo / NOTES).read_bytes() == before
@@ -634,6 +637,12 @@ def test_a_title_written_elsewhere_than_in_a_heading_of_the_page_counts_for_none
     """The text of the section changes, which asks nothing of a title that stands once."""
     after = decision(SCOPE, ROLLBACK.replace("in a day", "in a week"), *beside.get("sections", ()), title=beside.get("title", "First"))
     assert judged(world, decision(SCOPE, ROLLBACK), after)[1] == {}
+
+
+def test_a_heading_with_no_address_whose_title_holds_a_link_is_read_beside_the_cited_section(world):
+    # refs: AC-draft-bcc7b7-4
+    beside = "## See [the site](https://example.org)\n\nElsewhere.\n"
+    assert judged(world, decision(SCOPE, ROLLBACK, beside), decision(SCOPE, beside, ROLLBACK))[1] == {}
 
 
 def test_where_every_heading_has_an_address_a_lost_label_reads_as_it_did(world):
