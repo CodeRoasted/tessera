@@ -15807,7 +15807,7 @@ size at the baseline, and passing with its text put back.
 - **Two files that state one number.** Under `file_name = "{PREFIX}-{n}-{title}.md"`, by which `NOTE-1-x.md` states 1:
   with that file of 450 bytes and `NOTE-1-y.md` of 550 beside `a.md` at P, `NOTE-1` is old at 600.
 - **A file name that states another number.** Never edited, in `NOTE-80.md` at P by a recorded move, and moved to `c.md`
-  after B, `NOTE-1` is old at 600, whether the Ledger granted 80 since or not.
+  after B, `NOTE-1` is old at 600.
 - **The storage moved.** With the Registry's storage moved to another folder after B, every file with it, `NOTE-1` is
   old at 600.
 - **A reset that joins two histories.** Before P, `NOTE-1` is moved to `b.md` after its edit, and one parent alone of
@@ -16216,10 +16216,10 @@ Ledger of `adr` is then rewound to the head `S`, at counter 4. Each clause runs 
   `tessr adopt docs/adr/loose.md` gives it `ADR-6`. After the refused mint, the same line and one more mint give
   `ADR-6`. The relink is refused `E-RELINK-STATE` where `main` does not state `ADR-5` in the file it names, or states it
   in `loose.md` too. In a tree that drafts it is refused `E-DRAFT-SHARED`, with `next: tessr draft stop --plan`.
-- **Where the adopted file had landed.** The same, with `loose.md` on `main` before the adoption, in `citations.debt` or
-  not. `tessr check`, in the worktree and `--tree default`, refuses `005-by-hand.md` with
+- **Where the adopted file had landed.** The same, with `loose.md` on `main` first, in `citations.debt` or not. `tessr
+  check`, in the worktree and `--tree default`, refuses `005-by-hand.md` with
   `next: if ADR-5 is this file: tessr relink ADR-5 docs/adr/005-by-hand.md --now; if ADR-5 is docs/adr/loose.md: take ADR-5 out of this file's name and first line, then adopt it: tessr adopt <its path> --plan`.
-  The first action exits 0. `loose.md`, a name that `ADR-5` has had, then has the name line of AC-draft-90a03e-1.
+  The first action exits 0. `loose.md`, a name that `ADR-5` has had, has the name line of AC-draft-90a03e-1.
   Renamed, it is adopted as `ADR-6`, `tessr check --tree default` exits 0 in every clone that fetched, and `tessr sync`
   records nothing. Where `loose.md` was `ADR-5` before, and `005-by-hand.md` landed after it, the line is the same, and
   its second action leaves `ADR-5` on `loose.md` and gives the other `ADR-6`.
@@ -18012,21 +18012,17 @@ On the fixture of AC-648, in each of its three kinds of place, clone a alone. `C
   line, `tessr: notice[title]: COIN-2 was "Beta" on origin/main and is "Omega" here; if this is another document, it
   needs a number of its own`. `--json` holds `"retitled": [{"id": "COIN-2", "path": "docs/coins.md#COIN-2", "was":
   "Beta", "title": "Omega", "on": "origin/main"}]`.
-- **Told where it did not.** With `COIN-3` titled "Renamed" in a second commit, it prints two lines, `tessr:
-  notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here: once a squash or an amend of yours erases the first
-  title, check asks whose document it is` and `  next: if it is still that document: tessr relink COIN-3
-  docs/coins.md#COIN-3; if it is another: `, then the second action of AC-648 for "Renamed". The `--json`
-  item holds `"next"` in place of `"on"`.
-- **A retired Entry.** With `COIN-2` retired and its document titled "Omega" on a branch, `check` exits 0 and prints the
-  one line of a document that landed, with no `next:`, and its item holds no `"next"`.
+- **Told where it did not.** With `COIN-3` titled "Renamed" in a second commit, it prints one line, `tessr:
+  notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here; if this is another document, it needs a number of
+  its own`, and exits 0. The `--json` item holds no `"on"`.
+- **Whatever the file name.** `DEC-5` has landed at `docs/adr/old.md`. Titled "Omega" there, or moved to `fresh.md` with
+  its relink line and titled so, it has the same notice. So has the document of `COIN-2`, retired.
 - **The last title that landed.** `COIN-3` lands as "Renamed", then `main` deletes the document. A branch that holds it
   titled "Other", with the relink line in the tree, gets the line that begins `COIN-3 was "Renamed" on origin/main and
   is "Other" here`, its item holding `"on": "origin/main"`. No notice names "Gamma".
-- **Told beside the relink line.** With that line in the tree and `COIN-3` titled "Renamed", it prints one line, `tessr:
-  notice[title]: COIN-3 was given to "Gamma" and is "Renamed" here; if this is another document, it needs a number of
-  its own`, and exits 0; the `--json` item holds neither `"on"` nor `"next"`. Another text, "Other", written over it
-  passes, and that line names "Other". It passes too where the line has landed, `main` has then deleted the document,
-  and a branch writes another there.
+- **Told beside the relink line.** With that line in the tree, the notice is the same. Another text, "Other", written
+  over the document passes, and the notice names "Other". It passes too where the line has landed, `main` has then
+  deleted the document, and a branch writes another there.
 - **Where no notice stands.** With the title put back, the relink line in the tree or not, once the host's squash has
   landed the branch, on `main` and on the branch itself, for `main`'s own commit, and for an Entry that an `E-ENTRY`
   finding names. The commit hook, when it passes, prints the notice of each file it judges, and of no other.
@@ -18034,11 +18030,11 @@ On the fixture of AC-648, in each of its three kinds of place, clone a alone. `C
   with the new title, or retitled before its first commit, or its file alone copied to a new branch: `check` refuses
   `COIN-3` with the choice of AC-648. Its first action, run as printed, exits 0 and adds one line, `relink
   COIN-3  <its place>`, to `.tessera/moves`; run again, it adds none. `check` then exits 0, with the notice of one line.
-- **The line, to its end.** Written on the notice's word before the squash, the line passes `check` before it and after
-  it. `tessr sync` on the branch keeps it, and so does the validation of a drafting branch. Once the branch is on
-  `main`, by a merge or a squash, `tessr sync` deletes it, prints `deleted relink line COIN-3 <its place> (recorded)`,
-  and writes no Ledger; `main` with and without that commit exits 0. While the line is still on `main`, a second
-  document `COIN-3` "Delta", merged with its own side kept, is refused.
+- **The line, to its end.** Written before the squash, the relink line passes `check` before it and after it. `tessr
+  sync` on the branch keeps it, and so does the validation of a drafting branch. Once the branch is on `main`, by a
+  merge or a squash, `tessr sync` deletes it, prints `deleted relink line COIN-3 <its place> (recorded)`, and writes no
+  Ledger; `main` with and without that commit exits 0. While the line is still on `main`, a second document `COIN-3`
+  "Delta", merged with its own side kept, is refused.
 - **Told, never refused.** Each of these is an ordinary retitle to git, exits 0 and prints the notice of a document that
   landed: clone b rebases a second document onto the landed one and keeps its own side; one commit writes "Delta" over
   the landed `COIN-2`.
@@ -19857,9 +19853,7 @@ add exclude = ["old.md"] under [registries.adr.storage] in .tessera/registries.t
   none that kept its own path leads to another document.
 - **A copy, and titles alone.** `other.md` overwritten with a copy of `old.md`, which stays, or with the page of a
   retired Entry whose file stays; or the first lines of the two files exchanged, and nothing else. `check` exits 0 and
-  prints, at each file whose title changed, `tessr: notice[title]: DEC-6 was "Night shift" on main and is "Cold store"
-  here, the title of DEC-5; if this is another document, it needs a number of its own`, its item of `retitled` holding
-  `"on": "main"` and `"of": "DEC-5"`.
+  prints the notice of AC-649 at each file whose title changed.
 - **Its cost.** With no change of names, a warm `check` starts as many git processes as without this rule, and at most
   two more where names changed. An Entry that another clone minted, whose first text no commit of this one holds,
   changes no finding, and no command is refused `E-GIT`.
