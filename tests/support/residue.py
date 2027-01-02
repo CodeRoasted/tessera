@@ -494,7 +494,7 @@ class Viewed:
 
     @functools.cached_property
     def prefixes(self) -> set[str]:
-        return {prefix for kind in self.graph["kinds"] for prefix in (kind["prefix"], *kind["declared"]["former"])}
+        return {kind["prefix"] for kind in self.graph["kinds"]}
 
     @functools.cached_property
     def shows(self) -> Shown:
@@ -521,7 +521,7 @@ class Viewed:
         for kind in self.graph["kinds"]:
             if kind["registry"] in self.kinds:
                 declared = kind["declared"]
-                said += [kind["title"], kind["prefix"], *declared["former"]]
+                said += [kind["title"], kind["prefix"]]
                 said += [section["title"] for section in declared["sections"]]
                 said += [text for one in declared["fields"] for text in (one["name"], *one["values"])]
         return {fold(found) for text in pages for found in exact(text)}, {found for text in said for found in exact(text)}
@@ -608,11 +608,10 @@ class Viewed:
                 out += [Thing(ANCHOR, address, title(node), slug) for said in self.headings(address) for one in read(said)
                         for slug in slugs(one, self.graph["slugs"])]
             number = address.removeprefix(kind["prefix"] + "-")
-            for prefix in (kind["prefix"], *kind["declared"]["former"]):
-                parted, tail = read(prefix)[0].folded, read(number)[0].folded
-                out += [Thing(ADDRESS, address, address, (*parted, *tail), numbered=len(parted)),
-                        Thing(ADDRESS, address, address, (*parted[:-1], parted[-1] + tail[0], *tail[1:]),
-                              numbered=len(parted) - 1)]
+            parted, tail = read(kind["prefix"])[0].folded, read(number)[0].folded
+            out += [Thing(ADDRESS, address, address, (*parted, *tail), numbered=len(parted)),
+                    Thing(ADDRESS, address, address, (*parted[:-1], parted[-1] + tail[0], *tail[1:]),
+                          numbered=len(parted) - 1)]
             for name in self.names.get(address, []):
                 for one in read(name):
                     if one.words and one.exact not in self.itself[1]:
@@ -808,18 +807,18 @@ class Viewed:
     def joined(self, node: dict[str, Any], reading: Reading) -> Iterator[int]:
         """The line of each place where the Address of `node` stands with a letter that has a case joined to it."""
         kind = next(kind for kind in self.graph["kinds"] if kind["registry"] == node["registry"])
-        number = re.escape(node["address"].removeprefix(kind["prefix"] + "-"))
+        prefix = kind["prefix"]
+        number = re.escape(node["address"].removeprefix(prefix + "-"))
         text = reading.string.text
-        for prefix in (kind["prefix"], *kind["declared"]["former"]):
-            for hit in re.finditer(rf"{re.escape(prefix)}-0*{number}(?![0-9])", text):
-                at = hit.start()
-                while at and (text[at - 1].isalnum() or text[at - 1] == "_"):
-                    at -= 1
-                before, scoped = text[at:hit.start()], foreign(text, at, self.graph["scope"])
-                beside = text[max(hit.start() - 1, 0):hit.start()] + text[hit.end():hit.end() + 1]
-                if not scoped and before + prefix not in self.prefixes - {prefix} \
-                        and any(unicodedata.category(char) in ("Lu", "Ll", "Lt") for char in beside):
-                    yield reading.string.lines[hit.start()]
+        for hit in re.finditer(rf"{re.escape(prefix)}-0*{number}(?![0-9])", text):
+            at = hit.start()
+            while at and (text[at - 1].isalnum() or text[at - 1] == "_"):
+                at -= 1
+            before, scoped = text[at:hit.start()], foreign(text, at, self.graph["scope"])
+            beside = text[max(hit.start() - 1, 0):hit.start()] + text[hit.end():hit.end() + 1]
+            if not scoped and before + prefix not in self.prefixes - {prefix} \
+                    and any(unicodedata.category(char) in ("Lu", "Ll", "Lt") for char in beside):
+                yield reading.string.lines[hit.start()]
 
     @functools.cached_property
     def alike(self) -> dict[str, tuple[set[str], list[Thing]]]:

@@ -8,11 +8,11 @@ import pytest
 from support.installed import CONFIGURATION, edit, land, ok
 from support.landed import HEAD, landed_repo
 from support.ledgerstates import set_ref
-from support.stale import (ALLOC, PLACES, RESET, and_back, applied, cloned, confirmed, digest, keeps, plan, prefix_changed,
+from support.stale import (ALLOC, PLACES, RESET, and_back, applied, cloned, confirmed, digest, keeps, plan,
                            printed, recorded, renamed_by_the_template, sound, stale, synced, template)
 from support.world import write_lf
 
-moves = pytest.mark.parametrize("move", list(PLACES), ids=["the prefix", "file_name", "a relink line"])
+moves = pytest.mark.parametrize("move", list(PLACES), ids=["file_name", "a relink line"])
 
 
 def released(answer: dict) -> list[tuple[str, str]]:
@@ -37,7 +37,7 @@ def test_a_move_no_sync_recorded_is_kept_in_the_clone_that_knows_least(world, mo
         repo, options = old, ("--floor", "9")
         set_ref(world, remote, ALLOC, None)
     lines = printed(world, repo, *options)
-    keeps(lines, *(("REC-1", "REC-2") if move is prefix_changed else ("DEC-1", "DEC-2")))
+    keeps(lines, "DEC-1", "DEC-2")
     if options:
         assert any(line.startswith("floor 9 ") for line in lines), "\n".join(lines)
 

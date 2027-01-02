@@ -427,10 +427,9 @@ def test_ac129_a_registry_keeps_the_prefix_its_own_ledger_owns(world, key):
 
 
 @pytest.mark.parametrize("key", EMPTY_KEYS)
-def test_ac129_the_inert_ledger_declared_again_under_idx_is_accepted_and_adn_rewrites_once(world, key):
+def test_ac129_the_inert_ledger_declared_again_under_idx_is_accepted(world, key):
     """Declared again under IDX, `key` passes `check --tree staged`; landed, `converge`, `mint key` (`IDX-1`) and `mint
-    adr` exit 0, and `IDL-1` resolves as `adr`'s. With `adr` then switched to ADN, `IDL-1` is `E-CITE-STALE` with the
-    one rewrite `ADN-1`, a former prefix of `adr` alone, and `key` minting `IDX-2` changes no verdict."""
+    adr` exit 0, and `IDL-1` resolves as `adr`'s."""
     remote, clone = one_owner(world, key)
     again = registries(adr_on("IDL"), emptied(key, "IDX"))
     world.write_config(clone, again)
@@ -444,19 +443,6 @@ def test_ac129_the_inert_ledger_declared_again_under_idx_is_accepted_and_adn_rew
     assert (converged.code, minted.code, adr.code) == (0, 0, 0), converged.err + minted.out + adr.out
     assert minted.json()["id"] == "IDX-1", minted.out
     assert resolved(world, clone, "IDL-1") == ("bound", "docs/adr/IDL-1.md"), "IDL-1 resolves as adr's"
-    world.commit_all(clone, "IDX-1 and IDL-2")
-    world.git(clone, "push", "-q", "origin", "main")
-
-    pushed(world, clone, registries(adr_on("ADN"), emptied(key, "IDX")), "adr takes ADN")
-    switched = world.tessr(clone, "setup", "converge")
-    assert switched.code == 0, switched.err
-    found = findings(world, clone, "default")
-    assert ("E-CITE-STALE", f"{NOTE}:1:1") in found, found
-    rewrites = {error["location"]: error["rewrites"] for error in offered(world, clone)}
-    assert [rewrite["new"] for rewrite in rewrites[f"{NOTE}:1:1"]] == ["ADN-1"], "the one rewrite, adr's"
-    later = world.tessr(clone, "mint", key, "Second", "--json")
-    assert (later.code, later.json()["id"]) == (0, "IDX-2"), later.out
-    assert findings(world, clone, "default") == found, "the inert Ledger minting changed a verdict"
 
 
 @pytest.mark.parametrize("key", EMPTY_KEYS)
@@ -483,7 +469,7 @@ def test_ac129_declaring_the_inert_ledger_again_under_the_shared_prefix_is_a_con
 
 def two_owners(world, declaring: str) -> tuple[Path, Path]:
     """`idle`'s Ledger owning IDL (it granted `IDL-1` and `IDL-2`, both retired) and `declaring`'s owning IDL too (it
-    granted `IDL-1`), both written alone; the fixture's `main` declaring `declaring` under IDL and `idle` under IDX,
+    granted `IDL-1`), both written alone; the fixture's `main` declaring `declaring` alone, under IDL,
     `docs/note.md` citing `IDL-1` and `IDL-2`."""
     x = scratch_ledgers(world, "x", registries(emptied("idle", "IDL")),
                         (("mint", "idle", "One"), ("mint", "idle", "Two"), ("retire", "--now", "IDL-1", "--reason", "gone"),
@@ -491,7 +477,7 @@ def two_owners(world, declaring: str) -> tuple[Path, Path]:
     y = scratch_ledgers(world, "y", registries(emptied(declaring, "IDL")), (("mint", declaring, "One"),))
     page = f"docs/{declaring}/IDL-1.md"
     return transplanted(world, {page: (y / page).read_text("utf-8"), NOTE: "see IDL-1 and IDL-2\n"},
-                        registries(emptied(declaring, "IDL"), emptied("idle", "IDX")), {"idle": x, declaring: y})
+                        registries(emptied(declaring, "IDL")), {"idle": x, declaring: y})
 
 
 def prefix_refusals(result) -> list[tuple[str, str]]:
@@ -511,8 +497,8 @@ def two_owner_message(declaring: str) -> str:
 
 @pytest.mark.parametrize("declaring", DECLARING_KEYS)
 def test_ac129_two_owners_refuse_the_registry_that_declares_the_prefix_alone(world, declaring):
-    """With `declaring` declaring IDL: `check --tree staged` and, once landed, `converge`, `mint <declaring>` and `mint
-    idle` exit 1 with one `E-CONVERGE-PREFIX`, at `registries.<declaring>.prefix` alone, and write no Ledger; each
+    """With `declaring` declaring IDL: `check --tree staged` and, once landed, `converge` and `mint <declaring>` exit 1 with one
+    `E-CONVERGE-PREFIX`, at `registries.<declaring>.prefix` alone, and write no Ledger; each
     `IDL-<n>` token is read as `declaring`'s, `IDL-1` resolving and `IDL-2` `E-CITE-UNKNOWN`, never stale, and
     `tessr fix --plan` plans no rewrite of either. `check` gives the same refusal on the default branch and HEAD."""
     remote, clone = two_owners(world, declaring)
@@ -529,57 +515,18 @@ def test_ac129_two_owners_refuse_the_registry_that_declares_the_prefix_alone(wor
     world.git(clone, "push", "-q", "origin", "main")
     before = every_ref(world, remote, clone)
     results = []
-    for argv in (("setup", "converge",), ("mint", declaring, "Two"), ("mint", "idle", "Three")):
+    for argv in (("setup", "converge",), ("mint", declaring, "Two")):
         result = world.tessr(clone, *argv, "--json")
         results.append(result)
         assert (result.code, [where for where, _ in prefix_refusals(result)]) == (1, [location]), f"{argv}: {result.out}"
         assert every_ref(world, remote, clone) == before, f"{argv}: a refused command wrote a Ledger"
     assert prefix_refusals(results[0]) == prefix_refusals(staged), "check and convergence disagree"
+    assert results[0].error()["next"] == TWO_OWNERS_NEXT.format(declaring)
     for tree in ("default", "HEAD"):
         judged = world.tessr(clone, "check", "--tree", tree, "--json")
         assert (judged.code, prefix_refusals(judged)) == (1, prefix_refusals(staged)), f"--tree {tree}: {judged.out}"
     offers = offered(world, clone)
     assert all(error["rewrites"] == [] for error in offers if error["location"].startswith(NOTE)), offers
-
-
-def stale_tokens(world, clone: Path) -> dict[str, tuple[str, str]]:
-    """Each `E-CITE-STALE` of `docs/note.md` on the default branch: its location, and its message and `next:`."""
-    checked = world.tessr(clone, "check", "--tree", "default", "--json")
-    return {error["location"]: (error["message"], error["next"]) for error in checked.json()["errors"]
-            if error["code"] == "E-CITE-STALE" and error["location"].startswith(NOTE)}
-
-
-@pytest.mark.parametrize("declaring", DECLARING_KEYS)
-def test_ac129_two_owners_neither_declaring_the_prefix_offer_both_rewrites_and_plan_none(world, declaring):
-    """With `declaring` switched to ADN: the configuration passes `check --tree staged` with no prefix refusal and
-    `converge`; each `IDL-<n>` token is `E-CITE-STALE` naming both rewrites, `ADN-<n>` and `IDX-<n>`, and `tessr fix
-    --plan` plans none of them; `resolve` and `brief` of `IDL-1` exit 1 with `E-RESOLVE-ADDRESS`. With `idle`
-    withdrawn instead, each token names `ADN-<n>` and no `IDX-<n>`."""
-    remote, clone = two_owners(world, declaring)
-    switched = registries(emptied(declaring, "ADN"), emptied("idle", "IDX"))
-    world.write_config(clone, switched)
-    world.git(clone, "add", ".tessera/registries.toml")
-    staged = world.tessr(clone, "check", "--tree", "staged", "--json")
-    assert prefix_refusals(staged) == [], staged.out
-    pushed(world, clone, switched, f"{declaring} takes ADN")
-    converged = world.tessr(clone, "setup", "converge", "--json")
-    assert converged.code == 0 and prefix_refusals(converged) == [], converged.out
-    tokens = stale_tokens(world, clone)
-    assert sorted(tokens) == [f"{NOTE}:1:15", f"{NOTE}:1:5"], tokens
-    for at, n in ((f"{NOTE}:1:5", 1), (f"{NOTE}:1:15", 2)):
-        assert f"ADN-{n}" in tokens[at][1] and f"IDX-{n}" in tokens[at][1], tokens[at]
-    offers = offered(world, clone)
-    assert all(error["rewrites"] == [] for error in offers if error["location"].startswith(NOTE)), offers
-    for verb in ("resolve", "brief"):
-        answered = world.tessr(clone, verb, "IDL-1", "--json")
-        assert (answered.code, answered.error()["code"]) == (1, "E-RESOLVE-ADDRESS"), answered.out
-
-    pushed(world, clone, registries(emptied(declaring, "ADN")), "idle withdrawn")
-    withdrawn = world.tessr(clone, "setup", "converge", "--json")
-    assert withdrawn.code == 0 and prefix_refusals(withdrawn) == [], withdrawn.out
-    tokens = stale_tokens(world, clone)
-    for at, n in ((f"{NOTE}:1:5", 1), (f"{NOTE}:1:15", 2)):
-        assert f"ADN-{n}" in tokens[at][1] and f"IDX-{n}" not in tokens[at][1], tokens[at]
 
 
 def committed_by_hand(world, clone: Path, key: str, files: dict[str, str], message: str) -> None:
@@ -654,57 +601,3 @@ def test_ac129_an_empty_ledger_granted_its_ids_once_any_fact_says_so(world, fact
     for argv in (("setup", "converge",), ("mint", "adr", "Second")):
         refusal(world.tessr(clone, *argv), "registries.adr.prefix", GRANTED_ITS_IDS, IDLE_NEXT)
         assert every_ref(world, remote, clone) == before, f"{argv}: a refused switch wrote a Ledger"
-
-
-# -- one prefix, one owner: the texts as AC-129 writes them (2026-11-11) ---------------------------------------------
-
-def test_ac129_two_owner_texts_as_the_criterion_writes_them(world):
-    """`adr` and `idle`, both owning IDL. Declaring IDL: the refusal's `next:`. Switched to ADN: the token's message,
-    `expected` and `next:`, and `resolve`'s and `brief`'s `E-RESOLVE-ADDRESS`, each `next:` naming its own verb. `idle`
-    withdrawn: the token's `next:` and `resolve`'s name what the withdrawn registry's id calls for. Every text is
-    compared, and every difference reported at once."""
-    differ: list[str] = []
-
-    def same(what: str, found, wanted) -> None:
-        if found != wanted:
-            differ.append(f"{what}:\n  found  {found!r}\n  wanted {wanted!r}")
-
-    def holds(what: str, found: str, part: str) -> None:
-        if part not in found:
-            differ.append(f"{what}: {part!r} not in {found!r}")
-
-    remote, clone = two_owners(world, "adr")
-    refused = world.tessr(clone, "setup", "converge", "--json").error()
-    same("the refusal's message", refused["message"], two_owner_message("adr"))
-    same("the refusal's next", refused["next"], TWO_OWNERS_NEXT.format("adr"))
-
-    pushed(world, clone, registries(emptied("adr", "ADN"), emptied("idle", "IDX")), "adr takes ADN")
-    assert world.tessr(clone, "setup", "converge").code == 0
-    checked = world.tessr(clone, "check", "--tree", "default", "--json").json()
-    token = next(error for error in checked["errors"] if error["location"] == f"{NOTE}:1:5")
-    same("the token's code", token["code"], "E-CITE-STALE")
-    same("the token's message", token["message"], "IDL-1 is written in IDL, under which two ledgers granted numbers, "
-         "refs/tessera/alloc/adr and refs/tessera/alloc/idle")
-    same("the token's expected", token["expected"], "ADN-1 or IDX-1")
-    same("the token's next", token["next"], "rewrite it as ADN-1 if it means that of registry adr; or rewrite it as "
-         "IDX-1 if it means that of registry idle")
-    for verb in ("resolve", "brief"):
-        answered = world.tessr(clone, verb, "IDL-1", "--json")
-        error = answered.error()
-        same(f"{verb}'s exit and code", (answered.code, error["code"]), (1, "E-RESOLVE-ADDRESS"))
-        same(f"{verb}'s message", error["message"], "the address does not resolve as written (IDL is a former prefix "
-             "under which the ledgers of registries adr and idle granted numbers)")
-        same(f"{verb}'s next", error["next"], f"tessr {verb} ADN-1 if it means that of registry adr; or tessr {verb} "
-             "IDX-1 if it means that of registry idle")
-
-    pushed(world, clone, registries(emptied("adr", "ADN")), "idle withdrawn")
-    assert world.tessr(clone, "setup", "converge").code == 0
-    checked = world.tessr(clone, "check", "--tree", "default", "--json").json()
-    for at, n in ((f"{NOTE}:1:5", 1), (f"{NOTE}:1:15", 2)):
-        token = next(error for error in checked["errors"] if error["location"] == at)
-        holds(f"the withdrawn case's token {n} next", token["next"], f"ADN-{n}")
-        holds(f"the withdrawn case's token {n} next", token["next"],
-              f"write it as code if it means IDL-{n} of registry idle, no longer declared")
-    error = world.tessr(clone, "resolve", "IDL-1", "--json").error()
-    holds("the withdrawn case's resolve next", error["next"], "none if it means IDL-1 of registry idle, no longer declared")
-    assert not differ, "\n".join(differ)

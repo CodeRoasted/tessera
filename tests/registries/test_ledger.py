@@ -167,28 +167,6 @@ def test_ac210_a_correction_replaces_the_successor_its_parent_kept_and_every_rea
     assert "next: tessr brief DEC-12" in brief.out + brief.err, brief.out
 
 
-def test_ac210_a_successor_recorded_before_a_prefix_change_is_read_in_the_declared_prefix(world):
-    """`4\\tDEC-12` recorded, then `dec` moves from DEC to REC: `resolve REC-4` answers the chain `REC-12`; `retire
-    REC-4 --by DEC-12` is refused with the former prefix's rewrite, its `next:` the whole command, nothing written;
-    `retire REC-4 --by REC-12` is unchanged."""
-    remote, clone = supersession_clone(world)
-    assert world.tessr(clone, "retire", "--now", "DEC-4", "--by", "DEC-12").code == 0
-    world.write_config(clone, (clone / ".tessera/registries.toml").read_text("utf-8").split("[allocator]")[0]
-                       .replace('prefix = "DEC"', 'prefix = "REC"'))
-    world.git(clone, "add", "-A")
-    world.git(clone, "commit", "-q", "-m", "dec takes REC")
-    world.git(clone, "push", "-q", "origin", "main")
-    assert world.tessr(clone, "setup", "converge").code == 0
-    chain = world.tessr(clone, "resolve", "REC-4", "--json").json()["superseded_by"]
-    assert [hop["address"] for hop in chain] == ["REC-12"], chain
-    head = world.git(remote, "rev-parse", REF)
-    former = world.tessr(clone, "retire", "--now", "REC-4", "--by", "DEC-12", "--json")
-    assert former.code == 1 and former.error()["next"].endswith("tessr retire REC-4 --by REC-12"), former.out
-    assert world.git(remote, "rev-parse", REF) == head, "a refused successor wrote the Ledger"
-    same = world.tessr(clone, "retire", "--now", "REC-4", "--by", "REC-12", "--json")
-    assert (same.code, same.json().get("unchanged")) == (0, True), same.out
-
-
 def test_ac210_the_plan_lines_as_the_criterion_writes_them(world):
     remote, clone = supersession_clone(world)
     assert world.tessr(clone, "retire", "--now", "DEC-4", "--by", "DEC-9").code == 0

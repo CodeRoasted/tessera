@@ -249,11 +249,10 @@ def test_a_mark_of_another_registry_is_dropped_where_every_prefix_it_recorded_is
 
 @pytest.mark.parametrize("record", ["floor", "witness"])
 def test_a_registry_that_gave_a_number_never_takes_the_prefix_of_a_record_and_one_that_gave_none_does(old, record):
-    # refs: AC-130, AC-132
+    # refs: AC-130, AC-132, AC-282
     ended = old.purged()
-    read, name = ended.read, PLN
+    read = ended.read
     if record == "witness":
-        name = dev7.CLEARED
         set_ref(old.world, old.remote, PLN, None)
         dev7.witness(old.world, old.remote, {LEDGER: ended.head}, {"PLN": 7}, read)
         old.recorded()
@@ -263,34 +262,14 @@ def test_a_registry_that_gave_a_number_never_takes_the_prefix_of_a_record_and_on
         before = old.held()
         for argv in (("setup", "converge"), ("mint", "adr", "Two")):
             told = old.refused("E-CONVERGE-PREFIX", "registries.adr.prefix", *argv)
-            assert name in told["message"] + told["found"] and told["next"] == "choose another prefix", told
+            assert told["next"] == ('write prefix = "ADR" under registries.adr; for ids under PLN: declare a new registry, '
+                                    "and move the documents to it"), told
         assert old.held() == before, taking
     old.land(ADR + declared("ideas", "IDL"))
     old.ok("setup", "converge")
     old.land(ADR + declared("ideas", "PLN"))
     old.ok("setup", "converge")
     assert old.give(1, "ideas") == ["PLN-8"]
-
-
-def test_a_prefix_that_a_ledger_gave_ids_under_is_taken_by_no_other_registry(old):
-    # refs: AC-132
-    """`plan`, removed, gave PLN-1; `adr` gave ADR-1, then became DEC: each keeps every prefix that it gave ids under."""
-    old.give(1)
-    old.ok("retire", "--now", "PLN-1", "--force", "--reason", "done")
-    decisions = ADR.replace('"ADR"', '"DEC"')
-    old.land(decisions)
-    old.ok("setup", "converge")
-    for tables, key, ref in ((ADR.replace('"ADR"', '"PLN"'), "adr", LEDGER),
-                             (decisions + declared("ideas", "ADR"), "ideas", dev7.ALLOC + "adr")):
-        old.land(tables)
-        before = old.held()
-        for argv in (("setup", "converge"), ("mint", key, "Two")):
-            told = old.refused("E-CONVERGE-PREFIX", f"registries.{key}.prefix", *argv)
-            assert ref in told["message"] + told["found"], told
-        assert old.held() == before
-    old.land(ADR)
-    old.ok("setup", "converge")
-    assert old.give(1, "adr") == ["ADR-2"]
 
 
 def test_the_history_records_as_removed_a_number_above_the_floor_and_none_below(old):

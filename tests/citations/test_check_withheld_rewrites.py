@@ -100,24 +100,6 @@ def test_ac371_fix_plans_the_granted_rewrite_alone_and_lists_the_others_unplanne
     assert "E-CITE-REMOVED" not in {error["code"] for error in after["errors"]}, after["errors"]
 
 
-def test_ac371_a_former_prefix_onto_a_removed_entry_is_withheld_and_the_granted_one_rewritten(world):
-    repo, removing = fixture(world)
-    world.write_config(repo, REGISTRIES.replace('prefix = "DN"', 'prefix = "NOTE"'), remote="")
-    world.commit_all(repo, "rename the prefix")
-    converged = world.tessr(repo, "setup", "converge")
-    assert converged.code == 0, converged.out + converged.err
-    written(world, repo, "notes.md", "# Notes\n\nSee DN-1 and DN-2.\n")
-    found = {error["location"]: error for error in offered(world, repo)}
-    removed = found["notes.md:3:5"]
-    assert removed["code"] == "E-CITE-STALE", removed
-    assert removed["message"].endswith(f", and NOTE-1 was removed by commit {removing[:12]}"), removed
-    assert removed["next"] == ("if it means the removed NOTE-1, read it first, then write NOTE-1: tessr brief "
-                               "NOTE-1"), removed
-    assert paste_defects(removed["next"]) == [], removed["next"]
-    world.tessr(repo, "fix")
-    assert (repo / "notes.md").read_text("utf-8") == "# Notes\n\nSee DN-1 and NOTE-2.\n"
-
-
 def test_ac371_in_text_read_whole_the_example_clause_is_the_fixture_clause(world):
     repo, _ = fixture(world)
     written(world, repo, "config/notes.yaml", "see: DN-001\n")
@@ -126,36 +108,6 @@ def test_ac371_in_text_read_whole_the_example_clause_is_the_fixture_clause(world
     assert error["next"].endswith(f": tessr brief DN-1; if it is a fixture, write {IGNORE} <reason> on its line, or list "
                                   "its file in citations.exclude"), error
     assert paste_defects(error["next"]) == [], error["next"]
-
-
-def test_ac371_sync_never_writes_a_former_prefix_onto_a_removed_entry(world):
-    """`tessr sync` rewrites stale citations as `tessr fix` does (ADR-26.2.24.1): it leaves the one onto a removed
-    entry."""
-    repo, _ = fixture(world)
-    world.write_config(repo, REGISTRIES.replace('prefix = "DN"', 'prefix = "NOTE"'), remote="")
-    world.commit_all(repo, "rename the prefix")
-    assert world.tessr(repo, "setup", "converge").code == 0
-    written(world, repo, "notes.md", "# Notes\n\nSee DN-1 and DN-2.\n")
-    synced = world.tessr(repo, "sync")
-    assert synced.code == 0, synced.out + synced.err
-    assert (repo / "notes.md").read_text("utf-8") == "# Notes\n\nSee DN-1 and NOTE-2.\n"
-
-
-def test_ac371_a_retired_entrys_own_heading_is_never_withheld(world):
-    """With the prefix changed, the retired DN-3's own title heading is `E-CITE-STALE` with the one rewrite `NOTE-3`,
-    planned, the `next:` every `E-CITE-STALE` has; `tessr fix` rewrites it, and no finding offers `NOTE-2` there."""
-    repo, _ = fixture(world)
-    world.write_config(repo, REGISTRIES.replace('prefix = "DN"', 'prefix = "NOTE"'), remote="")
-    world.commit_all(repo, "rename the prefix")
-    assert world.tessr(repo, "setup", "converge").code == 0
-    found = {error["location"]: error for error in offered(world, repo)}
-    heading = found["docs/dn/DN-003.md:1:3"]
-    assert (heading["code"], heading["next"], [item["new"] for item in heading["rewrites"]]) == (
-        "E-CITE-STALE", "tessr fix", ["NOTE-3"]), heading
-    listed = {item["location"]: item for item in world.tessr(repo, "fix", "--plan", "--json").json()["fix_plan"]["rewrites"]}
-    assert listed["docs/dn/DN-003.md:1:3"]["planned"] is True, listed
-    world.tessr(repo, "fix")
-    assert (repo / "docs/dn/DN-003.md").read_text("utf-8").startswith("# NOTE-3 — Note 3\n")
 
 
 @pytest.mark.parametrize("text", WRITTEN, ids=KINDS)

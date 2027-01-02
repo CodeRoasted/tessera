@@ -240,7 +240,7 @@ def declared(registries: dict[str, config.Registry] | None) -> dict[str, dict[st
     """Each Registry's every field by name, its file-name template by what binds it, since two bound templates are
     equal only when they are one object."""
     return {key: {field.name: getattr(registry, field.name) for field in fields(registry)}
-            | {"template": (registry.template.template.source, registry.template.prefix, registry.template.former)}
+            | {"template": (registry.template.template.source, registry.template.prefix)}
             for key, registry in (registries or {}).items()}
 
 

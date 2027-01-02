@@ -1,6 +1,6 @@
 """A file registry's version read as keys (ADR-3.2): `row_keys` gives the key and number of each row `read_rows` gives,
 in its order, by the same reading and key function, on files holding every case the key function decides: duplicate
-keys, a heading starting with another registry's id, an id in a former prefix, a heading holding a link its row
+keys, a heading starting with another registry's id, a heading holding a link its row
 defines, a heading in a fence, a setext heading, a lower heading ending a row; and table rows keyed by text and by id,
 with a duplicate, an empty key cell and another registry's id."""
 
@@ -23,8 +23,6 @@ Body.
 ## JOB-1 — First again
 
 ## ADR-4 — Not ours
-
-## J-7 — In the former prefix
 
 ```
 ## JOB-9 — In a fence
@@ -57,15 +55,15 @@ TABLES = """# Lexicon
 """
 
 CASES = [
-    ("headings", HEADINGS, RowForm("heading", level=2, syntax="{id} — {title}"), "JOB", ("J",)),
-    ("table-text", TABLES, RowForm("table", column="Term", key="text"), "LEX", ()),
-    ("table-id", TABLES, RowForm("table", column="Id", key="id", title_column="Term"), "LEX", ()),
+    ("headings", HEADINGS, RowForm("heading", level=2, syntax="{id} — {title}"), "JOB"),
+    ("table-text", TABLES, RowForm("table", column="Term", key="text"), "LEX"),
+    ("table-id", TABLES, RowForm("table", column="Id", key="id", title_column="Term"), "LEX"),
 ]
 
 
-@pytest.mark.parametrize("data, form, prefix, former", [case[1:] for case in CASES], ids=[case[0] for case in CASES])
-def test_the_keys_and_numbers_of_a_version_are_those_of_its_full_row_table(data, form, prefix, former):
-    inputs = (form, prefix, ["ADR", "DEC"], "ascii", former)
+@pytest.mark.parametrize("data, form, prefix", [case[1:] for case in CASES], ids=[case[0] for case in CASES])
+def test_the_keys_and_numbers_of_a_version_are_those_of_its_full_row_table(data, form, prefix):
+    inputs = (form, prefix, ["ADR", "DEC"], "ascii")
     table = read_rows(data.encode("utf-8"), *inputs)
     keys = row_keys(data.encode("utf-8"), *inputs)
     assert table.rows, f"the fixture holds no row under {form}"

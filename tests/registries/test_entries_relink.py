@@ -778,27 +778,6 @@ def test_ac28_a_relink_line_naming_no_entry_is_refused_at_its_line(world, named)
     assert [item for item in found if item[0] != "E-MOVES-LINE"] == without, found
 
 
-def test_ac28_a_relink_typed_in_a_former_prefix_is_refused_with_the_whole_command(world):
-    """`relink DEC-1 <path>` and `resolve DEC-1 --tree HEAD`, `adr` now REC: each `next:` is the whole command, the
-    rewrite in place of the id and every other argument as typed."""
-    _, a = landed(world)
-    world.write_config(a, REGISTRIES.replace('prefix = "DEC"', 'prefix = "REC"'))
-    world.commit_all(a, "adr takes REC")
-    world.git(a, "push", "-q", "origin", "main")
-    assert world.tessr(a, "setup", "converge").code == 0
-    world.git(a, "mv", OLD, NEW)
-    with (a / NEW).open("a", encoding="utf-8", newline="\n") as file:
-        file.write(EDIT)
-    world.commit_all(a, "move and edit")
-    before = files_of(a)
-    refused = world.tessr(a, "relink", "DEC-1", NEW, "--json")
-    assert refused.code == 1, refused.out
-    assert refused.error()["next"].endswith(f"tessr relink REC-1 {NEW}"), refused.error()
-    assert files_of(a) == before, "a refused relink wrote"
-    resolve = world.tessr(a, "resolve", "DEC-1", "--tree", "HEAD", "--json")
-    assert resolve.code == 1 and resolve.error()["next"].endswith("tessr resolve REC-1 --tree HEAD"), resolve.out
-
-
 # -- the texts as AC-28 writes them (2026-11-11) ---------------------------------------------------------------------
 
 def test_ac28_relink_sync_and_notice_texts_as_the_criterion_writes_them(world):
@@ -850,9 +829,8 @@ def test_ac28_relink_sync_and_notice_texts_as_the_criterion_writes_them(world):
     assert not differ, "\n".join(differ)
 
 
-def test_ac28_a_former_prefix_refusal_keeps_its_lead_and_a_global_entrys_relink_line_is_inert(world):
-    """The architect's two rulings: the former prefix's `next:` keeps its lead `<P> is a former prefix of registry <key>:`;
-    a `relink` line naming an entry of the global registry binds nothing and refuses nothing."""
+def test_ac28_a_relink_line_that_names_a_global_entry_is_inert(world):
+    """A `relink` line naming an entry of the global registry binds nothing and refuses nothing."""
     remote = world.seeded_remote(REGISTRIES + GLOBAL, {**FILES, "docs/names.md": NAMES})
     a = world.clone(remote, "a")
     assert world.tessr(a, "setup", "converge").code == 0
@@ -865,13 +843,6 @@ def test_ac28_a_former_prefix_refusal_keeps_its_lead_and_a_global_entrys_relink_
     without = findings(world, a)
     write_lf(a / MOVES, f"relink\t{minted.json()['id']}\tdocs/names.md#tessera\n")
     assert findings(world, a) == without, "a global entry's relink line refused something or bound something"
-    (a / MOVES).unlink()
-    world.write_config(a, (REGISTRIES + GLOBAL).replace('prefix = "DEC"', 'prefix = "REC"'))
-    world.commit_all(a, "adr takes REC")
-    world.git(a, "push", "-q", "origin", "main")
-    assert world.tessr(a, "setup", "converge").code == 0
-    refused = world.tessr(a, "relink", "DEC-1", NEW, "--json")
-    assert refused.error()["next"] == f"DEC is a former prefix of registry adr: tessr relink REC-1 {NEW}", refused.out
 
 
 GLOBAL = """

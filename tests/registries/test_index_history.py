@@ -57,7 +57,7 @@ def versions(git: Git, path: str) -> list[str]:
 
 
 def table_of(data: bytes, registry) -> rows.RowTable:
-    return rows.read_rows(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
+    return rows.read_rows(data, registry.rows, registry.prefix, list(registry.peers), registry.slugs)
 
 
 def direct(data: bytes, registry, monkeypatch) -> rows.RowTable:

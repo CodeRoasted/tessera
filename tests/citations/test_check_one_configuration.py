@@ -260,23 +260,6 @@ def test_a_bump_tells_the_pattern_beside_it(world):
     assert work.commit()[0] == 0
 
 
-def test_a_prefix_changes_in_the_commit_that_moves_the_storage(world):
-    # refs: AC-343, ADR-8.2
-    work = Branch(world, REGISTRIES, {"docs/adr/one.md": "# One\n\nText.\n", "guide.md": "# Guide\n"}, ("docs/adr/one.md",))
-    assert work.put({"guide.md": "# Guide\n\nDEC-1 holds.\n"}).commit()[0] == 0
-    work.land()
-    work.branch()
-    work.git("mv", "docs/adr", "docs/dec")
-    work.put({"guide.md": "# Guide\n\nREC-1 holds.\n"})
-    found = work.configure(REGISTRIES.replace('"DEC"', '"REC"').replace("docs/adr", "docs/dec")).check()
-    assert (found.code, found.errors) == (0, []), found.said
-    assert [key for key, _, _ in parts(found)] == ["registries.adr.prefix"]
-    assert work.commit()[0] == 0
-    work.land()
-    work.run("setup", "converge")
-    assert (work.check("default").code, "docs/dec/one.md" in work.run("resolve", "REC-1", "--tree", "default")) == (0, True)
-
-
 def test_one_commit_declares_moves_renames_labels_and_excludes_at_once(world):
     # refs: AC-343, ADR-8.2
     work = Branch(world, REGISTRIES, {**FILES, "scripts/fixture.py": "CITED = 'MEMO-9999'\n"})

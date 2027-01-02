@@ -167,20 +167,20 @@ def test_ac523_brief_lists_no_citer_on_a_line_a_directive_names(world):
 
 
 def test_ac523_no_rewriter_changes_a_line_a_directive_names(world):
-    repo = fixture(world, {"guide.md": GUIDE, "probe.py": PROBE})
-    config = repo / ".tessera/registries.toml"
-    write_lf(config, config.read_text("utf-8").replace('prefix = "NOTE"', 'prefix = "MEMO"', 1))
-    world.commit_all(repo, "the prefix MEMO")
-    fixed = world.tessr(repo, "fix", "--json")
+    sections = "# NOTE-3 — A\n\n## Aim\n\nAn aim.\n\n## Scope\n\nA scope.\n"
+    guide, probe = (text.replace("NOTE-3", "NOTE-3.aim").replace("A Ledger, NOTE-7", "A Ledger, NOTE-3.aim").replace("NOTE-98 ", "NOTE-3.aim ")
+                    for text in (GUIDE, PROBE.replace('"NOTE-99"', '"NOTE-3.aim"')))
+    repo = fixture(world, {"docs/notes/NOTE-3-a.md": sections, "guide.md": guide, "probe.py": probe})
+    write_lf(repo / "docs/notes/NOTE-3-a.md", sections.replace("## Aim\n\nAn aim.\n\n", ""))
+    fixed = world.tessr(repo, "fix", "renumber", "NOTE-3.aim=NOTE-3.scope", "--json")
     assert fixed.code == 0, shown(fixed)
-    guide = (repo / "guide.md").read_text("utf-8").split("\n")
-    probe = (repo / "probe.py").read_text("utf-8").split("\n")
-    before_guide, before_probe = GUIDE.split("\n"), PROBE.split("\n")
-    for number in (0, 2):
-        assert guide[number] == before_guide[number], f"guide.md line {number + 1} was rewritten:\n{guide[number]}"
-    for number in (0, 2):
-        assert probe[number] == before_probe[number], f"probe.py line {number + 1} was rewritten:\n{probe[number]}"
-    assert guide[3] == "MEMO-3 and MEMO-7 are cited." and probe[3] == 'c = "MEMO-3"', (guide, probe)
+    for path, before, kept, line, cited in (("guide.md", guide, (0, 2), 3, "NOTE-3.scope and NOTE-7 are cited."),
+                                            ("probe.py", probe, (0, 2), 3, 'c = "NOTE-3.scope"')):
+        after = (repo / path).read_text("utf-8").split("\n")
+        assert "NOTE-3.aim" in before.split("\n")[0], "the premise"
+        for number in kept:
+            assert after[number] == before.split("\n")[number], f"{path} line {number + 1} was rewritten:\n{after[number]}"
+        assert after[line] == cited, after
 
 
 def test_ac523_registry_move_leaves_a_link_on_a_line_a_directive_names(world):

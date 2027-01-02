@@ -25,9 +25,8 @@ EXEMPTIONS = {
     "the key, the prefix or the name of a declared Registry or of a Scope: the schema, a Citation or a Ledger commit was read by its grammar":
         listed("""
  @ citations/check.py: renamed_key = key; _reused_next = key; _revived = registry.key;
-   count_error = registry.key; padded_error = prefix; width_error = prefix; from_error = registry.key; former_error =
-   key; scope_error = citation.scope
- @ citations/resolution.py: former_refusal = key | prefix; vacant_next = registry.key | registry.prefix;
+   count_error = registry.key; padded_error = prefix; width_error = prefix; from_error = registry.key; scope_error = citation.scope
+ @ citations/resolution.py: vacant_next = registry.key | registry.prefix;
    undeclared_error = prefix
  @ citations/scopes.py: next = scope; name_verdict = scope; _newer = citation.scope; verdict = citation.scope;
    section_move = citation.scope; name_number = citation.scope; read_view = scope; addressed = view.scope
@@ -53,7 +52,7 @@ EXEMPTIONS = {
         listed("""
  @ citations/check.py: error = segment; remedy = entry.entry_id; padded_error = segments | lookalike.address;
    width_error = segments; next = address | self.entry_id; _section_error = citation.address;
-   from_error = entry_id; former_error = address | new; draft_error = citation.address[len(head):] | final
+   from_error = entry_id; draft_error = citation.address[len(head):] | final
  @ citations/released.py: choice_next = address; _adoption = entry.entry_id
  @ citations/resolution.py: _resolve_global = parsed.entry_id; _addressed = node[0] | entry_id
  @ citations/rewritten.py: next = self.address; _then = self.address; _now = self.address

@@ -150,20 +150,6 @@ def test_ac380_a_released_number_is_named_released(world):
     assert lines[-1] == "- not resolved here: DEC-2 (released)", lines
 
 
-def test_ac380_a_span_in_a_former_prefix_is_read_through_its_rewrite(world):
-    """With `dn`'s prefix changed to NOTE in a commit of its own, landed and converged: `DN-2` reads as its near item
-    `NOTE-2`, and `DN-1` is named with what its rewrite is; a former prefix counts as declared for the notice."""
-    repo, removing = fixture(world)
-    world.write_config(repo, REGISTRIES.replace('prefix = "DN"', 'prefix = "NOTE"'), remote="")
-    world.commit_all(repo, "rename the prefix")
-    assert world.tessr(repo, "setup", "converge").code == 0
-    lines = note(world, repo, "read DN-2 and DN-1")
-    assert lines[1:] == ['- NOTE-2 "Second" (did you mean, for "DN-2")',
-                         f"- not resolved here: DN-1 (reads as NOTE-1, removed by {removing[:12]})"], lines
-    answer = hook_answer(world, repo, "read DN-2 and DN-1")
-    assert answer["systemMessage"].endswith("; not resolved: DN-1"), answer
-
-
 def test_ac380_the_unresolved_line_names_every_span_that_fits_and_counts_the_rest():
     """For 1 to 30 spans of 1 to 300 characters, ASCII or not, then for one span of each length around the room, the
     line is the longest that keeps the note within `MAX_BYTES` among those that name the first 0, 1, 2… of them."""

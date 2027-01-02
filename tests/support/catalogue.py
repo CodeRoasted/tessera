@@ -3,7 +3,7 @@ contract and computed by nothing: one repository holds them all, each in a shown
 things they are about. A policy a string is not refused under must export it, as written.
 
 The withheld side: `priv`, a folder of numbered files; `sec`, `idx` and `dec`, whose entries are folders; `bare` and
-`home`, whose files and folders are their Address; `full`, whose files start with one; `forge`, whose prefix was another; `deals`, a Registry of two words;
+`home`, whose files and folders are their Address; `full`, whose files start with one; `deals`, a Registry of two words;
 registries of one file each; and names. The shown side: `adr`, two registries whose file ends as a withheld one does, one
 whose title holds a withheld Registry's, and longer names."""
 
@@ -94,8 +94,6 @@ FILES = (("rul", "RULE", "docs/rulings.md"), ("firm", "FIRM", "docs/acquire-init
          ("both", "BOTH", "docs/kept/price_log.md"), ("dash", "DASH", "docs/pub/price-log.md"),
          ("same", "SAME", "docs/open/price_log.md"))
 TITLES = {"deals": "Secret deals", "archive": "Secret deals archive"}
-FORMER = "ANVIL"
-"""The prefix `forge` had."""
 SHOWN = ("adr", "near", "shared", "roadmap", "archive", "told", "hyphen", "dash", "same", "lexicon")
 NAMES = ("Falcon Wing", "Falcon Wing Team", "Vault", "Entry", "Entry shape", "Address", "HOME", "withheld",
          "Architecture decision records", "catalogue", "Buy Vigo Fund", "Acquire Initech Board")
@@ -113,8 +111,6 @@ def entry(address: str, title: str) -> str:
     return f"# {address} — {title}\n\nPrivate.\n"
 
 
-FORGED = "docs/forge/002-zinc-works.md"
-"""The document that `forge` numbered under its former prefix."""
 ENTRIES = {
     f"docs/adr/ADR-{1:03}.md": "# ADR-1 — Public decision\n\n## 1. Shown part\n\nText.\n\n## 2. Hidden terms\n\nPrivate.\n"
                                "\n## 3. Décision d'achat\n\nPrivate.\n\n## 4. Alternatives rejected\n\nPrivate.\n"
@@ -141,7 +137,7 @@ ENTRIES = {
     "docs/bare/BARE-002.md": entry("BARE-2", "Tungsten"),
     "docs/full/FULL-004-merger.md": entry("FULL-4", "Merger"),
     "docs/home/HOME-002/README.md": entry("HOME-2", "Copper"),
-    FORGED: entry("FORGE-2", "Zinc"),
+    "docs/forge/002-zinc-works.md": entry("FORGE-2", "Zinc"),
     "docs/deals/001-nickel-mine.md": entry("DEAL-1", "Nickel"),
     "docs/archive/001-old-coal.md": entry("ARCH-1", "Coal"),
     "docs/rulings.md": one_file("RULE", "Gravel") + "\n## RULE-2 — Shale\n\nText.\n",
@@ -281,10 +277,9 @@ CATALOGUE = (
     *said(REDACT, "an Address whatever parts it", "See `priv 1`.", "See `PRIV  1`.", "See `PRIV #1`.", "See `PRIV1`.",
           "See `priv001`."),
     *said(REDACT, "an Address tied to a word", "See `feature-PRIV-1`.", "See `fix_PRIV-1`."),
-    *said(REDACT, "an Address in a former prefix", f"See `{FORMER}-2`.", f"See `{FORMER.lower()}-002`."),
     *said(BLOCK, "a Citation of an Address", "It says RULE-1 of it.", redacted="It says [withheld] of it."),
     *said(NONE, "an Address with a letter joined to it", "See `PRIV-1a`.", "It is PRIV-1st of them.", "See PRIV-001b there.",
-          "See `aPRIV-1`.", "See `ROW-1.PRIV-1st` draft.", "See `HOME-9.PRIV-2Acquire`.", f"See `{FORMER}-2x`.", "See `ADR-1.2" + "a`."),
+          "See `aPRIV-1`.", "See `ROW-1.PRIV-1st` draft.", "See `HOME-9.PRIV-2Acquire`.", "See `ADR-1.2" + "a`."),
     *said(NONE, "an Address with a letter joined to it, which is another's or in another case", "See `priv-1a`.",
           f"See `lib{SEP}PRIV-1a`.", "See `PRIV 1a`.", "See `2PRIV-1`."),
     *said(NONE, "a withheld file's name that a shown one equals but for what parts its words", "See trade_log.md there.",
@@ -405,22 +400,18 @@ def built(box: Sandbox, name: str = "catalogue") -> Path:
     """The repository of the whole catalogue, committed at its default branch, every number granted."""
     clone = started(box, name)
 
-    def declared(prefixes: dict[str, str]) -> str:
-        return "".join(DIRECTORY.format(key=key, prefix=prefixes.get(key, prefix), file_name=file_name,
+    def declared() -> str:
+        return "".join(DIRECTORY.format(key=key, prefix=prefix, file_name=file_name,
                                         title=TITLES.get(key, f"Registry {key}"),
                                         lifetime="temporary" if key == "priv" else "durable")
                        for key, prefix, file_name in FOLDERS) + "".join(
             FILE.format(key=key, prefix=prefix, path=path, title=f"Registry {key}") for key, prefix, path in FILES) + GLOBAL
 
-    configured(clone, box, declared({"forge": FORMER}), {**{path: "# Rows\n" for _, _, path in FILES}, "docs/lexicon.md": LEXICON})
+    configured(clone, box, declared(), {**{path: "# Rows\n" for _, _, path in FILES}, "docs/lexicon.md": LEXICON})
     box.commit_all(clone, "Declare Tessera registries")
     box.push(clone)
     box.tessr(clone, "init")
     box.identity(clone)
-    box.write(clone / FORGED, ENTRIES[FORGED].replace("FORGE-2", f"{FORMER}-2"))
-    box.tessr(clone, "adopt", FORGED)  # a Ledger that gave no number remembers no former prefix (ADR-1.2)
-    config = clone / CONFIG
-    box.write(config, config.read_text("utf-8").replace(f'prefix = "{FORMER}"', 'prefix = "FORGE"'))
     rows = "".join(f"| {name} | {ENDED if name == 'Vault' else ''} |\n" for name in NAMES)
     lexicon = (clone / "docs/lexicon.md").read_text("utf-8")
     for path, text in {**ENTRIES, **{file(written): document(written) for written in CATALOGUE},

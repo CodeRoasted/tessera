@@ -35,7 +35,7 @@ def _line(address: str, registry: str, title: str, parent: str | None, **more: A
 
 def source(entries: list[Entry], names: list[tuple[str, ...]] = (), slugs: str = "ascii") -> Imported:
     """`entries` as `DEC-1`, `DEC-2`…, their sections `DEC-1.1`, `DEC-1.2`…, and each tuple of `names` as a Global Entry
-    `NAME-1`, `NAME-2`…, its primary name first. `DEC` is read `strict` and was once `OLD`."""
+    `NAME-1`, `NAME-2`…, its primary name first. `DEC` is read `strict`."""
     nodes, text = [], b""
     for number, entry in enumerate(entries, 1):
         address, body = f"DEC-{number}", f"# {entry.title}\n\n{entry.text}\n".encode()
@@ -44,9 +44,9 @@ def source(entries: list[Entry], names: list[tuple[str, ...]] = (), slugs: str =
         text += body
     nodes += [_line(f"NAME-{number}", "names", held[0], None, names=list(held), ended=[])
               for number, held in enumerate(names, 1)]
-    declared = {"cite_policy": "strict", "former": []}
+    declared = {"cite_policy": "strict"}
     registries = [{"registry": "dec", "prefix": "DEC", "title": "dec", "storage": "directory",
-                   "declared": {**declared, "former": ["OLD"]}},
+                   "declared": declared},
                   {"registry": "names", "prefix": "NAME", "title": "names", "storage": "global", "global": True,
                    "declared": declared}]
     stamp = {"scope": "app", "slugs": slugs, "project": "app", "commit": "c" * 40,

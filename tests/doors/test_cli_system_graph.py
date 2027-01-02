@@ -620,14 +620,14 @@ def test_adr30_2_1_the_graph_carries_what_each_registry_declares_and_each_roots_
         "fields": [{"name": "Status", "value": "enum", "values": ["accepted", "draft"], "cites": [], "required": True},
                    {"name": "Informs", "value": "addresses", "values": [], "cites": ["adr"], "required": False},
                    {"name": "Why", "value": "text", "values": [], "cites": [], "required": False}],
-        "cite_policy": "relaxed", "former": []}, declared["adr"]
+        "cite_policy": "relaxed"}, declared["adr"]
     assert declared["tasks"] == {
         "file_name": None, "rows": {"on": "heading", "level": 2, "syntax": "{id} — {title}", "column": "", "key": "",
                                     "title_column": None},
-        "headings": "open", "sections": [], "fields": [], "cite_policy": "strict", "former": []}, declared["tasks"]
+        "headings": "open", "sections": [], "fields": [], "cite_policy": "strict"}, declared["tasks"]
     assert declared["lexicon"] == {
         "file_name": None, "rows": {"on": "table", "column": "Name", "aliases": "Aliases"}, "headings": "open",
-        "sections": [], "fields": [], "cite_policy": "relaxed", "former": []}, declared["lexicon"]
+        "sections": [], "fields": [], "cite_policy": "relaxed"}, declared["lexicon"]
     assert answer["format"] == 3
     _, kinds = Client(clone).request("GET", "/v1/kinds", None)
     assert {kind["registry"]: kind["declared"] for kind in kinds["registries"]} == declared, kinds
@@ -1070,19 +1070,3 @@ def renamed(world, clone: Path, old: str, new: str) -> None:
     world.commit_all(clone, f"tasks' prefix is {new}")
     world.git(clone, "push", "-q", "origin", "main")
     ok(world.tessr(clone, "setup", "converge"), f"converge after {old} to {new}")
-
-
-def test_adr30_2_6_the_graph_and_kinds_name_each_registrys_former_prefixes_in_byte_order(world, fixture):
-    """ADR-30.2.6 as amended on 2026-12-14: each `kinds` row's `declared` holds `former`, the Registry's former prefixes
-    (ADR-1.2) in byte order, so a reader of the file rewrites a span in a former prefix as the clone does. `tasks` is
-    renamed `TASK` to `AXE` to `JOB`: its Ledger records `TASK` then `AXE`, and the byte order is `AXE`, `TASK`."""
-    clone, _, _ = fixture
-    renamed(world, clone, "TASK", "AXE")
-    renamed(world, clone, "AXE", "JOB")
-    ok(world.tessr(clone, "system", "fetch"), "fetch")
-    commit = world.git(clone, "rev-parse", "HEAD")
-    answer, _ = graph(world, clone, commit)
-    former = {kind["registry"]: kind["declared"]["former"] for kind in answer["kinds"]}
-    assert former == {"adr": [], "design-notes": [], "tasks": ["AXE", "TASK"], "lexicon": []}, former
-    _, kinds = Client(clone).request("GET", "/v1/kinds", None)
-    assert {kind["registry"]: kind["declared"]["former"] for kind in kinds["registries"]} == former, kinds

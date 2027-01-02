@@ -1,5 +1,5 @@
 """AC-466 (ADR-7.2): every finding on a Citation whose number is padded with zeros names the token as written and the
-Address it reads, whatever the finding; where two ledgers own the former prefix it is written in, too."""
+Address it reads, whatever the finding."""
 
 from __future__ import annotations
 
@@ -7,14 +7,10 @@ from pathlib import Path
 
 import pytest
 
-from support.landed import DEC, FILES, HEAD, ONE, config, land, landed_repo, ran
-from support.scratch import scratch_ledgers, transplanted
+from support.landed import FILES, ONE, config, land, landed_repo, ran
 from support.world import write_lf
 
 CITING = "notes.md"
-OTHER = DEC.replace("registries.dec", "registries.old").replace("docs/dec", "docs/old")
-
-
 def told(world, repo) -> list[tuple[str, str]]:
     """The code of each finding on `CITING` in the staged tree, and what it says: its message and its `found`."""
     world.git(repo, "add", "-A")
@@ -32,10 +28,6 @@ def names_both(world, repo, code: str, written: str, address: str) -> None:
 
 def as_landed(world, repo) -> None:
     pass
-
-
-def prefix_changed(world, repo) -> None:
-    write_lf(config(repo), config(repo).read_text("utf-8").replace('prefix = "DEC"', 'prefix = "CHOICE"'))
 
 
 def section_moved(world, repo) -> None:
@@ -64,7 +56,6 @@ def granted_on_a_branch(world, repo) -> None:
 @pytest.mark.parametrize("change, code, written, address", [
     pytest.param(as_landed, "E-CITE-UNKNOWN", "DEC-0088", "DEC-88", id="never granted"),
     pytest.param(as_landed, "E-CITE-SECTION", "DEC-001.9", "DEC-1.9", id="no such section"),
-    pytest.param(prefix_changed, "E-CITE-STALE", "DEC-001.2", "DEC-1.2", id="former prefix"),
     pytest.param(section_moved, "E-CITE-STALE", "DEC-001.2", "DEC-1.2", id="moved section"),
     pytest.param(section_replaced, "E-CITE-IDENTITY", "DEC-001.2", "DEC-1.2", id="replaced section"),
     pytest.param(section_removed, "E-CITE-IDENTITY", "DEC-001.2", "DEC-1.2", id="removed section"),
@@ -76,18 +67,3 @@ def test_a_finding_on_a_padded_citation_names_the_token_as_written(world, change
     land(world, repo, {CITING: f"See {written}.\n"})
     change(world, repo)
     names_both(world, repo, code, written, address)
-
-
-@pytest.mark.parametrize("declared", ["both", "one"])
-def test_a_former_prefix_two_ledgers_own_names_the_token_as_written(world, declared):
-    # refs: AC-466, ADR-7.2, ADR-1.2
-    """The two ledgers each granted `DEC-1` under `DEC`, in a repository of its own; the fixture's configuration
-    declares the first under `CHOICE` and, for `both`, the second under `OLD`."""
-    ledgers = {key: scratch_ledgers(world, key, HEAD + form, (("mint", key, "One"),))
-               for key, form in (("dec", DEC), ("old", OTHER))}
-    second = OTHER.replace('prefix = "DEC"', 'prefix = "OLD"') if declared == "both" else ""
-    files = {ONE: FILES[ONE], CITING: "See DEC-001.2.\n"}
-    if declared == "both":
-        files["docs/old/OLD-1.md"] = FILES[ONE]
-    _, repo = transplanted(world, files, HEAD + DEC.replace('prefix = "DEC"', 'prefix = "CHOICE"') + second, ledgers)
-    names_both(world, repo, "E-CITE-STALE", "DEC-001.2", "DEC-1.2")

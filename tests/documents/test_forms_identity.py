@@ -144,16 +144,6 @@ def test_ac339_a_syntax_breaking_the_label_grammar_is_refused(world, syntax):
         f"{syntax!r} is refused at its key, format tessera-label-syntax: exit {result.code}, {found}"
 
 
-# -- bullet 6: a former prefix ---------------------------------------------------------------------------------
-
-def test_ac339_after_a_prefix_change_a_label_in_the_former_prefix_reads_as_the_declared_one(world):
-    repo = repo_with(world, ID_FORM)
-    world.write_config(repo, (REGISTRIES + ID_FORM).replace('prefix = "PROP"', 'prefix = "DEC"'), remote="")
-    world.git(repo, "add", ".tessera/registries.toml")
-    resolves_to(world, repo, "DEC-6.D1", LINES["PROP-6.D1"], tree="staged")
-    assert (repo / SIX).read_text("utf-8") == SIX_TEXT, "the heading still reads PROP-6.D1"
-
-
 # -- the grammar and the reading, unit by unit ---------------------------------------------------------------
 
 @pytest.mark.parametrize("syntax,parts", [
@@ -200,14 +190,13 @@ def test_ac339_an_identity_field_reads_any_entry_and_a_padded_one_only_a_renderi
     assert read == expected, f"{rule.syntax!r} reads {text!r} as {read}, expected {expected}"
 
 
-@pytest.mark.parametrize("prefix,number,formers,expected", [
-    ("PROP", 6, (), None), ("PROP", 7, (), "PROP-7"), ("RULE", 6, (), "RULE-6"), ("OLD", 6, ("OLD",), None),
-    ("OLD", 7, ("OLD",), "OLD-7"), (None, 6, (), None), (None, 7, (), "PROP-7"), ("RULE", None, (), "RULE-6"),
-    (None, None, (), None),
+@pytest.mark.parametrize("prefix,number,expected", [
+    ("PROP", 6, None), ("PROP", 7, "PROP-7"), ("RULE", 6, "RULE-6"), (None, 6, None), (None, 7, "PROP-7"),
+    ("RULE", None, "RULE-6"), (None, None, None),
 ])
-def test_ac339_a_label_contradicts_its_entry_by_its_prefix_or_its_number(prefix, number, formers, expected):
+def test_ac339_a_label_contradicts_its_entry_by_its_prefix_or_its_number(prefix, number, expected):
     from tessr.documents.forms import LabelMatch
-    assert claimed_entry(LabelMatch("D1", 0, 9, 7, prefix, number), "PROP-6", formers) == expected
+    assert claimed_entry(LabelMatch("D1", 0, 9, 7, prefix, number), "PROP-6") == expected
 
 
 @pytest.mark.parametrize("syntax,rendered", [
@@ -219,9 +208,8 @@ def test_ac339_a_label_renders_its_identity_fields_from_its_entry(syntax, render
     assert render_label(LabelRule("heading", "code", syntax), "D1", "PROP-6") == rendered
 
 
-def table(text: str, rule: LabelRule = RULE, unlabelled: str = "none", entry_id: str = "PROP-6",
-          formers: tuple[str, ...] = ()):
-    return declared_table(text.encode("utf-8"), entry_id, DocumentForm((rule,), unlabelled, formers), DEFAULT_POLICY)
+def table(text: str, rule: LabelRule = RULE, unlabelled: str = "none", entry_id: str = "PROP-6"):
+    return declared_table(text.encode("utf-8"), entry_id, DocumentForm((rule,), unlabelled), DEFAULT_POLICY)
 
 
 def test_ac339_the_node_table_reads_labels_spans_and_contradictions():
@@ -230,8 +218,6 @@ def test_ac339_the_node_table_reads_labels_spans_and_contradictions():
         ("PROP-6.D1", 7, "Keep the index"), ("PROP-6.D2", 11, "Keep the order"), ("PROP-6.O1", 15, "Open")]
     assert found.nodes[0].declared == ((7, 3, 15),), "the span the rule reads, from the id to the separator"
     assert found.errors == []
-    former = table(SIX_TEXT.replace("PROP-", "OLD-"), entry_id="PROP-6", formers=("OLD",))
-    assert [node.address for node in former.nodes] == ["PROP-6.D1", "PROP-6.D2", "PROP-6.O1"], former.errors
     refused = table(SIX_TEXT.replace("PROP-6.D2", "PROP-7.D2"))
     assert [node.address for node in refused.nodes] == ["PROP-6.D1", "PROP-6.O1"]
     assert [(error.code, error.line, error.column, error.found) for error in refused.errors] == [

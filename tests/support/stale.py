@@ -62,13 +62,6 @@ def applied(world: World, repo: Path, *options: str):
     return done
 
 
-def prefix_changed(world: World, author: Path) -> None:
-    """The prefix REC in the working tree, and the two files moved to its names."""
-    edit(author / CONFIGURATION, 'prefix = "DEC"', 'prefix = "REC"')
-    for number in (1, 2):
-        world.git(author, "mv", f"docs/adr/DEC-{number}.md", f"docs/adr/REC-{number}.md")
-
-
 def template(author: Path, name: str = "R{n:03}.md") -> None:
     """The working tree's `file_name` made `name`."""
     text = (author / CONFIGURATION).read_text("utf-8")
@@ -92,7 +85,7 @@ def relinked(world: World, author: Path) -> None:
     ok(world, author, "relink", "DEC-1", "docs/adr/kept/DEC-1.md")
 
 
-PLACES = {prefix_changed: ["REC-1.md", "REC-2.md"], renamed_by_the_template: ["R001.md", "R002.md"],
+PLACES = {renamed_by_the_template: ["R001.md", "R002.md"],
           relinked: ["kept/DEC-1.md", "DEC-2.md"]}
 """Each move, and the places its two rows then hold."""
 

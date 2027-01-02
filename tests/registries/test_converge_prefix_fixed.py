@@ -10,7 +10,7 @@ from pathlib import Path
 
 import pytest
 
-from support.oldrecords import commit as ledger_commit
+from support.oldrecords import took_prefix
 from support.world import write_lf
 
 ALLOC = "refs/tessera/alloc/"
@@ -144,6 +144,19 @@ def test_the_prefix_of_the_names_is_fixed_by_the_first_name(world):
     scene.refuses("global", "WORD", "TERMS", "run", "global")
 
 
+def test_the_names_take_no_prefix_that_another_ledger_guards(world):
+    # refs: AC-282
+    scene = Scene(world, table("plan", "PLN") + table("run", "RUN"), ("plan", "A plan"))
+    scene.ok("retire", "--now", "PLN-1", "--force", "--reason", "done")
+    (scene.a / "docs/plan/PLN-1.md").unlink()
+    scene.land(table("run", "RUN"))
+    scene.ok("setup", "converge")
+    scene.declare(table("run", "RUN") + names("PLN"))
+    staged = scene.found()
+    assert [(error["code"], error["location"]) for error in staged] == [("E-CONVERGE-PREFIX", "global.prefix")], staged
+    assert staged[0]["next"] == "if it is that registry: declare it again in [registries.plan]; if not: choose another prefix"
+
+
 # -- a branch and a clone that are behind ------------------------------------------------------------------------------
 
 def test_a_branch_that_left_before_the_first_number_is_told_the_prefix_that_it_fixed(world):
@@ -225,12 +238,8 @@ def several(world, kind: str) -> Scene:
         write_lf(path, path.read_text("utf-8").replace("OLD-", "DEC-"))
     write_lf(scene.a / "docs/plan.md", "See DEC-1.scope.\n")
     scene.land(table("dec", "DEC", kind))
-    store, ref = scene.remote, ALLOC + "dec"
-    head = world.git(store, "rev-parse", ref)
-    files = {name: world.ledger_file(store, head, name) for name in world.git(store, "ls-tree", "--name-only", head).split()}
-    assert files["prefixes"] == "OLD\n", files
-    made = ledger_commit(world, store, {**files, "prefixes": "OLD\nDEC\n", "op": "prefix DEC\n"}, "Record prefix DEC of dec", head)
-    world.git(store, "update-ref", ref, made)
+    took_prefix(world, scene.remote, ALLOC + "dec", "DEC")
+    assert scene.prefixes("dec") == "OLD\nDEC\n"
     scene.ok("system", "fetch")
     return scene
 
@@ -276,16 +285,11 @@ def test_a_ledger_that_records_several_prefixes_is_read_under_its_last_one(world
 def test_an_earlier_prefix_is_not_taken_back_and_no_other_registry_takes_it(world, wanted):
     # refs: AC-132, AC-282
     """PLN is a prefix that an undeclared Ledger guards, and ADR nobody's."""
-    scene = Scene(world, table("dec", "DEC") + table("plan", "PLN"), ("dec", "First"), ("plan", "A plan"))
+    scene = Scene(world, table("dec", "OLD") + table("plan", "PLN"), ("dec", "First"), ("plan", "A plan"))
     scene.ok("retire", "--now", "PLN-1", "--force", "--reason", "done")
     (scene.a / "docs/plan/PLN-1.md").unlink()
     scene.land(table("dec", "DEC"))
-    scene.ok("setup", "converge")
-    head = world.git(scene.remote, "rev-parse", ALLOC + "dec")
-    files = {name: world.ledger_file(scene.remote, head, name)
-             for name in world.git(scene.remote, "ls-tree", "--name-only", head).split()}
-    made = ledger_commit(world, scene.remote, {**files, "prefixes": "OLD\nDEC\n", "op": "prefix DEC\n"}, "two prefixes", head)
-    world.git(scene.remote, "update-ref", ALLOC + "dec", made)
+    took_prefix(world, scene.remote, ALLOC + "dec", "DEC")
     scene.ok("system", "fetch")
     scene.declare(table("dec", wanted))
     scene.refuses("dec", "DEC", wanted, "dec")

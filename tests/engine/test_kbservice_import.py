@@ -625,71 +625,38 @@ def classed(answer: dict[str, Any]) -> list[tuple[str, str, str | None]]:
     return [(item["address"], item["class"], item["why"]) for item in answer["items"]]
 
 
-RENAMED = "ITEM"
-"""The prefix the renamed copy gives `tasks` (AC-334)."""
-
-
 @pytest.fixture(scope="module")
-def renamed(world):
-    """A copy of the view fixture whose `tasks` prefix was changed from `JOB` to `TASK` (ADR-1.2), its tokens rewritten
-    by `tessr fix` and its Ledger converged, then `adr` read under the cite policy `strict`; the view `all` of that
-    commit, signed, in a folder of its own. The clone and the folder."""
+def strict(world):
+    """A copy of the view fixture with `adr` read under the cite policy `strict`; the view `all` of that commit, signed, in a
+    folder of its own. The clone and the folder."""
     box = world.box
-    clone = view_fixture(box, "renamed")
+    clone = view_fixture(box, "strict")
     config = clone / CONFIG
     text = config.read_text("utf-8")
-    declared = '[registries.tasks]\nprefix = "JOB"'
-    assert text.count(declared) == 1 and text.count("[registries.adr]\n") == 1, text
-    box.write(config, text.replace(declared, f'[registries.tasks]\nprefix = "{RENAMED}"'))
-    box.git(clone, "add", "-A")
-    box.tessr(clone, "fix")
-    box.commit_all(clone, f"the tasks' prefix is {RENAMED}")
-    box.push(clone)
-    box.tessr(clone, "setup", "converge")
-    text = config.read_text("utf-8")
+    assert text.count("[registries.adr]\n") == 1, text
     box.write(config, text.replace("[registries.adr]\n", '[registries.adr]\ncite_policy = "strict"\n'))
     box.commit_all(clone, "adr is read strict")
     box.push(clone)
     box.tessr(clone, "system", "fetch")
-    file = kbimport.exported(box, clone, world.root / "out-renamed")
+    file = kbimport.exported(box, clone, world.root / "out-strict")
     world.publisher.sign(kbimport.manifest_of(file))
     declared = {row["registry"]: row["declared"] for row in json.loads(kbimport.manifest_of(file).read_bytes())[
         "registries"]}
-    assert declared["tasks"]["former"] == ["JOB"] and declared["adr"]["cite_policy"] == "strict", declared
-    return clone, world.folder("renamed", [file], world.trusting())
+    assert declared["adr"]["cite_policy"] == "strict", declared
+    return clone, world.folder("strict", [file], world.trusting())
 
 
-def test_ac334_a_span_in_a_former_prefix_is_read_through_the_files_grammar_as_the_clone_reads_it(world, renamed):
-    clone, folder = renamed
-    texts = ("see JOB-1", "JOB-2 and JOB-3", "see JOB-9")
-    asked = [("hint", {"text": text}) for text in texts]
-    held, two, never = hinted(world.ask(folder, *asked))
-    _, over_clone = kbimport.session(world.box, clone, asked)
-    assert classed(held) == [(f"{RENAMED}-1", "near", 'did you mean, for "JOB-1"')], held
-    assert [item["title"] for item in held["items"]] == ["First task"], held
-    assert classed(two)[0] == (f"{RENAMED}-2", "near", 'did you mean, for "JOB-2"'), two
-    assert classed(two)[1][:2] == ("JOB-3", "unresolved") and classed(two)[1][2].startswith(
-        f"reads as {RENAMED}-3, the entry is pending in this tree"), ("JOB-3 is allocated, its row on no default branch", two)
-    for text, answer, clone_answer in zip(texts[:2], (held, two), over_clone[:2]):
-        assert outside(answer) == outside(clone_answer.value), (text, answer, clone_answer.value)
-    assert classed(never) == [("JOB-9", "unresolved", NOT_HERE)], never
-    assert classed(over_clone[2].value)[0][2].startswith(f"reads as {RENAMED}-9, "), (
-        "the clone names the counter, the one stated difference (AC-332)", over_clone[2].value)
-    said = json.dumps([held, two, never])
-    assert "no registry here has the prefix" not in said, said
-
-
-def test_ac334_a_padded_address_answers_as_the_clone_answers_it_under_each_cite_policy(world, renamed):
-    """`relaxed`: the view fixture's file, where `ADR-001` is `ADR-1`; `strict`: the renamed copy's, where `ADR-001`
+def test_ac334_a_padded_address_answers_as_the_clone_answers_it_under_each_cite_policy(world, strict):
+    """`relaxed`: the view fixture's file, where `ADR-001` is `ADR-1`; `strict`: its copy's, where `ADR-001`
     names nothing and is read as `ADR-1` by "did you mean". A padded span whose reading the file holds no node for is
     named by `E-KB-ABSENT`'s sentence, where the clone names a counter (AC-332)."""
     texts = ("see ADR-001", "ADR-003 and ADR-001.2", "ADR-0001.1")
     never = "ADR-" + "009"
     asked = [("hint", {"text": text}) for text in (*texts, never)]
     relaxed = world.folder("hint-padded", [world.whole], world.trusting())
-    clone, strict = renamed
+    clone, over_strict = strict
     answers = {}
-    for policy, cwd, folder in (("relaxed", world.clone, relaxed), ("strict", clone, strict)):
+    for policy, cwd, folder in (("relaxed", world.clone, relaxed), ("strict", clone, over_strict)):
         over_import = hinted(world.ask(folder, *asked))
         _, over_clone = kbimport.session(world.box, cwd, asked)
         for text, answer, clone_answer in zip(texts, over_import, over_clone):

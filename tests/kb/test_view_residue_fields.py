@@ -201,7 +201,6 @@ ITSELF = {
     "the project's name": lambda answer: answer.update(project=NAME),
     "a shown Registry's title": lambda answer: kind_of(answer).update(title=NAME),
     "a shown Registry's prefix": lambda answer: kind_of(answer, "lexicon").update(prefix=NAME),
-    "a shown Registry's former prefix": lambda answer: kind_of(answer)["declared"].update(former=[NAME]),
     "a section a shown Registry declares": lambda answer: shaped(answer, NAME, section="{said}"),
     "a field a shown Registry declares": lambda answer: shaped(answer, NAME, field="{said}"),
     "a value a shown Registry declares": lambda answer: shaped(answer, NAME, value="{said}"),

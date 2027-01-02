@@ -55,7 +55,7 @@ def walked(git: Git, registry, tip: str, directory: Path) -> dict[str, bytes]:
 def differing_keys(git: Git, registry, blobs: list[str]) -> list[tuple[str, list]]:
     """Each version whose keys and numbers are not those of its full row table, with what differs."""
     data = gitio.serve(lambda: git.read_objects(blobs))
-    inputs = (registry.rows, registry.prefix, list(registry.peers), registry.slugs, registry.former)
+    inputs = (registry.rows, registry.prefix, list(registry.peers), registry.slugs)
     out = []
     for blob in blobs:
         keys = list(rows.row_keys(data[blob][1], *inputs))

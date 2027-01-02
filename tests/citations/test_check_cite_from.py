@@ -244,26 +244,3 @@ def test_ac161_a_draft_is_judged_from_its_registry(world):
     assert marked == {"docs/adr/DEC-2.md": False, "docs/notes/NOTE-1.md": False, f"docs/notes/{note}.md": False,
                       f"docs/memos/{memo}.md": True, "docs/tasks.md": True}, \
         f"brief reads each draft's citation from its registry: {marked}"
-
-
-def test_ac161_a_draft_written_in_a_former_prefix_is_refused_under_its_declared_id(world):
-    """A drafted row of tasks whose heading writes the prefix tasks had before its change, JOB, is read in the declared
-    one, WORK (ADR-1.2, ADR-2.2): its citation of DEC-1, from a place adr's policy does not admit, names the citer by
-    the Provisional id in WORK, the id its validation grants from."""
-    repo = repo_with(world, name="former")
-    drafting(world, repo)
-    task = minted(world, repo, "tasks", "Drafted task")
-    tasks_text = (repo / "docs/tasks.md").read_text(encoding="utf-8") + "\nAs DEC-1 says.\n"
-    write(repo, {"docs/tasks.md": tasks_text})
-    world.commit_all(repo, "a drafted task citing DEC-1")
-    world.git(repo, "checkout", "-q", "main")
-    world.write_config(repo, REGISTRIES.replace('prefix = "JOB"', 'prefix = "WORK"'), remote="")
-    world.commit_all(repo, "tasks takes WORK")
-    assert world.tessr(repo, "setup", "converge").code == 0
-    world.git(repo, "checkout", "-q", "work")
-    world.git(repo, "merge", "-q", "--no-edit", "main")
-    staged = world.tessr(repo, "check", "--tree", "staged", "--json")
-    declared = "WORK" + task[len("JOB"):]
-    refused = [(error["location"], error["found"]) for error in errors_of(staged) if error["code"] == "E-CITE-FROM"]
-    assert refused == [(f"docs/tasks.md:{tasks_text.count(chr(10))}:{len('As ') + 1}", f"it cited from {declared}")], \
-        f"{task}, written in the former prefix JOB, is the draft {declared}: {staged.out}"

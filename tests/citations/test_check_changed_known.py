@@ -203,16 +203,6 @@ def test_ac74_a_file_that_states_the_number_of_an_entry_put_back_is_left_out(wor
     left_out_in_other_words(world, repo, before, ("E-ENTRY-UNREGISTERED", states))
 
 
-def test_ac74_an_unbound_entry_whose_prefix_changes_is_left_out(world):
-    repo = small(world)
-    committed(world, repo, {REC_1: "# One\n\nFirst.\n"})
-    committed(world, repo, {REC_2: None})
-    before = at_head(world, repo, ("E-ENTRY-UNBOUND", REC_2))
-    configure(world, repo, NAMING.replace('"REC"', '"DEC"'))
-    staged(world, repo, {})
-    left_out_in_other_words(world, repo, before, ("E-ENTRY-UNBOUND", REC_2))
-
-
 # -- the number of entries of a Registry ----------------------------------------------------------------------------------------
 
 REC_3 = "docs/adr/REC-3.md"

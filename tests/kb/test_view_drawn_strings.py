@@ -14,7 +14,7 @@ import random
 
 import pytest
 
-from support.catalogue import CATALOGUE, ENDED, ENTRIES, FORMER, GONE, MOVED, NAMES, SHOWN, WITHHELD, address, graph_of, policy
+from support.catalogue import CATALOGUE, ENDED, ENTRIES, GONE, MOVED, NAMES, SHOWN, WITHHELD, address, graph_of, policy
 from support.once import once
 from support.planned import planned
 from support.residue import Viewed
@@ -26,7 +26,7 @@ LINES = 10
 PATHS = (*ENTRIES, *GONE.values(), MOVED)
 WORDS = (*NAMES, ENDED, "Acquire Initech", "See the plan", "Clôture d'usine", "Décision d'achat", "Hidden terms", "Node.js",
          "Wedgewood", "Public decision", "買収計画", "計画", "Secret deals", "Secret deals archive", "Registry far",
-         "PRIV-1", "PRIV-001", "PRIV-11", f"{FORMER}-2", "FORGE-2", "ADR-1.2", "BARE-2", "HOME-2", "HOME-9", "SEC-3", "deals",
+         "PRIV-1", "PRIV-001", "PRIV-11", "FORGE-2", "ADR-1.2", "BARE-2", "HOME-2", "HOME-9", "SEC-3", "deals",
          "far", "near", "archive", "docs/deals", "cloture-d-usine", "clôture-dusine", "decision-d-achat", "hidden-terms",
          "falcon-wing", "acquire-initech", "nodejs", "node-js", "secret-deals", "security-audit.md",
          "security/audit", "2-hidden-terms", "3-décision-dachat",

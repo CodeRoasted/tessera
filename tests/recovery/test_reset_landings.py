@@ -10,9 +10,8 @@ from pathlib import Path
 import pytest
 
 from support.installed import CONFIGURATION, decision, edit, findings, installed, land, ok
-from support.landed import HEAD, landed_repo
 from support.stale import (ALLOC, PLACES, RESET, and_back, applied, cloned, confirmed, digest, keeps, plan,
-                           prefix_changed, printed, recorded, renamed_by_the_template, sound, stale, synced,
+                           printed, recorded, renamed_by_the_template, sound, stale, synced,
                            template)
 from support.world import World, command_shim, path_first, run_bounded, write_lf
 
@@ -23,7 +22,7 @@ def readme_alone(world: World, author: Path) -> None:
     write_lf(author / "README.md", "# The project, described\n")
 
 
-landings = pytest.mark.parametrize("change", [prefix_changed, readme_alone], ids=["the prefix", "README.md alone"])
+landings = pytest.mark.parametrize("change", [renamed_by_the_template, readme_alone], ids=["file_name", "README.md alone"])
 
 
 def moved(world: World, remote: Path, refused, before: dict[str, str]) -> None:
@@ -33,25 +32,6 @@ def moved(world: World, remote: Path, refused, before: dict[str, str]) -> None:
     assert refused.code == 1, refused.out + refused.err
     error = refused.error()
     assert error["code"] == "E-RESET-MOVED" and "tessr ledger reset adr --plan" in error["next"], error
-
-
-def test_the_plan_of_a_stale_clone_releases_no_number_that_a_changed_prefix_keeps(world):
-    # refs: AC-637, ADR-13.2
-    remote, author, old = stale(world)
-    prefix_changed(world, author)
-    land(world, author, "The decisions are records")
-    ok(world, author, "sync")
-    head = land(world, author, "What the sync wrote")
-    refs = world.remote_refs(old, "refs/")
-    plans = {name: ok(world, repo, *RESET, "--plan").out.splitlines()
-             for name, repo in (("a fresh clone", cloned(world, remote, "fresh")), ("the stale one", old))}
-    for name, lines in plans.items():
-        text = f"in {name}:\n" + "\n".join(lines)
-        assert "kept 2: REC-1, REC-2" in lines and "released 0" in lines, text
-        assert "nothing to reset: applying this plan is refused" in lines, text
-        [configuration] = [line for line in lines if line.startswith("configuration: ")]
-        assert head[:12] in configuration, text
-    assert world.remote_refs(old, "refs/") == refs, "the plan moved a ref of the clone"
 
 
 def test_the_reset_of_a_stale_clone_starts_at_the_counter_start_landed_since(world):
@@ -136,11 +116,7 @@ def test_in_local_mode_the_local_branch_is_read_and_no_remote_is_needed(world):
 
 # -- a move that no sync has recorded ---------------------------------------------------------------------------------
 
-def ids_after(move) -> tuple[str, str]:
-    return ("REC-1", "REC-2") if move is prefix_changed else ("DEC-1", "DEC-2")
-
-
-unrecorded = pytest.mark.parametrize("move", list(PLACES), ids=["the prefix", "file_name", "a relink line"])
+unrecorded = pytest.mark.parametrize("move", list(PLACES), ids=["file_name", "a relink line"])
 
 
 @unrecorded
@@ -152,7 +128,7 @@ def test_the_plan_keeps_a_number_whose_move_no_sync_has_recorded(world, move):
     plans = [ok(world, repo, *RESET, "--plan").out.splitlines() for repo in (cloned(world, remote, "fresh"), old)]
     sound(world, old)
     for lines in plans:
-        keeps(lines, *ids_after(move))
+        keeps(lines, "DEC-1", "DEC-2")
 
 
 @unrecorded
@@ -169,8 +145,7 @@ def test_after_the_apply_nothing_is_found_and_the_next_sync_records_the_new_plac
 
 
 @pytest.mark.parametrize("once", [True, False], ids=["one recorded the move", "neither recorded it"])
-@pytest.mark.parametrize("move", [prefix_changed, renamed_by_the_template], ids=["the prefix", "file_name"])
-def test_two_histories_joined_agree_on_an_entry_that_moved(world, move, once):
+def test_two_histories_joined_agree_on_an_entry_that_moved(world, once):
     # refs: AC-637, ADR-13.2
     # The remote's Ledger went back, and went on without what `old` had written: only a reset joins the two, and no
     # sync runs in `old` before it.
@@ -180,39 +155,22 @@ def test_two_histories_joined_agree_on_an_entry_that_moved(world, move, once):
     world.git(remote, "update-ref", ALLOC, first)
     if not once:
         and_back(world, author, "DEC-1")
-    move(world, author)
+    renamed_by_the_template(world, author)
     land(world, author, "A move")
     if once:
         ok(world, author, "sync")
         land(world, author, "What the sync wrote")
-        assert recorded(world, remote) == [["active", place] for place in PLACES[move]]
+        assert recorded(world, remote) == [["active", place] for place in PLACES[renamed_by_the_template]]
     lines = ok(world, old, *RESET, "--plan").out.splitlines()
     assert len([line for line in lines if line.startswith("parent ")]) == 2, "\n".join(lines)
-    keeps(lines, *ids_after(move))
+    keeps(lines, "DEC-1", "DEC-2")
     applied(world, old)
     if once:
-        assert recorded(world, remote) == [["active", place] for place in PLACES[move]]
+        assert recorded(world, remote) == [["active", place] for place in PLACES[renamed_by_the_template]]
     sound(world, old)
     if not once:
         synced(world, old)
-        assert recorded(world, remote) == [["active", place] for place in PLACES[move]]
-
-
-def test_a_file_registry_whose_prefix_changed_keeps_the_rows_rewritten_to_it(world):
-    # refs: AC-637, ADR-13.2, ADR-1.2
-    adr = ('\n[registries.adr]\nprefix = "DEC"\ntitle = "Decisions"\ncounter_start = 1\n\n[registries.adr.storage]\n'
-           'kind = "file"\npath = "docs/adr.md"\n\n[registries.adr.rows]\non = "heading"\nlevel = 2\n')
-    author = landed_repo(world, HEAD + adr, {"docs/adr.md": "# Decisions\n"})
-    for title in ("One", "Two"):
-        ok(world, author, "mint", "adr", title)
-    land(world, author, "Two decisions")
-    old = cloned(world, world.root / "remote.git", "old")
-    for path in (CONFIGURATION, "docs/adr.md"):
-        write_lf(author / path, (author / path).read_text("utf-8").replace("DEC", "REC"))
-    assert (author / "docs/adr.md").read_text("utf-8").count("## REC-") == 2
-    land(world, author, "The decisions are records")
-    for repo in (cloned(world, world.root / "remote.git", "fresh"), old):
-        keeps(printed(world, repo), "REC-1", "REC-2")
+        assert recorded(world, remote) == [["active", place] for place in PLACES[renamed_by_the_template]]
 
 
 @pytest.mark.parametrize("gone", [True, False], ids=["deleted", "moved to a name that states no number"])
@@ -371,7 +329,7 @@ def nothing(world: World, author: Path) -> None:
     pass
 
 
-STATED = re.compile(r"(?:(?:DEC|REC)-|R0*)([1-9][0-9]*)[.]md")
+STATED = re.compile(r"(?:DEC-|R0*)([1-9][0-9]*)[.]md")
 """The number that a file's name states, under any template of this file."""
 
 

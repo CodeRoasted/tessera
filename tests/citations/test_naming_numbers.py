@@ -1,5 +1,5 @@
 """AC-432 and AC-433 (ADR-23.2.10, RUL-172): a declared name is cited by its name, never by its number. A Citation of
-the Global registry's prefix, or a former one, outside markdown code is refused `E-CITE-NAME-NUMBER` in every tree,
+the Global registry's prefix outside markdown code is refused `E-CITE-NAME-NUMBER` in every tree,
 its `next:` the name to write in its place, and `tessr fix` writes none of them; what a person reads, the hint, `brief`
 and the language server, names a global entry by its name, while JSON keeps its `address`.
 
@@ -177,22 +177,6 @@ def test_ac432_history_lists_them_and_a_file_read_whole_still_refuses(world, tmp
     assert len(recorded) == len(TOKENS), answer["history"]
     located = sorted(error["location"] for error in answer["errors"] if error["code"] == "E-CITE-NAME-NUMBER")
     assert located == sorted(location for location, _, _ in WANTED if location.startswith("src/x.py")), located
-
-
-def test_ac432_a_former_prefix_is_refused_as_the_declared_one_never_stale(world, tmp_path):
-    repo = names_fixture(world, tmp_path)
-    write_lf(repo / CONFIG, (repo / CONFIG).read_text("utf-8").replace(f'prefix = "{PREFIX}"', 'prefix = "TERM"'))
-    commit(world, repo, tmp_path, "The prefix TERM")
-    write_lf(repo / ADR_FILE, f"# First\n\nThen {PREFIX}-1.\n")
-    checked = world.tessr(repo, "check")
-    assert refusals(checked.err) == [(f"{ADR_FILE}:3:6", f"{PREFIX}-1", NEXTS[0])], shown(checked)
-    assert "E-CITE-STALE" not in checked.err, shown(checked)
-    planned = world.tessr(repo, "fix", "--plan", "--json").json()["fix_plan"]
-    assert (planned["planned"], planned["diff"]) == (0, ""), planned
-    before = (repo / ADR_FILE).read_bytes()
-    synced = world.tessr(repo, "sync")
-    assert synced.code == 0, shown(synced)
-    assert (repo / ADR_FILE).read_bytes() == before, "sync rewrote a name's number into the declared prefix"
 
 
 def named(world: World, tmp_path: Path) -> Path:

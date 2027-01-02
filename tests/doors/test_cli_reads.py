@@ -32,7 +32,7 @@ def retired_repo(world) -> Path:
 
 
 DECLARED_DIRECTORY = {"file_name": "{PREFIX}-{n}.md", "rows": None, "headings": "open", "sections": [], "fields": [],
-                      "cite_policy": "relaxed", "former": []}
+                      "cite_policy": "relaxed"}
 """What a Registry of one file per Entry declares, with no shape and the default citation policy (ADR-30.2.1)."""
 
 
@@ -55,7 +55,7 @@ def test_ac169_kinds_lists_every_registry_and_its_forms(world):
          "highest": "LEX-3", "forms": [{"form": "id"}],
          "declared": {"file_name": None, "rows": {"on": "table", "level": 0, "syntax": "{id} — {title}",
                                                   "column": "Term", "key": "text", "title_column": None},
-                      "headings": "open", "sections": [], "fields": [], "cite_policy": "relaxed", "former": []}},
+                      "headings": "open", "sections": [], "fields": [], "cite_policy": "relaxed"}},
     ]
     assert payload["registries"] == expected, \
         f"expected\n{json.dumps(expected, indent=1)}\nfound\n{json.dumps(payload['registries'], indent=1)}"

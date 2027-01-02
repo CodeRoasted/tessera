@@ -30,6 +30,17 @@ def commit(world, store: Path, files: dict[str, str], message: str, parent: str 
     return git("commit-tree", git("mktree", given="".join(blobs)), *(("-p", parent) if parent else ()), "-m", message)
 
 
+def took_prefix(world, store: Path, name: str, prefix: str) -> str:
+    """The Ledger `name` of `store` takes `prefix` after the numbers that it gave, as a build that let a prefix change wrote
+    it: a line in `prefixes`, and `op`. Its new head."""
+    head = world.git(store, "rev-parse", name)
+    files = {path: world.ledger_file(store, head, path) for path in world.git(store, "ls-tree", "--name-only", head).split()}
+    made = commit(world, store, {**files, "prefixes": f"{files['prefixes']}{prefix}\n", "op": f"prefix {prefix}\n"},
+                  f"Record prefix {prefix}", head)
+    ref(world, store, name, made)
+    return made
+
+
 def ref(world, store: Path, name: str, value: str | None) -> None:
     """`name` of `store` at `value`, or gone for None."""
     world.git(store, "update-ref", *(("-d", name) if value is None else (name, value)))

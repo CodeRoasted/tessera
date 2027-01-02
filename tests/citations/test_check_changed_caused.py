@@ -102,11 +102,6 @@ def declared(world, repo: Path, registries: str, refused: Refused) -> None:
     assert_refused_alike(world, repo, refused)
 
 
-def test_ac74_a_prefix_changed_is_refused_at_the_citing_file(world):
-    repo = landed(world, {REC_1: "# One\n\nFirst.\n", README: "See REC-1.\n"})
-    declared(world, repo, REGISTRIES.replace('"REC"', '"DEC"'), [("E-CITE-STALE", README)])
-
-
 def test_ac74_a_registry_declared_whose_prefix_a_file_already_uses_is_refused(world):
     declared(world, landed(world, {README: "See PLAN-4.\n"}), REGISTRIES + PLANS, [("E-CITE-UNKNOWN", README)])
 

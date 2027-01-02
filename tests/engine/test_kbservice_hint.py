@@ -20,9 +20,9 @@ TEXT = b"# DEC-1 \xe2\x80\x94 Shared rule\n\nThe rule keeps the vault shut.\n"
 SECRET = "the secret line"
 
 
-def _registry(key: str, prefix: str, former: tuple[str, ...] = (), **more: Any) -> dict[str, Any]:
+def _registry(key: str, prefix: str, **more: Any) -> dict[str, Any]:
     return {"registry": key, "prefix": prefix, "title": key, "storage": "directory",
-            "declared": {"cite_policy": "strict", "former": list(former)}, **more}
+            "declared": {"cite_policy": "strict"}, **more}
 
 
 def _foreign(address: str, verdict: str, cited: str | None) -> dict[str, Any]:
@@ -72,7 +72,7 @@ def part(registries: list[dict[str, Any]] | None = None) -> Part:
               ended=[{"name": "Old strongbox", "state": "retired"}]),
         _root("NAME-2", "names", "unbound", "Dormant", names=["Dormant"], ended=[]),
     ]
-    manifest = {"registries": registries or [_registry("dec", "DEC", ("OLD",)),
+    manifest = {"registries": registries or [_registry("dec", "DEC"),
                                              _registry("names", "NAME", storage="global", **{"global": True})],
                 "stamp": {"scope": "app", "slugs": "ascii", "project": "app", "commit": "c" * 40,
                           "view": {"name": "v", "dangling": "allow", "history": True, "open": [],
@@ -185,13 +185,12 @@ def test_adr30_2_6_a_prefix_the_file_knows_neither_as_declared_nor_as_former_is_
         assert "no registry here" not in json.dumps(found), found
 
 
-def test_adr30_2_1_a_file_written_before_former_was_added_reads_no_former_prefix():
-    """ADR-30.2.1: a file written before a field was added holds no key for it and is read as without it."""
-    old = part([{**_registry("dec", "DEC"), "declared": {"cite_policy": "strict"}},
+def test_a_file_of_an_older_build_that_lists_earlier_prefixes_is_read_and_none_of_them_is():
+    # refs: ADR-30.2.1, ADR-30.2.6
+    old = part([{**_registry("dec", "DEC"), "declared": {"cite_policy": "strict", "former": ["OLD"]}},
                 _registry("names", "NAME", storage="global", **{"global": True})])
-    assert "former" not in old.manifest["registries"][0]["declared"]
-    assert items("see OLD-1", old) == [("OLD-1", "unresolved", None, NOT_HERE)]
     assert items("see DEC-1", old) == [("DEC-1", "address", "Shared rule", None)]
+    assert items("see OLD-1", old) == [("OLD-1", "unresolved", None, NOT_HERE)]
 
 
 def test_the_name_class_reads_the_names_bound_active_to_a_bound_entry_whose_shape_no_prefix_refuses():
@@ -228,25 +227,6 @@ def test_a_foreign_address_is_an_item_when_a_shown_roots_citation_of_it_is_verif
     for unverified in (foreign(LIB, "DEC-2"), foreign(LIB, "DEC-3"), foreign(LIB, "DEC-4"), foreign("app", "DEC-1"),
                        foreign("other", "DEC-1")):
         assert items(f"see {unverified}") == [], unverified
-
-
-def test_adr30_2_6_a_span_in_a_former_prefix_is_read_through_the_prefix_the_file_declares_for_it():
-    why = 'did you mean, for "{}"'
-    assert items("OLD-1 and OLD-1.1") == [("DEC-1", "near", "Shared rule", why.format("OLD-1")),
-                                          ("OLD-1.1", "unresolved", None, NOT_HERE)]
-    assert items("see OLD-2") == [("DEC-2", "near", "Kept card", why.format("OLD-2"))]
-    assert items("see OLD-3") == [("DEC-3", "near", None, why.format("OLD-3") + '; retired; superseded by DEC-1 '
-                                   '"Shared rule"')]
-    assert items("OLD-4, OLD-5") == [("OLD-4", "unresolved", None, "reads as DEC-4, removed by 0123456789ab"),
-                                     ("OLD-5", "unresolved", None, "reads as DEC-5, released")]
-    assert items("see OLD-9") == [("OLD-9", "unresolved", None, NOT_HERE)]
-
-
-def test_a_former_prefix_two_registries_held_is_read_through_none_as_in_the_clone():
-    twice = part([_registry("dec", "DEC", ("OLD",)), _registry("rul", "RUL", ("OLD", "PREV")),
-                  _registry("names", "NAME", storage="global", **{"global": True})])
-    assert items("see OLD-1", twice) == [("OLD-1", "unresolved", None, NOT_HERE)]
-    assert items("see PREV-1", twice) == [("PREV-1", "unresolved", None, NOT_HERE)]
 
 
 def test_a_padded_address_under_strict_is_the_clones_reading_when_the_file_holds_it():
