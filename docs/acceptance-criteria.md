@@ -17322,17 +17322,18 @@ an older commit. The wanted ones come from a whole clone.
   The `next:` is `git fetch --refetch --no-filter --tags origin`, twice, `git rev-list --quiet --objects --all --reflog
   --indexed-objects`, `git config remote.origin.promisor false` and `git config --unset-all
   remote.origin.partialclonefilter`, joined by ` && `, then `; in CI, check out with neither filter nor sparse-checkout`.
-  Run so, it exits 0, no object that a ref or a log names is lacking, `HEAD`, the index and every file are as before, and
-  `check` gives the wanted answers, after a `git show` of an unknown id too. Stopped after any command, it leaves the
-  refusal, and can run again. A shallow clone is told `git fetch --unshallow` first. With git 2.34.1, or
-  `extensions.partialClone` set, `next:` is `start again in a new clone, with no filter: <guide>`.
-- **Each command that refuses a blank** (AC-678) is refused so there, its `--plan` included. No Ledger ref and no file
-  changes. `tessr system fetch` and `tessr system identity` are served.
+  Run so, it exits 0, nothing that a ref or a log names is lacking, `HEAD`, the index and every file are as before, and
+  `check` gives the wanted answers, after a `git show` of an unknown id too. Stopped midway, it leaves the refusal,
+  and can run again. With `promisor` alone, it has no last command. A shallow clone is told `git fetch
+  --unshallow` first. With git 2.34.1, or `extensions.partialClone` set, it is `start again in a new clone, with no
+  filter: <guide>`.
+- **Each command that refuses a blank** (AC-678) is refused so there, `--plan` too. No Ledger ref and no file changes.
+  Where git fetched no Ledger, `tessr system fetch` and `identity` are served.
 - **A command that only reads**, `brief`, `find` or `status`, answers as in a whole clone, or is `E-GIT` with that same
   line. With a damaged pack, its `next:` is that of a damaged store.
-- **The line elsewhere.** It works from a linked worktree with a commit of its own. Of two remotes with a filter, the
-  next run names the second. Where that one is gone, the line's last two commands end the refusal. The line stops where
-  no remote gives a file of a branch's commit.
+- **The line elsewhere.** It works from a linked worktree. Of two remotes with a filter, the next run names the second.
+  Where that one is gone, the line's last two commands end the refusal. The line stops where no remote gives a file of a
+  branch.
 - **A `git clone --shared` of a partial clone** has no mark: what neither holds is told as damaged.
 - **Each object in turn.** Each object of the clone's store is taken away, then left as an empty file, and the Derived
   index emptied. `check` of the working tree, of the staged tree and of the Default branch, `brief`, `find` and `status`

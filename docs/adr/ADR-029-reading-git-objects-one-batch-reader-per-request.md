@@ -432,9 +432,9 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
     - The same fetch twice, since one that brings a new ref does not ask again for the objects of the others.
     - `git rev-list` has git bring, by its id, each object that the clone's refs and logs still lack. It stops where the
       remote gives one no more, and git then works there as before. The way out is a new clone (UGD-20.5).
-    - The two settings go last, so a line that stops leaves the refusal, and is run again. With `promisor` left, any
-      command that names a commit not fetched yet, such as `git show <id>`, brings it without its files and sets the
-      filter again.
+    - The two settings go last, so a line that stops leaves the refusal, and is run again. The last command is printed
+      where a filter is set, else git exits 5. With `promisor` left, any command that names a commit not fetched yet,
+      such as `git show <id>`, brings it without its files and sets the filter again.
     - Where `remote.origin.fetch` lacks the lines that bring the Ledgers (ADR-2.2), each fetch names its values and
       those, in double quotes. The line names one remote, and the next run another.
     - A remote that is gone, or a tag that moved there, stops the line. UGD-7.2.11.1 says what to do.
@@ -527,8 +527,8 @@ replace ref gives a blob another text. So the engine lists none of them. It asks
   (`--no-auto-maintenance`). So it is on each fetch that the engine starts, that of `tessr system fetch` and of its
   `--plan` included. In a partial clone with a damaged pack and more than 50 packs, the `git gc --auto` of 2.34.1 starts
   a chain of fetches (section 3). A printed fetch is git's ordinary command, with no such option.
-- **The fetch of the Ledgers and that of `tessr system identity` have `--no-filter`**: both are served in a partial
-  clone, and read what they bring. In CI the first one comes before `check`, and would be `E-GIT`.
+- **The fetch of the Ledgers and that of `tessr system identity` have `--no-filter`**: in a partial clone both
+  answer like a command that only reads, and read what they bring. Without it, the Action's first step is `E-GIT`.
 - **A command that runs in the clone and reads a commit's trees is started once they are proved.** These are
   `diff-index`, `diff`, `status` and `rm`. For each commit that one of them reads, `HEAD` included, the engine first
   runs `git ls-tree -r` in the view, once per request. A tree that is lacking or damaged makes
@@ -594,11 +594,11 @@ no part of the index and stays.
 - **A refusal, not a fetch.** To fetch each object that a partial clone lacks was built, and took 11 commits: in which
   repository, from which remote, and what if a pack is damaged too. Of the public workflows that fetch the whole
   history, 1.4 to 2.4 % name a filter or `sparse-checkout` (2026-12-30). No guide of ours advises either. **What it
-  costs:** the clone is downloaded twice, and a very large repository pays what its filter saved.
-  With git 2.43.0 and 2.56.1, on 64 clones each, by four filters, of one branch or shallow, with work that was never
-  pushed, nothing was lacking after the line, no file had changed, and neither `git show` of an unknown id nor a later
-  `git fetch` or `git gc` made the clone partial again (2027-01-02). With an ordinary first fetch, git 2.56.1 stopped.
-  Without `git rev-list`, a branch on a commit that had left the remote lacked a file, and `git gc` failed.
+  costs:** the clone is downloaded twice, and a very large repository pays what its filter saved. With git 2.43.0 and
+  2.56.1, on 64 clones each, by four filters, of one branch or shallow, with work that was never pushed, nothing was
+  lacking after the line, no file had changed, and neither `git show` of an unknown id nor a later `git fetch` or `git
+  gc` made the clone partial again (2027-01-02). With an ordinary first fetch, git 2.56.1 stopped. Without `git
+  rev-list`, a branch on a commit that had left the remote lacked a file, and `git gc` failed.
 - **A proof of each absence, beside the refusal.** `git clone --shared` from a partial clone leaves one with no mark at
   all, and a damaged clone has none. Read as absent, a cited document's blob makes a document with no Citation in it,
   and a Ledger's blob makes `check` propose `tessr ledger reset`. The proof costs no process: a `check` of this
