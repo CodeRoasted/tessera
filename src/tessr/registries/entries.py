@@ -445,7 +445,7 @@ def _placed(git: Git, judgement: Judgement, rows: tuple[Row, ...], absent: list[
     for number, entry in names.entries.items():
         row = judgement.head.row(number)
         recorded, place = registry.repo_path(row.locator), names.place(number)
-        if names.taken(number):
+        if names.taken(number) and not says_number_alone(registry, row):  # else the rule of places judges it (`kept_places.keep`)
             judgement.entries[number] = replace(judgement.entries[number], path=None)
         if entry.retired or number in judgement.earlier and (place is None or lines.get(number) != place):
             continue
@@ -453,7 +453,7 @@ def _placed(git: Git, judgement: Judgement, rows: tuple[Row, ...], absent: list[
             state = RELINKED if lines.get(number) == place != recorded else BOUND if place == recorded else FOLLOWED
             judgement.entries[number] = EntryState(row, registry.entry_id(number), state, place,
                                                    followed_from=recorded if state == FOLLOWED else None)
-        elif recorded not in files or entry.place is not None:  # else the rule of places judges it (`kept_places.keep`)
+        elif recorded not in files or entry.place is not None:  # else the same rule
             judgement.entries.pop(number, None)
             left.append(row)
     judgement.old_lines.update({judgement.line_numbers[number]: (number, path) for number, path in lines.items()
