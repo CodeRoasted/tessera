@@ -48,7 +48,8 @@ stopped for editing a section nobody cites.
     |---|---|
     | as in `HEAD` | `HEAD`'s, with the commit that wrote it, whatever other Address changed on the line |
     | the Address that its section has now | repaired |
-    | another section of the same Entry, and its section has moved, or stood in `HEAD` and is gone | asked about |
+    | another section of the same Entry, and its section has moved | asked about |
+    | another section of the same Entry, and its section stood in `HEAD` and nothing tells where it is now | asked about, unless that other section holds the cited title and text |
     | the Address that a `section` line gives its section, where another title stands | asked about |
     | anything else | the author's writing: it means what its Address holds now |
 
