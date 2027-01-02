@@ -108,6 +108,8 @@ def deleted(world, remote: Path, seen: str) -> None:
 
 
 def rewound(world, remote: Path, seen: str) -> None:
+    """The remote as an earlier copy of it holds it: TSK-1 is not given, so no ref of its prefix stands (AC-132)."""
+    world.git(remote, "update-ref", "-d", "refs/tessera/prefix/TSK")
     world.git(remote, "update-ref", TASKS, world.git(remote, "rev-parse", f"{seen}^"))
 
 

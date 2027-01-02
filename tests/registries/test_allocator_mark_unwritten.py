@@ -17,6 +17,7 @@ import pytest
 from support.drafts import ADR, DRAFTS_REGISTRIES, FILES, MOVES, TASKS_REF
 from support.failingwrites import SYNC, WRITE, files, refuse_writes
 from support.pairs import Pair, pairs
+from support.several import gave
 from support.world import write_lf
 from tessr.engine.service import MintRequest, Service
 
@@ -246,6 +247,7 @@ def raced(copy, world, ref: str, registry: str) -> tuple[Pair, str]:
 def test_a_ledger_that_lost_the_race_is_not_built_again_while_the_mark_cannot_be_written(copy, world):
     # refs: AC-633
     pair, theirs = raced(copy, world, TASKS_REF, "tasks")
+    gave(world, pair.remote, "tasks")
     prepared(pair, "sync")
     assert pair.run("mint", "tasks", "Oil the hinges", "--provisional").code == 0
     held = pair.shared()[ADR]

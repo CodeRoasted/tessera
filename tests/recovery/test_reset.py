@@ -34,6 +34,7 @@ from tessr.engine.service import Service
 from tessr.recovery import reset as resetting
 
 REF = "refs/tessera/alloc/dec"
+TAKEN = "refs/tessera/prefix/DEC"
 GOLDENS = FIXTURES / "reset"
 
 REGISTRIES = """\
@@ -296,13 +297,15 @@ def test_ac106_never_twice_across_clones_after_a_lost_history(world):
     seen = world.git(a, "rev-parse", "refs/tessera/fetched/origin/dec")
     old_rows = {line.split("\t")[0]: line for line in ledger_rows(world, a, seen)}
 
-    world.git(remote, "update-ref", "-d", REF)
+    for name in (REF, TAKEN):  # a remote that lost what the two refs of its first number named
+        world.git(remote, "update-ref", "-d", name)
     d = world.clone(remote, "d")
     world.first_ledgers(d, "dec")  # a lost Ledger, started again on the word of a person (ADR-2.2)
     for index in range(2):
         ok(mint(world, d, f"d {index}"), f"D's mint {index}")
     third = world.git(d, "rev-parse", "refs/tessera/fetched/origin/dec")
-    world.git(remote, "update-ref", "-d", REF)
+    for name in (REF, TAKEN):
+        world.git(remote, "update-ref", "-d", name)
     c = world.clone(remote, "c")
     world.first_ledgers(c, "dec")
     for index in range(3):

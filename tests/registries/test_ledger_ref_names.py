@@ -49,9 +49,10 @@ path = "docs/notes"
 """
 KEY, EPOCH, PREFIX = r"[a-z0-9-]+", r"[0-9]+", r"[A-Z0-9]+"
 OWN = [rf"refs/tessera/alloc/{KEY}", rf"refs/tessera/reset/{KEY}/{EPOCH}", rf"refs/tessera/floor/{PREFIX}",
-       r"refs/tessera/cleared"]
+       rf"refs/tessera/prefix/{PREFIX}", r"refs/tessera/cleared"]
 MIRRORS = [rf"refs/tessera/fetched/origin/{KEY}", rf"refs/tessera/fetched-reset/origin/{KEY}/{EPOCH}",
-           rf"refs/tessera/fetched-floor/origin/{PREFIX}", r"refs/tessera/fetched-cleared/origin"]
+           rf"refs/tessera/fetched-floor/origin/{PREFIX}", rf"refs/tessera/fetched-prefix/origin/{PREFIX}",
+           r"refs/tessera/fetched-cleared/origin"]
 
 
 def tessera_refs(world: World, repo: Path) -> list[str]:

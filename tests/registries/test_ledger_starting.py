@@ -339,7 +339,7 @@ def test_a_registry_that_waits_holds_up_no_other(world, missing, works, given):
     write_lf(clone / f"docs/{works}/by-hook.md", "# By the hook\n")
     world.commit_all(clone, "the hook adopts")
     assert world.git(remote, "rev-parse", f"{ALLOC}{works}") != counter, "the hook granted a number"
-    assert set(world.remote_refs(remote)) == {f"{ALLOC}{works}"}, "a Ledger was started with no word"
+    assert set(world.remote_refs(remote, ALLOC)) == {f"{ALLOC}{works}"}, "a Ledger was started with no word"
     assert unstarted(world.tessr(clone, "mint", missing, "x"), missing) is None, "the control: the other one waits"
 
 
@@ -357,7 +357,7 @@ def test_check_is_not_refused_for_a_ledger_that_waits_and_promises_no_adoption(w
     commit = run_bounded(["git", "commit", "-q", "-m", "x"], cwd=clone, env=world.env, capture_output=True,
                          encoding="utf-8")
     assert commit.returncode != 0 and "error[E-ALLOC-ABSENT]" in commit.stdout + commit.stderr, commit
-    assert set(world.remote_refs(remote)) == {f"{ALLOC}adr"}
+    assert set(world.remote_refs(remote, ALLOC)) == {f"{ALLOC}adr"}
 
 
 @pytest.mark.parametrize("state", ["decided", "undecided", "cited"])
@@ -409,7 +409,7 @@ def test_one_y_at_a_terminal_starts_every_ledger_and_the_question_comes_once(wor
     started = at_a_console(world, clone, *argv, typed="y\n", terminals=terminals)
     assert started.code == 0 and started.err.count(asked) == 1, started.err + started.out
     assert (started.err + started.out).count(ANSWER) == 1, started.err + started.out
-    assert set(world.remote_refs(copy)) == BOTH
+    assert set(world.remote_refs(copy, ALLOC)) == BOTH
 
     other = world.clone(copy, "other")
     write_lf(other / "docs/adr/new.md", "# New\n")
@@ -425,7 +425,7 @@ def test_one_y_at_a_terminal_starts_every_ledger_and_the_question_comes_once(wor
     world.git(clone, "pull", "-q", "--ff-only")
     later = at_a_console(world, clone, *argv, typed="y\n")
     assert later.code == 0 and later.err.count(question(f"origin ({copy})", "later")) == 1, later.err
-    assert set(world.remote_refs(copy)) == BOTH | {f"{ALLOC}later"}
+    assert set(world.remote_refs(copy, ALLOC)) == BOTH | {f"{ALLOC}later"}
     again = at_a_console(world, clone, *argv, typed="y\n")
     assert (again.code, ANSWER in again.err + again.out) == (0, False), again.err
 
@@ -442,7 +442,7 @@ def test_a_first_ledger_in_local_mode_is_asked_for_too(world, argv):
     assert f"would ask: {asked}\n" in ok(world.tessr(repo, *argv, "--plan"), "the plan").out
     started = at_a_console(world, repo, *argv, typed="y\n")
     assert started.code == 0 and started.err.count(asked) == 1, started.err
-    assert set(world.remote_refs(repo)) == BOTH
+    assert set(world.remote_refs(repo, ALLOC)) == BOTH
     assert ok(world.tessr(repo, "mint", "adr", "x", "--json"), "a mint").json()["id"] == "DOC-2"
 
 
@@ -481,7 +481,7 @@ def test_a_y_counts_in_either_case_and_with_spaces_around_it(world, argv, typed)
     copy, clone = copied(world, numbered(world))
     started = at_a_console(world, clone, *argv, typed=typed)
     assert started.code == 0 and started.err.count(ANSWER) == 1, started.err
-    assert set(world.remote_refs(copy)) == BOTH
+    assert set(world.remote_refs(copy, ALLOC)) == BOTH
 
 
 def fetch_lines(world, clone: Path) -> str:
@@ -541,13 +541,13 @@ def test_a_teammates_init_beside_a_lost_ledger_goes_on_and_its_mints_do(world):
 
 def test_a_convergence_that_waits_for_a_word_has_converged_every_other_registry(world):
     # refs: AC-627
-    remote, clone = lost(world, "notes")
-    landed(world, clone, {CONFIG: (clone / CONFIG).read_text("utf-8").replace('"DOC"', '"DEC"')})
-    before = world.git(remote, "rev-parse", ADR)
-    assert unstarted(world.tessr(clone, "setup", "converge"), "notes") is None
-    assert world.git(remote, "rev-parse", ADR) != before, "adr was not converged"
-    assert ok(world.tessr(clone, "mint", "adr", "x", "--json"), "mint").json()["id"] == "DEC-4"
-    assert set(world.remote_refs(remote)) == {ADR}
+    remote, clone = lost(world, "adr")
+    landed(world, clone, {CONFIG: (clone / CONFIG).read_text("utf-8").replace('"NOT"', '"NTE"')})
+    before = world.git(remote, "rev-parse", NOTES)
+    assert unstarted(world.tessr(clone, "setup", "converge"), "adr") is None
+    assert world.git(remote, "rev-parse", NOTES) != before, "notes was not converged"
+    assert ok(world.tessr(clone, "mint", "notes", "x", "--json"), "mint").json()["id"] == "NTE-1"
+    assert set(world.remote_refs(remote, ALLOC)) == {NOTES}
 
 
 @ASKING
@@ -556,7 +556,7 @@ def test_a_real_terminal_is_asked_with_the_output_sent_elsewhere(world, argv):
     copy, clone = copied(world, numbered(world))
     started = on_a_terminal(world, clone, *argv, typed="y\n")
     assert started.code == 0 and started.err.count(ANSWER) == 1 and ANSWER not in started.out, started.err
-    assert set(world.remote_refs(copy)) == BOTH
+    assert set(world.remote_refs(copy, ALLOC)) == BOTH
 
 
 def test_a_ledger_started_while_the_question_waits_is_used_as_it_stands(world):
@@ -608,7 +608,7 @@ def test_a_validation_asks_for_the_ledgers_it_writes_in_and_grants_on_y(world, p
     assert state_of(world, clone, remote) == before
     granted = at_a_console(world, clone, *apply, typed="y\n")
     assert granted.code == 0 and granted.err.count(asked) == 1, granted.err + granted.out
-    assert set(world.remote_refs(remote)) == BOTH
+    assert set(world.remote_refs(remote, ALLOC)) == BOTH
     assert (clone / "docs/adr/DOC-2.md").is_file(), sorted((clone / "docs/adr").iterdir())
 
 
@@ -624,7 +624,7 @@ def test_an_init_in_a_tree_that_drafts_asks_nothing_and_names_the_validation(wor
     assert not (clone / ".git/hooks/pre-commit").exists(), "a plan wrote"
     asked = at_a_console(world, clone, "init", typed="y\n")
     assert ANSWER not in asked.err + asked.out and noticed(asked, "adr", then=then) is None, asked.err + asked.out
-    assert (clone / ".git/hooks/pre-commit").is_file() and set(world.remote_refs(remote)) == {NOTES}
+    assert (clone / ".git/hooks/pre-commit").is_file() and set(world.remote_refs(remote, ALLOC)) == {NOTES}
 
 
 @POLICY
@@ -643,7 +643,7 @@ def test_a_drafting_tree_with_a_ledger_that_waits_names_the_validation_and_draft
                           encoding="utf-8")
     assert drafted.returncode == 0, f"{command}: {drafted.stdout}{drafted.stderr}"
     assert "DOC-1" in (clone / ".tessera/moves").read_text("utf-8"), "the retirement is drafted"
-    assert set(world.remote_refs(remote)) == {NOTES}
+    assert set(world.remote_refs(remote, ALLOC)) == {NOTES}
 
 
 @pytest.mark.parametrize("shape", ["a-branch-that-drafts", "every-act-drafted", "one-registry"])
@@ -685,7 +685,7 @@ def test_a_validation_that_writes_nothing_in_a_registry_that_waits_asks_nothing(
     assert ANSWER not in planned.out + planned.err
     granted = at_a_console(world, clone, "draft", "stop", "--digest", digest, typed="y\n")
     assert granted.code == 0 and ANSWER not in granted.err + granted.out, granted.err + granted.out
-    assert (clone / "docs/notes/NOT-1.md").is_file() and set(world.remote_refs(remote)) == {NOTES}
+    assert (clone / "docs/notes/NOT-1.md").is_file() and set(world.remote_refs(remote, ALLOC)) == {NOTES}
 
 
 SECRET_URL = "https://ada:s3cret@example.invalid/r"
@@ -729,7 +729,7 @@ def test_the_option_is_the_word_for_the_registry_it_names_alone(world):
     assert refused.err.count(question(f"origin ({copy})", "notes")) == 1 and unstarted(refused, "notes") is None, refused.err
     assert state_of(world, clone, copy) == before, "the run lacked the word for notes, and started adr"
     ok(world.tessr(clone, *alone, "--new-ledger", "notes"), "both words")
-    assert set(world.remote_refs(copy)) == BOTH
+    assert set(world.remote_refs(copy, ALLOC)) == BOTH
 
 
 def test_the_option_and_a_y_each_give_their_word(world):
@@ -737,7 +737,7 @@ def test_the_option_and_a_y_each_give_their_word(world):
     copy, clone = copied(world, numbered(world))
     started = at_a_console(world, clone, "setup", "converge", "--new-ledger", "adr", typed="y\n")
     assert started.code == 0 and started.err.count(question(f"origin ({copy})", "notes")) == 1, started.err
-    assert set(world.remote_refs(copy)) == BOTH
+    assert set(world.remote_refs(copy, ALLOC)) == BOTH
 
 
 @pytest.mark.parametrize("words", [("adr",), ("adr", "notes")], ids="-".join)
@@ -780,7 +780,7 @@ def test_a_change_that_starts_no_numbers_asks_nothing(world, change):
     for argv in (("setup", "converge"), ("init",)):
         said = at_a_console(world, a, *argv, typed="y\n")
         assert said.code == 0 and ANSWER not in said.err + said.out, said.err + said.out
-    assert set(world.remote_refs(remote)) == BOTH
+    assert set(world.remote_refs(remote, ALLOC)) == BOTH
     ok(world.tessr(a, "mint", "adr", "x"), "the same Ledger goes on")
 
 
@@ -815,7 +815,7 @@ def test_a_registry_declared_on_a_branch_asks_nothing_until_it_lands(world):
     said += [planned, at_a_console(world, clone, "draft", "stop", "--digest", digest, typed="y\n")]
     for result in said:
         assert result.code == 0 and ANSWER not in result.err + result.out, result.err + result.out
-    assert set(world.remote_refs(remote)) == BOTH
+    assert set(world.remote_refs(remote, ALLOC)) == BOTH
 
 
 def test_a_local_repository_publishes_its_ledgers_to_an_empty_remote_and_is_asked_nothing(world):
@@ -831,7 +831,7 @@ def test_a_local_repository_publishes_its_ledgers_to_an_empty_remote_and_is_aske
     world.git(repo, "remote", "set-head", "origin", "--auto")
     published = at_a_console(world, repo, "setup", "converge", typed="n\n")
     assert (published.code, ANSWER in published.err + published.out) == (0, False), published.err
-    assert set(world.remote_refs(bare)) == BOTH
+    assert set(world.remote_refs(bare, ALLOC)) == BOTH
     assert ok(world.tessr(repo, "mint", "adr", "Three", "--json"), "mint").json()["id"] == "DOC-3"
 
 

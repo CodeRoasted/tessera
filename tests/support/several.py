@@ -52,6 +52,13 @@ def alloc(key: str) -> str:
     return f"refs/tessera/alloc/{key}"
 
 
+def gave(world, store: Path, *keys: str) -> None:
+    """The Ledger of each of `keys` in `store` was reset once, so it gave a number (AC-129), though it holds no row: a write
+    that gives its next number is no first one, which lands with every other of its push or not at all (AC-132)."""
+    for key in keys:
+        world.git(store, "update-ref", f"refs/tessera/reset/{key}/1", alloc(key))
+
+
 def git_commands(trace: Path, children: bool = True) -> list[list[str]]:
     """The argv of every git process `trace` records (`GIT_TRACE2_EVENT`), its options before the subcommand dropped,
     in order; with `children` false, only the processes the traced program started itself, never git's own children."""

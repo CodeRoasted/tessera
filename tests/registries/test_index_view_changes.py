@@ -17,13 +17,12 @@ from support.hiding import hiding_fixture, whole_clone
 from support.hint import unhurried_hint
 from support.identity import PLAN, RETITLED, write
 from support.lacking import asked_of_the_door, forgotten
-from support.scopes import CITING, PREFIX, landed, scopes_fixture
+from support.scopes import CITING, landed, scopes_fixture
 from support.view import ok
 from support.world import WAIT_SECONDS, World, removed, run_bounded, write_lf
 
 from tessr.foundation import gitio, objectview
 from tessr.foundation.gitio import Git
-from tessr.registries import ledger
 
 HINT = b'{"hook_event_name": "UserPromptSubmit", "prompt": "what does SPEC-1.4.1 say of Notes, and what is a Ledger?"}'
 
@@ -81,30 +80,6 @@ def test_one_id_then_another_then_none_answers_as_an_empty_index(world, cut, who
         assert differ == [], f"at step {at}, {cut} holding {state!r}"
         if engine == "ended":
             world.tessr(repo, "system", "engine", "stop")
-
-
-@pytest.mark.parametrize("cut", CUTS)
-def test_the_prefixes_a_ledger_owns_are_read_again_once_its_history_is_whole(world, monkeypatch, cut):
-    # refs: AC-639
-    """Two requests of one process, as an engine left running serves them. The Ledger's newest act retires an Entry,
-    which owns no prefix: cut there, the Ledger owns none. Two Ledgers that record one prefix are judged by this."""
-    pub = scopes_fixture(world).pub
-    ok(world.tessr(pub, "system", "fetch"), "fetch")
-    head = world.git(pub, "for-each-ref", "--format=%(objectname)", "refs/tessera/fetched/origin/adr")
-    assert head, "the clone holds no Ledger"
-    world.sandbox_this_process(monkeypatch)
-    git, line = Git(pub), pub / ".git" / cut
-    line.parent.mkdir(exist_ok=True)
-
-    def owned() -> frozenset[str]:
-        return gitio.serve(lambda: ledger.owned_prefixes(git, head))
-
-    write_lf(line, f"{head}\n")
-    assert owned() == frozenset()
-    line.unlink()
-    assert owned() == {PREFIX}
-    write_lf(line, f"{head}\n")
-    assert owned() == frozenset()
 
 
 def test_a_request_that_makes_the_clone_whole_reads_it_whole(world, monkeypatch):

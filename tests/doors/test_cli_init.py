@@ -196,7 +196,7 @@ def test_ac285_once_on_main_init_validates_converges_and_installs_the_hook_in_or
         f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}", f"unchanged {REWRITE_HOOK}",
         UNCHANGED_FETCH,
         AGENTS_GLOSS, AGENTS_LINE], shown(result)
-    assert sorted(world.remote_refs(remote)) == DECISIONS_REFS, world.remote_refs(remote)
+    assert sorted(world.remote_refs(remote, "refs/tessera/alloc/")) == DECISIONS_REFS, world.remote_refs(remote)
     assert (repo / "docs/design-notes").is_dir() and (repo / HOOK).is_file(), shown(result)
     before = state(world, repo, remote)
     again = world.tessr(repo, "init")
@@ -249,7 +249,7 @@ def test_ac285_a_hook_tessera_did_not_write_is_kept_with_its_notice_after_the_le
     (repo / HOOK).write_bytes(FOREIGN_HOOK)
     result = world.tessr(repo, "init")
     assert result.code == 0 and result.err == "", shown(result)
-    assert sorted(world.remote_refs(remote)) == DECISIONS_REFS, shown(result)
+    assert sorted(world.remote_refs(remote, "refs/tessera/alloc/")) == DECISIONS_REFS, shown(result)
     assert (repo / HOOK).read_bytes() == FOREIGN_HOOK, "init replaced a hook it did not write"
     assert lines(result)[-8:] == [
         f"unchanged {MERGE_HOOK}", f"unchanged {POST_HOOK}", f"unchanged {REWRITE_HOOK}",
@@ -306,7 +306,7 @@ def test_ac285_each_setup_step_makes_its_own_change_and_no_other(world):
     assert state(world, repo, remote) == before, f"setup detect changed something:\n{shown(detected)}"
     converged = world.tessr(repo, "setup", "converge")
     assert converged.code == 0 and lines(converged)[0] == "created ledger adr refs/tessera/alloc/adr", shown(converged)
-    assert sorted(world.remote_refs(remote)) == DECISIONS_REFS and not (repo / HOOK).exists(), shown(converged)
+    assert sorted(world.remote_refs(remote, "refs/tessera/alloc/")) == DECISIONS_REFS and not (repo / HOOK).exists(), shown(converged)
     after_converge = state(world, repo, remote)
     hooked = world.tessr(repo, "setup", "hooks")
     assert (hooked.code, lines(hooked)) == (0, [f"wrote {HOOK}", f"wrote {MERGE_HOOK}", f"wrote {POST_HOOK}", f"wrote {REWRITE_HOOK}", UNCHANGED_FETCH]), shown(hooked)

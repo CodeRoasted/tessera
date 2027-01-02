@@ -70,7 +70,7 @@ def cold_remote(world) -> Path:
     first = world.clone(remote, "first")
     converged = world.tessr(first, "setup", "converge", "--json")
     assert converged.code == 0, converged.out + converged.err
-    granted = sorted(world.remote_refs(remote))
+    granted = sorted(world.remote_refs(remote, "refs/tessera/alloc/"))
     assert granted == ["refs/tessera/alloc/doc", "refs/tessera/alloc/lexicon"], granted
     assert world.tessr(first, "system", "engine", "stop").code == 0
     return remote
@@ -161,7 +161,7 @@ def names_never_started(world, name: str) -> Path:
     world.git(remote, "update-ref", "-d", "refs/tessera/alloc/lexicon")
     clone = world.clone(remote, name)
     answered(world, clone)
-    assert world.git(clone, "for-each-ref", "--format=%(refname)", "refs/tessera/").split() == [
+    assert world.git(clone, "for-each-ref", "--format=%(refname)", "refs/tessera/fetched/").split() == [
         "refs/tessera/fetched/origin/doc"], "the premise: the remote answered without the names' Ledger"
     emptied(world, clone)
     return clone

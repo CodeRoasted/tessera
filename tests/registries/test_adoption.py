@@ -315,7 +315,7 @@ def test_ac19_local_mode_then_publish(world, tmp_path):
     converge = world.tessr(repo, "setup", "converge", "--json")
     assert converge.code == 0, converge.err
     assert sorted(a["action"] for a in converge.json()["actions"]) == ["publish-ledger"] * len(declared)
-    assert world.remote_refs(remote) == local, "publishing must keep the same commit SHAs"
+    assert world.remote_refs(remote, "refs/tessera/alloc/") == local, "publishing must keep the same commit SHAs"
     assert world.tessr(repo, "setup", "converge", "--json").json()["actions"] == []
     nxt = world.tessr(repo, "mint", "adr", "First remote", "--json").json()
     assert nxt["id"] == f"{PRESET_PREFIX}-101"

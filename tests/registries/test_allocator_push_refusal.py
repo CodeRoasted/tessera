@@ -226,6 +226,8 @@ def test_a_refused_local_mint_quotes_git_the_same_way(world):
 
 LEDGER = "refs/tessera/alloc/dec"
 RESET = "refs/tessera/reset/dec/1"
+PREFIX = "refs/tessera/prefix/DEC"
+"""The ref of the first number (AC-132), which lands here with the Ledger."""
 KEPT = "refs/kept/ledger"
 REASON = "ledger updates are frozen here"
 LANDS_RESET = f"""#!/bin/sh
@@ -234,6 +236,7 @@ exit 1
 """
 LANDS_LEDGER = f"""#!/bin/sh
 env -u GIT_QUARANTINE_PATH git update-ref {LEDGER} refs/held/ledger || exit 2
+env -u GIT_QUARANTINE_PATH git update-ref {PREFIX} refs/held/ledger || exit 2
 exit 1
 """
 MOVES_LEDGER = f"""#!/bin/sh
@@ -395,7 +398,7 @@ def test_ac246_a_ledger_alone_that_lands_is_published_never_a_partial_push(world
     repo, remote = publishing(world, False, f"{LEDGER}:refs/held/ledger")
     set_hook(remote, "pre-receive", LANDS_LEDGER)
     ok(world.tessr(repo, "setup", "converge", "--json"), "a publish whose ledger landed though the push was declined")
-    assert world.remote_refs(remote) == {LEDGER: published_head(world, repo)}
+    assert world.remote_refs(remote, "refs/tessera/alloc/") == {LEDGER: published_head(world, repo)}
 
 
 # -- AC-246: a reset name the remote holds at another commit (UGD-18, *A reset ref of another history on the remote*) -
@@ -403,6 +406,7 @@ def test_ac246_a_ledger_alone_that_lands_is_published_never_a_partial_push(world
 OTHER_RESET = "refs/held/other-reset"
 LANDS_LEDGER_HOLDS_RESET = f"""#!/bin/sh
 env -u GIT_QUARANTINE_PATH git update-ref {LEDGER} refs/held/ledger || exit 2
+env -u GIT_QUARANTINE_PATH git update-ref {PREFIX} refs/held/ledger || exit 2
 env -u GIT_QUARANTINE_PATH git update-ref {RESET} {OTHER_RESET} || exit 2
 exit 1
 """

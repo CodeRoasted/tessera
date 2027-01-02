@@ -472,7 +472,7 @@ def test_ac395_a_declaration_judges_its_debt_with_the_reused_table_it_writes(wor
     computed, the entry `check_links = false` pays is dropped, and the landing commit passes with no `tessr fix`."""
     _, remote, _ = history_seed(world, "reused", REUSED_REGISTRIES, REUSED_FILES, "docs/rfcs", (5,))
     clone = declaring_clone(world, tmp_path, "reused", remote)
-    assert set(world.remote_refs(remote)) == {"refs/tessera/alloc/adr"}, world.remote_refs(remote)
+    assert set(world.remote_refs(remote, "refs/tessera/alloc/")) == {"refs/tessera/alloc/adr"}, world.remote_refs(remote)
     before = (clone / CONFIG).read_bytes()
     as_json = world.tessr(clone, *REUSED_DECLARE, "--plan", "--json")
     assert as_json.code == 0, as_json.out + as_json.err
@@ -548,7 +548,7 @@ def ledger_missing_clone(world, tmp_path: Path, name: str, numbers: tuple[int, .
                      f"{committer_day(world, seed, added)} (found two)")
     world.git(seed, "push", "-q", "origin", "main")
     world.git(clone, "pull", "-q", "--ff-only")
-    assert set(world.remote_refs(remote)) == {"refs/tessera/alloc/adr"}, world.remote_refs(remote)
+    assert set(world.remote_refs(remote, "refs/tessera/alloc/")) == {"refs/tessera/alloc/adr"}, world.remote_refs(remote)
     return clone, found
 
 

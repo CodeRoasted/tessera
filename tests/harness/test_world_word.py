@@ -49,7 +49,7 @@ def test_the_word_is_given_once_and_a_ledger_lost_afterwards_is_refused(world):
     for argv in (("init",), ("init", "--json")):
         told = world.tessr(fresh, *argv)
         assert told.code == 0 and "holds no ledger of adr, and nothing here shows" in told.out + told.err, (argv, told.out)
-    assert world.remote_refs(remote) == {}
+    assert world.remote_refs(remote, "refs/tessera/alloc/") == {}
 
 
 def test_an_init_that_goes_on_is_answered_but_in_a_tree_that_drafts(world):
@@ -63,7 +63,7 @@ def test_an_init_that_goes_on_is_answered_but_in_a_tree_that_drafts(world):
     world.git(clone, "clean", "-qfd")
     world.git(clone, "switch", "-q", "main")
     started = world.tessr(clone, "init", "--json")
-    assert started.code == 0 and set(world.remote_refs(remote)) == {ADR}, started.out + started.err
+    assert started.code == 0 and set(world.remote_refs(remote, "refs/tessera/alloc/")) == {ADR}, started.out + started.err
     assert "notice[ledger]" not in started.out + started.err, started.out
 
 
@@ -83,7 +83,7 @@ def test_a_validation_is_answered_and_its_question_taken_off_the_error_stream(wo
     remote = world.seeded_remote(ONE[:ONE.index("[registries.adr]")] + NOTES)
     clone = world.clone(remote, "a")
     assert world.tessr(clone, "mint", "notes", "One").code == 0
-    assert set(world.remote_refs(remote)) == {NOTES_LEDGER}
+    assert set(world.remote_refs(remote, "refs/tessera/alloc/")) == {NOTES_LEDGER}
     with (clone / ".tessera/registries.toml").open("a", encoding="utf-8", newline="\n") as config:
         config.write("\n" + ONE[ONE.index("[registries.adr]"):])
     world.commit_all(clone, "adr is declared")
@@ -95,4 +95,4 @@ def test_a_validation_is_answered_and_its_question_taken_off_the_error_stream(wo
     digest = world.tessr(clone, "draft", "stop", "--plan", "--json").json()["sync"]["digest"]
     stopped = world.tessr(clone, "draft", "stop", "--digest", digest)
     assert (stopped.code, stopped.err) == (0, ""), stopped.out + stopped.err
-    assert set(world.remote_refs(remote)) == {ADR, NOTES_LEDGER} and (clone / "docs/adr/DOC-1.md").is_file()
+    assert set(world.remote_refs(remote, "refs/tessera/alloc/")) == {ADR, NOTES_LEDGER} and (clone / "docs/adr/DOC-1.md").is_file()

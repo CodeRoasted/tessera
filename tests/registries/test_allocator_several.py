@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from support.several import KEEP, PREFIXES, SEVERAL, alloc, git_commands
+from support.several import KEEP, PREFIXES, SEVERAL, alloc, gave, git_commands
 from support.serving import as_a_command
 from support.world import local_repo_with, write_lf
 from tessr.engine.service import MintRequest, Service
@@ -138,9 +138,11 @@ def ok(result):
 
 def several(world, monkeypatch, tmp_path) -> tuple[Path, Path, Path]:
     """A bare remote declaring `adr`, `notes` and `tasks` (`support.several`); clones `a` and `b`, converged, their
-    engines stopped."""
+    engines stopped. Each Registry gave a number."""
     remote = world.seeded_remote(SEVERAL, KEEP)
     a, b = world.clone(remote, "a"), world.clone(remote, "b")
+    ok(world.tessr(a, "setup", "converge"))
+    gave(world, remote, "adr", "notes", "tasks")
     for clone in (a, b):
         ok(world.tessr(clone, "setup", "converge"))
         stopped(world, clone)
@@ -313,6 +315,7 @@ def test_ac535_two_queued_mints_across_registries_run_one_push(world, monkeypatc
 def test_ac535_local_mode_runs_one_update_ref_per_ledger_and_no_push(world, monkeypatch, tmp_path):
     repo = local_repo_with(world, KEEP, registries=SEVERAL, name="local")
     ok(world.tessr(repo, "setup", "converge"))
+    gave(world, repo, "adr", "tasks")
     for key in ("adr", "tasks"):
         ok(world.tessr(repo, "mint", key, f"In {key}", "--provisional"))
     before = {key: world.git(repo, "rev-parse", alloc(key)) for key in ("adr", "tasks")}
