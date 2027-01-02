@@ -930,7 +930,7 @@ class Allocator:
 
         def brought() -> dict[str, str]:
             if not self.state.local_mode:
-                result = self.git.run("fetch", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head",
+                result = self.git.run("fetch", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head", "--no-filter",
                                       "--no-auto-maintenance", "--no-write-commit-graph", self.remote,
                                       *ledger.branch_refspecs(self.remote, self.state.default_branch),
                                       *ledger.fetch_refspecs(self.remote))
@@ -1142,7 +1142,7 @@ class Allocator:
         def brought() -> tuple[dict[str, str], dict[str, ConvergenceRefusal]] | None:
             left = deadline - time.monotonic()
             result = None if left <= 0 else self.git.run_within(
-                left, "fetch", "--atomic", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head",
+                left, "fetch", "--atomic", "--quiet", "--no-tags", "--prune", "--no-write-fetch-head", "--no-filter",
                 "--no-auto-maintenance", "--no-write-commit-graph", self.remote, *ledger.fetch_refspecs(self.remote))
             if result is None or result.returncode != 0:
                 return None

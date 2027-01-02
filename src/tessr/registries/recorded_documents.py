@@ -267,7 +267,8 @@ class RecordedDocuments:
         whose place the document is at: it is that one's all the same."""
         known = self._with_title(title)
         if not known:
-            leftout.untold(self.registry.entry_id(number) for number in self._whole._untitled - self.elsewhere - {apart})
+            leftout.untold((self.registry.entry_id(number), self.registry.repo_path(self.head.row(number).locator))
+                           for number in self._whole._untitled - self.elsewhere - {apart})
         return known
 
     def holders(self, blob: str | None) -> frozenset[int]:

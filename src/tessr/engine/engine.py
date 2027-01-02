@@ -660,7 +660,8 @@ class Engine:
         said = self._unread_files(left)
         if progress.request == CHECKED:
             said = [item for item in said if item["commit"] is not None]
-            said += [{"path": entry_id, "commit": None, "reason": NOT_COMPARED} for entry_id in left.untitled]
+            said += [{"path": path, "commit": None, "reason": f"{entry_id}: {NOT_COMPARED}"}
+                     for entry_id, path in sorted(left.untitled.items())]
         return {**result, UNREAD_FILES: said} if said else result
 
     def _unread_files(self, left: leftout.Left) -> list[dict[str, Any]]:

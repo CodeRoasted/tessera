@@ -73,7 +73,7 @@ class Left:
         self.leaves = leaves
         self.count = 0
         self.shared: list[Left] = []
-        self._untitled: set[str] = set()
+        self._untitled: dict[str, str] = {}
         self._files: dict[Place, Failure] = {}
 
     def note(self, place: Place, failure: Failure) -> None:
@@ -84,16 +84,17 @@ class Left:
             left._files.setdefault(place, failure)
             left.count += 1
 
-    def untold(self, entry_id: str) -> None:
-        """Says that a title recorded for `entry_id` was not compared, its text being in no store of this clone (ADR-29.2.5)."""
+    def untold(self, entry_id: str, path: str) -> None:
+        """Says that a title recorded for `entry_id`, whose file is at `path`, was not compared, its text being in no store of
+        this clone (ADR-29.2.5)."""
         for left in (self, *self.shared):
-            left._untitled.add(entry_id)
+            left._untitled[entry_id] = path
             left.count += 1
 
     @property
-    def untitled(self) -> list[str]:
-        """Each entry of `untold`."""
-        return sorted(set().union(*(left._untitled for left in (*self.shared, self))))
+    def untitled(self) -> dict[str, str]:
+        """The path of each entry of `untold`, by its id."""
+        return {entry_id: path for left in (*self.shared, self) for entry_id, path in left._untitled.copy().items()}
 
     def every(self) -> dict[Place, Failure]:
         return {place: failure for left in (*self.shared, self) for place, failure in left._files.copy().items()}
@@ -284,11 +285,11 @@ def request(leaves: bool = False) -> Iterator[Left]:
         _LEFT.reset(token)
 
 
-def untold(entry_ids: Iterable[str]) -> None:
-    """`Left.untold`, of each of `entry_ids`, for the request."""
+def untold(entries: Iterable[tuple[str, str]]) -> None:
+    """`Left.untold`, of each of `entries`, for the request."""
     left = _LEFT.get()
-    for entry_id in entry_ids if left is not None else ():
-        left.untold(entry_id)
+    for entry_id, path in entries if left is not None else ():
+        left.untold(entry_id, path)
 
 
 def share(left: Left) -> None:

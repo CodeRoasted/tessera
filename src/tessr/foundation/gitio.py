@@ -758,6 +758,8 @@ _NAMED_DATA = re.compile(r"\bpack-(?:[0-9a-f]{64}|[0-9a-f]{40})\.pack\b")
 """A pack itself, not its index, in git's words: git found an object in it and cannot read it."""
 _NAMED_ID = re.compile(r"(?<![\w/\\-])(?:[0-9a-f]{64}|[0-9a-f]{40})(?![\w/\\-]|\.\w)")
 """A full object id in git's words, never one that is part of a path, as in a pack's name."""
+_NAMED_OBJECT = re.compile(rf"{_NAMED_DATA.pattern}|{_NAMED_ID.pattern}|\b[0-9a-f]{{2}}/(?:[0-9a-f]{{62}}|[0-9a-f]{{38}})\b")
+"""An object that git found and cannot read, in git's words: its id, its loose file, or the pack that holds it."""
 _COMMITTER_DATE = re.compile(rb"^committer [^\n]*>[^\S\n]*(\d+)", re.MULTILINE)
 _BROKEN_REF = re.compile(r"ignoring broken ref (\S+)")
 
@@ -838,8 +840,9 @@ def _lines_of(oids: list[str]) -> bytes:
 
 
 def _tells_damage(asked: Completed) -> bool:
-    """Whether `git cat-file --batch` did more than call objects missing: it stopped, or said that it failed to read one."""
-    return asked.returncode != 0 or any(line.startswith(("error:", "fatal:")) for line in _lines(asked.stderr))
+    """Whether `git cat-file --batch` did more than call objects missing: it stopped, or said that it failed to read one. What it
+    says of the store alone, as of an alternate that is gone, is of no object."""
+    return asked.returncode != 0 or _NAMED_OBJECT.search(_words(asked)) is not None
 
 
 def broken_ref(done: Completed) -> str | None:

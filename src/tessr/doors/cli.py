@@ -5522,14 +5522,14 @@ def _notice_unread(payload: dict[str, Any], colour: _Colour) -> None:
     the answer leaves out because a reader failed on it, then for the first `UNREAD_NAMED` older versions of one and recorded
     texts that the clone lacks (ADR-29.2.5), and the count of the others."""
     files = payload.get("unread_files", [])
-    texts = [item for item in files if item["reason"] == NOT_COMPARED]
+    texts = [item for item in files if item["reason"].endswith(f": {NOT_COMPARED}")]
     if files and not sys.stdout.closed:
         sys.stdout.flush()
     said = [f"{visible(item['path'])}: {visible(item['reason'])}; this answer leaves it out"
             for item in files if item["commit"] is None and item not in texts]
     older = [f"{visible(item['path'])} at {item['commit'][:12]}: {visible(item['reason'])}; what it would have shown is "
              "not checked" for item in files if item["commit"] is not None]
-    older += [f"{visible(item['path'])}: {item['reason']}" for item in texts]
+    older += [visible(item["reason"]) for item in texts]
     said += older[:UNREAD_NAMED]
     if len(older) > UNREAD_NAMED:
         said.append(f"and {len(older) - UNREAD_NAMED} more (--json lists every one)")
