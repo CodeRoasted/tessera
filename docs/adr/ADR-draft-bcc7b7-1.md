@@ -30,21 +30,28 @@ What cannot be told is asked, and nothing is guessed (RUL-26). The rules for eac
 |---|---|---|
 | a number | for ever, once its Ledger gave it | ADR-2, ADR-13 |
 | a prefix | for ever, once its Registry gave a number | section 2.2 |
+| what gives a row its key | for ever, once its Registry gave a number | section 2.2 |
 | a name | while its Entry has it | ADR-23 |
 | a file name | for ever, once an Entry has had it | ADR-5.2 |
 | a title, which is what a section is cited for | while a line that cites it stands | ADR-6.2 |
 
-### 2.2. A prefix is fixed by the first number
+### 2.2. A prefix and a Row form are fixed by the first number
 
-- **Once a Registry has given a number, its prefix never changes. Before that, it is free.** The fixed prefix is the one
-  that its Ledger records. A table that declares another is refused `E-CONVERGE-PREFIX` at its `prefix` key, the Global
-  registry's too, by `check` and by convergence, its `next:` `write prefix = "DEC" under registries.dec`. That is the
-  one finding: no id is judged while it stands.
+- **Once a Registry has given a number, its prefix and its Row form never change. Before that, they are free.** The
+  fixed prefix is the one that its Ledger records. A table that declares another is refused `E-CONVERGE-PREFIX` at its
+  `prefix` key, the Global registry's too, by `check` and by convergence, its `next:` `write prefix = "DEC" under
+  registries.dec`. That is the one finding: no id is judged while it stands.
 - **For ids under another prefix**, the documents move to another Registry, by the steps of UG-16.4. They keep their
   numbers, and the author rewrites the citations.
 - **A prefix has one Registry.** A Registry that has given no number is refused a prefix that another Ledger guards
   (ADR-1.2), its `next:` `if it is that registry: declare it again in [registries.<key>]; if not: choose another
   prefix`.
+- **The Row form** is each key of `[registries.<key>.rows]` but `title_column`, which gives no row its key. Where a
+  commit compared (section 2.3) holds a row that has a number, and declares another Row form, the tree is refused,
+  `E-CONFIG-SEMANTIC` at `registries.<key>.rows`, its `next:` `put back the keys of [registries.<key>.rows]`. So a
+  branch that left before a free change, and holds no such row, merges that change. For another key, the documents move
+  to another Registry (UG-16.4). A change of storage kind is not one of Row form, and the rows of the Global registry
+  are not concerned: there a name is its own key.
 - **So an id has one spelling of its prefix.** No command rewrites a prefix, and no id is read under two.
 - **A Registry declared for the first time** takes in no older word unseen: an id that no Ledger gave is
   `E-CITE-UNKNOWN` at its line.
@@ -106,8 +113,9 @@ an Entry, or of an id that no Ledger gave, stops nothing: it means the same on b
 - **A refused line accepted as Debt** in the change that writes it, or at a merge whose two sides mean two sections by
   it. It means from there on what its Address holds.
 - **Two sections with one title**, as ADR-6.2 states.
-- **A Row form changed so that two rows exchange their ids.** Each number then names the other row's document, and
-  nothing is asked.
+- **A Row form changed by a commit that no check read**, with `--no-verify` and no CI. The Ledger does not say under
+  which form it wrote a key, so the next commit is compared with the changed one, and two rows may have exchanged their
+  ids.
 - **A second Ledger under a prefix**, which a command killed between its push and its release leaves. It gives nothing
   and stops nothing while the Registry of that prefix is declared. Where that one is taken out, and the other declared
   under the prefix in its place, the second counts its own numbers, and gives some twice.
@@ -125,6 +133,9 @@ an Entry, or of an id that no Ledger gave, stops nothing: it means the same on b
 - **Why any prefix that it records, and not the last.** The Ledger does not know the last: after `DEC`, `LAW` and `DEC`
   again, it records `DEC` and `LAW`. All of them are guarded, so going back to one gives no id another meaning. Each id
   under the other is refused, with the prefix to write.
+- **Why a Row form that never changes.** Two rows whose two columns cross exchange their numbers, and every check
+  passes: with words exchanged for ids, and with one column of words for another, where no history shows it. In 53
+  public repositories no table of records had changed its column of ids.
 - **Why refuse an id left behind.** Read as text, it is green, leads nowhere, and comes back to life with the next
   Registry of that prefix. It is refused at the one moment when its author can still say what it was for.
 - **Why not compare with the Default branch.** Its tip moves while a branch is written. A branch would turn red for what
@@ -140,6 +151,10 @@ an Entry, or of an id that no Ledger gave, stops nothing: it means the same on b
   takes the files that are not worth the edit.
 - A prefix that an earlier build let change, that has landed, and that no command has recorded yet, is refused: the
   Ledger holds the one before. `tessr sync` by that earlier build, before the upgrade, records it.
+- A File registry that gave a number keeps its heading level and separator, and the header of the column of its ids,
+  even where no key would change.
+- A Row form that an earlier build let change, landed and not yet recorded, leaves its rows unbound after the upgrade.
+  `tessr sync` by that earlier build, before the upgrade, records it; after it, `tessr relink` binds each row.
 - A prefix that passed to another Registry after its Ledger was deleted, by a build that could delete one, stays that
   other Registry's: its Ledger records it, and it counts above the floor left behind (ADR-13.2).
 
@@ -154,7 +169,7 @@ an Entry, or of an id that no Ledger gave, stops nothing: it means the same on b
 
 ## 6. Acceptance criteria
 
-- AC-282 — Once a Registry has given a number its prefix never changes, and its key never does
+- AC-282 — Once a Registry has given a number its prefix and its Row form never change, and its key never does
 - AC-draft-bcc7b7-3 — An id of a Registry that left is refused, and a branch answers for its own change alone
 - AC-draft-bcc7b7-5 — The Horizon does not move past a refused citation of a section
 - AC-draft-bcc7b7-6 — What a prefix names is one function, held on every small input, and the core rules are one model, run

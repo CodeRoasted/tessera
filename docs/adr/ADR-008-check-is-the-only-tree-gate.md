@@ -321,10 +321,10 @@ with, including on the commits that change the configuration itself.
   or a prefix that another Ledger guards, is refused `E-CONVERGE-PREFIX`, as convergence would refuse it once landed
   (ADR-draft-bcc7b7-1.2.2). A new Registry has no
   Ledger yet, so it is judged as its initialisation (below).
-- **The form change** gives a Registry that the tree keeps another Document form or Row form. The stamp names the
-  registries it reforms. Its documents may change in the same commit, and they must: it carries the citation corrections
-  that the new form requires. It changes what an Address means, and every Citation is still judged, under the form that
-  the tree declares.
+- **The form change** gives a Registry that the tree keeps another Document form, or another Row form before its first
+  number (ADR-draft-bcc7b7-1.2.2). The stamp names the registries it reforms. Its documents may change in the same
+  commit, and they must: it carries the citation corrections that the new form requires. It changes what an Address
+  means, and every Citation is still judged, under the form that the tree declares.
   - Each commit of a cited section's history is read in the form it declares, and a section is followed by its title
     across the step that changes the form, as across any other: a label is no part of a title (ADR-6.2; decided on
     2026-12-30, not built). A Citation of an Address the form moves is `E-CITE-STALE`, with its exact rewrite, in the
@@ -335,16 +335,11 @@ with, including on the commits that change the configuration itself.
     included (`section ADR-1.D4 Decision ADR-1.D4 Decision <body>`). A form
     no migration supports is changed by hand in the same kind of commit, its citations
     corrected from the `E-CITE-STALE` findings.
-  - Ledger locators are not touched. A row the new Row form keys differently binds by the number it states, as a locator
-    of the other storage kind does, when an earlier Row form of the same storage gave that row its recorded key, and
-    `sync` records its new locator once landed; any other row, one that states no number among them, is unbound until it
-    is relinked.
+  - Ledger locators are not touched.
   - A commit that relocates a Registry and changes its Document form gives each Citation the verdict that the same change
     gives in two commits, in history too.
   - Under `--changed`, as in the commit hook, the full check judges a form change (`--changed`, below): the Citations a
     form moves sit in files the commit need not touch.
-  - A heading row a Row form re-keys is followed when it binds by the number it states, and its sections by their
-    titles.
 - **A candidate above the view keeps its verdict.** A candidate stating a number above its Registry's Ledger as
   last fetched is still `E-ENTRY-UNREGISTERED`, its `next:` the fetch, never a pass:
   - passing it would be silent, since `check` gives no warning, so a hand-written number would cross the commit

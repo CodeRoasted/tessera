@@ -791,6 +791,10 @@ Each commit of a cited section's history is read in the form it declares. A Cita
 is then `E-CITE-STALE` with its exact rewrite (UGD-8.3). The commit carries those rewrites, and passes once it
 does (UGD-2).
 
+Once a File registry has given a number, its `[registries.<key>.rows]` no longer changes, but for `title_column`: a
+number would pass from one row to another. The check refuses it, `E-CONFIG-SEMANTIC`, and its `next:` is to put the keys
+back. For another key, declare a new Registry and move the documents to it, by the steps of UG-16.4.
+
 `--changed` judges the whole tree for it (section 3.2).
 
 ### 1.14. A schema bump

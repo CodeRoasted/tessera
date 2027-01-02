@@ -2911,7 +2911,7 @@ adoption. The document that bore it gets it back when it returns unchanged.
 2. The files of a commit are judged by the configuration in that same commit, never by another branch's.
 3. A citation stands for what it named when it was written. If a later change makes it name something else, Tessera refuses it and asks.
 4. A number, a prefix, a name or a file name never passes to something else while it is in use.
-5. Once a registry has given a number, its prefix never changes. Before that, it is free.
+5. Once a registry has given a number, its prefix and its row form never change. Before that, they are free.
 6. An id left behind when a registry is removed is refused.
 
 **Informs:** ADR-draft-bcc7b7-1; ADR-1.2; ADR-6.2; RUL-103; RUL-77.

@@ -6524,8 +6524,7 @@ tracked `NOTES.md` cites `SPEC-1.1-frames`:
   Document form keeps every verdict AC-126 pins. The same commit changing `specs` from a directory to a File registry
   with heading rows of level 2, in place of its move, its documents written as `registry migrate` writes them, gives the
   same finding.
-- A heading row of a File registry whose Row form changes its key, stating its number, stays bound by that number, and a
-  Citation of one of its sections is `E-CITE-STALE` with the rewrite to the section's new Address.
+- The Row form of a File registry that gave a number is no such change: it is refused (AC-282).
 
 ## AC-281 — a count of 1 takes its noun in the singular, in every output
 
@@ -6548,7 +6547,7 @@ Ledger commit messages written from now on follow it, the stamp they quote inclu
 `retire "<name>": 1 citation in 1 file at worktree at <HEAD>, 1 path differs`. A Ledger commit already written keeps
 its bytes.
 
-## AC-282 — Once a Registry has given a number its prefix never changes, and its key never does
+## AC-282 — Once a Registry has given a number its prefix and its Row form never change, and its key never does
 
 *The guard* and *A Registry's key is permanent* are built. Every other clause is decided and not built
 (ADR-draft-bcc7b7-1.2.2).
@@ -6579,6 +6578,15 @@ converged, which gave no number. `docs/c.md` reads `See DEC-1.` and `ISO-1 says 
   `next:` `write DEC-1, or write it as code`. With `dec` declared under `LAW`, the finding says `gave numbers under OLD
   and DEC`, its `next:` `write prefix = "OLD" or "DEC" under registries.dec`. Two Ledgers joined by a reset, one under
   each prefix, give the same.
+- **A Row form.** The File registry `coins` is the table `| Id | Name |` of `docs/coins.md`, keyed by the text of
+  `Name`. It gave `COIN-1` to `Alpha` and `COIN-2` to `Beta`, and the column `Id` holds them crossed. With the keys of
+  `registries.coins.rows` staged for `Id`, `check --tree staged` and the commit hook exit 1 with one finding,
+  `E-CONFIG-SEMANTIC` at `registries.coins.rows`, its `next:` `put back the keys of [registries.coins.rows]`. So they do
+  for another column of words, and for a heading level, a syntax or a separator. With the keys put back, the check
+  passes. A change of `title_column` passes, and so does any change before the first number.
+- **A Row form, on two branches.** The form changes on the Default branch while `coins` has no number, which then gives
+  `COIN-1`. A branch that left before passes, and so does the merge of the two. Where the branch changes the form, and
+  the Default branch gives `COIN-1` under the former one, their merge is refused.
 - **The guard.** A Registry with no number that declares a prefix that another Ledger guards (ADR-1.2) is refused
   `E-CONVERGE-PREFIX` at its `prefix` key, by `check` and by convergence.
 - **A Registry's key is permanent.** A staged configuration that renames `[registries.dec]` to `[registries.decisions]`,

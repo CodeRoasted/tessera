@@ -670,7 +670,7 @@ about which registries exist, and so about which numbers they own.
 - AC-129 — Withdrawing a fully retired Registry
 - AC-216 — The view notice of tessr status
 - AC-272 — In remote mode the default branch is the remote's HEAD: init takes it from there, every verb reads it, and convergence asks the remote before it writes a Ledger ref
-- AC-282 — Once a Registry has given a number its prefix never changes, and its key never does
+- AC-282 — Once a Registry has given a number its prefix and its Row form never change, and its key never does
 - AC-644 — A copy of a Ledger pushed under another name stops no clone, and none of its numbers is given again where it is in view
 - AC-623 — A key whose Ledger holds a number is never given to the other kind of Registry
 - AC-292 — A configuration declares names through the Global registry alone, and brief resolves an argument as an address or a name
