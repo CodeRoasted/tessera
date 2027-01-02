@@ -7,8 +7,6 @@ import pytest
 
 from support.exchanged import EXCHANGE, REGISTRIES, SECTIONED, SUBJECTS, Names, at, document, own, relink, sectioned
 
-SILENT = pytest.mark.xfail(strict=True, raises=(AssertionError, ValueError), reason="a cited document renamed on main, then its "
-                           "section moved or retitled there: the Citation from before takes another section, and check says nothing")
 CITING = "See DEC-5.1 and DEC-6.1.\n"
 CITED = {"docs/plan.md": CITING}
 OF = {"old": 5, "other": 6}
@@ -103,7 +101,6 @@ def test_edited_in_the_same_squash_the_sections_left_alone_ask_nothing(world, ti
     assert names.errors("default") == [], "once recorded"
 
 
-@SILENT
 def test_edited_in_the_same_squash_a_section_under_a_new_title_alone_asks_for_its_confirmation(world):
     # refs: ADR-5.2, ADR-6.2
     names = squashed(world, "kept", ("fresh", "third"), section="fresh")
@@ -139,9 +136,10 @@ STAYS = {"DEC-5": (at("old"), f"{SUBJECTS[6]}, as numbered"), "DEC-6": (at("othe
 
 
 @pytest.mark.parametrize("how", ["squash", "rebase"])
-def test_after_new_titles_the_citations_from_before_the_exchange_alone_ask_for_a_confirmation(world, how):
+def test_after_new_titles_each_citation_from_before_them_asks_for_a_confirmation(world, how):
     # refs: ADR-5.2, ADR-6.2
-    """Landed by a squash upon a main that held the exchange, or with it, as commits of one rebase."""
+    """Landed by a squash upon a main that held the exchange, or with it, as commits of one rebase. So it is for a line
+    written while the files stood exchanged: nothing says which document its author read."""
     if how == "squash":
         names = landed_unchecked(world)
         titled(names)
@@ -156,8 +154,8 @@ def test_after_new_titles_the_citations_from_before_the_exchange_alone_ask_for_a
         names.commit("new titles")
     names.land(how)
     found = names.errors("default")
-    assert [(error["code"], error["location"].split(":")[0]) for error in found] == \
-        [("E-CITE-IDENTITY", "docs/plan.md")] * 2, found
+    assert sorted((error["code"], error["location"].split(":")[0]) for error in found) == \
+        [("E-CITE-IDENTITY", path) for path in ("docs/later.md", "docs/plan.md") for _ in range(2)], found
     names.git("checkout", "-q", "-B", "work", "main")
     confirmed = world.tessr(names.repo, "fix", "confirm", "DEC-5.1", "DEC-6.1")
     assert confirmed.code == 0, confirmed.err
@@ -296,7 +294,7 @@ def brought(names: Names, how: str) -> list[tuple[str, str, str]]:
 
 @pytest.mark.parametrize("shape", SHAPES)
 @pytest.mark.parametrize("where, renamed, how", [
-    pytest.param(where, renamed, how, marks=SILENT if renamed and (where == "branch" or how == "merge") else ())
+    (where, renamed, how)
     for where in ("branch", "main") for renamed in (False, True) for how in ("merge", "rebase", "squash")])
 def test_a_list_that_shifts_after_a_move_moves_the_citation_from_before_both(world, where, shape, renamed, how):
     # refs: ADR-5.2, ADR-6.2
@@ -322,7 +320,7 @@ def test_a_list_that_shifts_after_a_move_moves_the_citation_from_before_both(wor
     assert brought(names, how) == [("E-CITE-STALE", "DEC-5.3", "DEC-5.2")]
 
 
-@pytest.mark.parametrize("renamed", [False, pytest.param(True, marks=SILENT)], ids=["no-move", "moves"])
+@pytest.mark.parametrize("renamed", [False, True], ids=["no-move", "moves"])
 @pytest.mark.parametrize("shape", SHAPES)
 def test_of_two_citations_the_one_written_again_after_the_merge_is_the_authors_and_the_other_is_stale(world, shape, renamed):
     # refs: ADR-5.2, ADR-6.2

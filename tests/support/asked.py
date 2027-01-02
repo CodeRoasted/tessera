@@ -25,6 +25,12 @@ def no_record(key: str, item: str, *, listed: bool = False, refused: bool = True
     return f"; if it is no record of {key}: {exclusion(key, item, listed=listed, refused=refused)}"
 
 
+def may_be(entry: str, key: str, path: str, item: str, *, listed: bool = False) -> str:
+    """The line of a file that is `entry`'s document by the record, at a name that no Entry has had (ADR-5.2)."""
+    return (f"if it is {entry}: tessr relink {entry} {path}; if it is a new document: give it a title of its own, then: "
+            f"tessr adopt {path} --plan{no_record(key, item, listed=listed)}")
+
+
 def told(answer: dict) -> list[tuple[str, str]]:
     """Each file that `check --json` tells has no number: its location and its line."""
     return [(item["path"], item["next"]) for item in answer.get("unregistered", [])]

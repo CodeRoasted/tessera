@@ -15,7 +15,7 @@ import pytest
 from support.oldnotes import CAP, Notes, doc
 from tessr.foundation.errors import TesseraError
 
-NAMES = ("a", "b", "c", "d")
+NAMES = ("a", "b", "c", "d", "e", "f", "g")
 SIZES = {"a": 600, "b": 500, "c": 550}
 OVER = 900
 ACTS = ("adopt", "move", "move", "edit", "delete", "copy", "relink", "retire", "draft", "sync", "sync", "validate",
@@ -33,6 +33,8 @@ class Drawn(Notes):
         self.draw = random.Random(seed)
         self.takes = 0
         self.told: list[str] = []
+        self.had: dict[str, set[int]] = {name: set() for name in NAMES}
+        """The Entries that have had each name: none is given to another (ADR-5.2)."""
         super().__init__(world, {name: doc(f"start{name}", size) for name, size in SIZES.items()})
         for name in self.draw.sample(tuple(SIZES), self.draw.randint(1, 2)):
             self.adopt(name)
@@ -62,13 +64,18 @@ class Drawn(Notes):
         drafted, numbered = set(self.drafts()), set(self.bound().values())
         loose = [name for name in here if self.at(name) not in drafted | numbered]
         name = self.draw.choice(here) if here else None
-        if kind in ("adopt", "draft") and loose:
-            name = self.draw.choice(loose)
+        for number, path in self.bound().items():
+            self.had[path.rpartition("/")[2].removesuffix(".md")].add(number)
+        given = {path: number for number, path in self.bound().items()}
+        new = [each for each in loose if not self.had[each]]
+        if kind in ("adopt", "draft") and new:
+            name = self.draw.choice(new)
             if kind == "adopt":
                 self.service.adopt([self.at(name)], False)
             else:
                 self.service.adopt_provisional([self.at(name)], False)
-        elif kind in ("move", "copy") and free and name and self.at(name) not in drafted:
+        elif kind in ("move", "copy") and name and self.at(name) not in drafted and (
+                free := [each for each in free if self.had[each] <= {given.get(self.at(name))}]):
             to = self.draw.choice(free)
             if kind == "move":
                 self.git("mv", self.at(name), self.at(to))
@@ -81,7 +88,8 @@ class Drawn(Notes):
             (self.repo / self.at(name)).unlink()
         elif kind == "relink" and loose:
             unbound = sorted(self.numbers() - set(self.bound()))
-            if not unbound:
+            loose = [each for each in loose if self.had[each] <= {*unbound[:1]}]
+            if not unbound or not loose:
                 return False
             self.service.relink(f"NOTE-{unbound[0]}", self.at(name := self.draw.choice(loose)))
         elif kind == "retire" and self.bound():

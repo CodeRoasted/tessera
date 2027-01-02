@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from support.asked import exclusion, loosened, no_record, question, told
+from support.asked import may_be, exclusion, loosened, no_record, question, told
 from support.caused import ignoring, item
 from support.fixing import offered
 from support.check import (FIXTURE, NEXT_FETCH, TOKENS_REGISTRIES, located, offline, shim, stale_clone, stamp_block,
@@ -525,11 +525,9 @@ def test_a_moved_and_edited_entry_offers_relink_and_retire(world):
             "to restore it: put docs/dec/DEC-3.md back; to bind it to another file: tessr relink DEC-3 docs/dec/moved.md; "
             "to end it, drafted, if it is superseded: tessr retire DEC-3 --by <its successor>; if it is withdrawn for "
             "good: tessr retire DEC-3 --force",
+        ("E-ENTRY-UNREGISTERED", "docs/dec/moved.md"): may_be("DEC-3", "dec", "docs/dec/moved.md", "moved.md"),
     }, result.out
-    assert told(result.json()) == [
-        ("docs/dec/moved.md",
-         "if it is that entry: tessr relink DEC-3 docs/dec/moved.md; if it is a new document: tessr adopt "
-         "docs/dec/moved.md --plan" + no_record("dec", "moved.md", refused=False))], result.out
+    assert told(result.json()) == [], "a file with a claim on a number is never told alone"
 
 
 def test_a_deleted_entry_offers_retire(world):
@@ -592,8 +590,7 @@ def test_a_new_file_beside_one_unbound_entry_is_never_told_to_relink_alone(world
     world.commit_all(repo, "SPEC-9 unbound; a new file and a file stating 9")
     found = nexts(check(world, repo, "--tree", "HEAD", "--json"))
     assert {location: text for (code, location), text in found.items() if code == "E-ENTRY-UNREGISTERED"} == {
-        "docs/spec/limits.md": "if it is that entry: tessr relink SPEC-9 docs/spec/limits.md; if it is a new document: "
-                               "tessr adopt docs/spec/limits.md --plan" + no_record("spec", "limits.md"),
+        "docs/spec/limits.md": may_be("SPEC-9", "spec", "docs/spec/limits.md", "limits.md"),
         "docs/spec/SPEC-9-limits.md": "tessr relink SPEC-9 docs/spec/SPEC-9-limits.md"}, found
 
 

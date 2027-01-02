@@ -67,7 +67,7 @@ def test_a_link_of_a_branch_written_before_the_move_is_dead_once_merged_and_neve
     names.holds({"old": PAGE})
     assert (UNREGISTERED, at("old")) in findings(names), "green, the link would lead to the page"
     if fate == "renamed":
-        Author(names, {5: "cache", 6: "other"}).answer(next(e for e in names.errors() if e["location"] == at("old")))
+        Author(names, {5: "cache", 6: "other"}).until_green(but=lambda error: error["location"].startswith("docs/late.md"))
         assert [error["location"].split(":")[0] for error in names.errors()] == ["docs/late.md"]
 
 
@@ -139,6 +139,34 @@ def test_a_name_had_on_a_branch_alone_is_free(world):
     names.holds({"b": PAGE})
     names.run(f"tessr adopt {at('b')} --plan")
     assert names.errors() == []
+
+
+@pytest.mark.parametrize("main_held_it", [False, True], ids=["a branch given up", "main held a file there"])
+def test_a_name_that_the_ledger_recorded_is_free_where_main_never_held_a_file_there(world, main_held_it):
+    # refs: AC-draft-90a03e-1, ADR-5.2
+    """The owner has not confirmed this way yet. DEC-5 was recorded at `fresh.md` from a branch, then is again at `old.md`."""
+    names = Names(world)
+    names.renamed([("old", "fresh")])
+    names.append("fresh")
+    names.git("add", "-A")
+    before = names.git("rev-parse", "main").strip()
+    landed(names, lambda: names.run(relink(5, "fresh")), recorded=True)
+    if main_held_it:
+        names.on_main(lambda: names.holds({"fresh": None, "old": names.text("fresh")}))
+    else:
+        names.git("branch", "-q", "-f", "main", before)
+        names.git("checkout", "-q", "-B", "work", "main")
+        names.append("old", "\nSince.\n")
+    names.run(relink(5, "old"))
+    landed(names, lambda: None, recorded=True)
+    assert names.ends(5)["DEC-5"][0] == at("old")
+    names.holds({"fresh": PAGE})
+    if main_held_it:
+        assert findings(names) == {(UNREGISTERED, at("fresh")): name_line("fresh")}
+        assert names.refusal(lambda: names.service.adopt([at("fresh")], False))["code"] == "E-ADOPT-KNOWN"
+    else:
+        names.run(f"tessr adopt {at('fresh')}")
+        assert names.errors() == []
 
 
 # -- the Entry comes back ------------------------------------------------------------------------------------------------

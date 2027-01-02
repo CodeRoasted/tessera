@@ -48,11 +48,13 @@ def test_ac74_a_file_an_earlier_commit_moved_moved_again_and_rewritten_is_refuse
 # -- a line of the Moves file taken back -------------------------------------------------------------------------
 
 def test_ac74_a_relink_line_taken_back_is_refused(world):
+    """On its branch. Once the line has landed, `main` itself says where the document is."""
     repo = landed(world)
+    world.git(repo, "checkout", "-q", "-b", "topic")
     write(repo, {REC_1: None, MOVED: "# One\n\nRewritten from end to end.\n"})
     assert world.tessr(repo, "relink", "REC-1", MOVED).code == 0
     committed(world, repo, {}, "the move and the line that states it")
-    alone(world, repo, {MOVES: None}, [("E-ENTRY-UNBOUND", REC_1)])
+    alone(world, repo, {MOVES: None}, [("E-ENTRY-UNBOUND", REC_1), ("E-ENTRY-UNREGISTERED", MOVED)])
 
 
 def test_ac74_a_confirm_line_taken_back_is_refused(world):

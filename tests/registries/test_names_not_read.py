@@ -53,8 +53,8 @@ def test_moved_and_edited_the_question_is_at_the_entrys_own_place(names, at_old)
     ran = names.world.tessr(names.repo, "relink", "DEC-5", at("fresh"))
     assert ran.code == 0, ran.err
     names.git("add", "-A")
-    [(key, (_, line))] = told(names).items()  # the criterion says the name line, and the table the second row: DEC-5 is not settled
-    assert key == (UNREGISTERED, at("old")) and RENAME in line, line
+    [(key, (_, line))] = told(names).items()
+    assert key == (UNREGISTERED, at("old")) and line.startswith("if it is DEC-5: ") and RENAME in line, line
 
 
 def test_edited_beside_a_new_page_the_line_to_its_own_place_answers_and_sync_deletes_it(names):
@@ -75,12 +75,28 @@ def test_edited_beside_a_new_page_the_line_to_its_own_place_answers_and_sync_del
 
 
 def test_a_copy_of_another_document_over_its_place_is_not_offered_to_it(names):
-    # refs: AC-draft-495df9-2
-    """The record gives the file to DEC-6, whose own file stands, so the line does not say `if it is DEC-5's document`."""
+    # refs: AC-draft-495df9-1, AC-draft-495df9-2
+    """The record gives the file to DEC-6, so `relink` would refuse DEC-5 there."""
     names.holds({"old": document(6), "fresh": edited()})
-    _, line = told(names)[UNBOUND, at("old")]
-    assert relink(5, "old") not in line, line
-    assert "tessr relink DEC-5 <its file>" in line, line
+    commit = names.git("rev-parse", "main")[:12]
+    message, line = told(names)[UNBOUND, at("old")]
+    assert message.endswith(f"the version of DEC-5 at {commit} was not read"), message
+    assert line == (f"if DEC-5's document is in another file: tessr relink DEC-5 <its file>; if it is in none: put {at('old')} back "
+                    f"as {commit} holds it")
+    names.git("add", "-A")
+    ran = names.world.tessr(names.repo, "relink", "DEC-5", at("fresh"))
+    assert ran.code == 0, ran.err
+    names.git("add", "-A")
+    assert UNBOUND not in {code for code, _ in told(names)}
+
+
+def test_a_document_put_back_over_the_copy_of_another_ends_the_question(names):
+    # refs: AC-draft-495df9-1
+    names.holds({"old": document(6), "beside": new_text("Arrivals")})
+    commit = names.git("rev-parse", "main")[:12]
+    assert told(names)[UNBOUND, at("old")][1].endswith(f"if it is in none: put {at('old')} back as {commit} holds it")
+    names.git("checkout", commit, "--", at("old"))
+    assert {key for key in told(names)} == {(UNREGISTERED, at("beside"))}
 
 
 def test_the_judged_trees_own_file_that_fails_is_said_at_it_and_never_passes(world):
