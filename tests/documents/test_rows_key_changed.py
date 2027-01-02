@@ -1,0 +1,127 @@
+"""A change of Row form that gives a number to another row is refused at the row (ADR-8.2, *A form change is judged*): a table keyed by
+the words of a row, whose column `Id` states what its author likes, then keyed by that column."""
+
+from __future__ import annotations
+
+from itertools import product
+from pathlib import Path
+
+import pytest
+
+from support.keptmeaning import land
+from support.landedrepo import commit, errors, landed, write
+from support.world import local_repo_with
+
+NAMES = ("Alpha", "Beta")
+"""The rows that the Ledger gave the numbers 1 and 2."""
+TABLES = [[(f"{{}}-{stated}" if stated else "", name) for stated, name in zip(ids, order)]
+          for order in (NAMES, NAMES[::-1]) for ids in product((1, 2, 3, 0), repeat=2)]
+BY_WORDS, BY_ID = 'column = "Name"\nkey = "text"\n', 'column = "Id"\nkey = "id"\ntitle_column = "Name"\n'
+
+
+def registry(key: str, prefix: str, rows: str) -> str:
+    return (f'\n[registries.{key}]\nprefix = "{prefix}"\ntitle = "{key}"\ncounter_start = 1\n\n[registries.{key}.storage]\n'
+            f'kind = "file"\npath = "docs/{key}.md"\n\n[registries.{key}.rows]\non = "table"\n{rows}')
+
+
+def table(rows: list[tuple[str, str]]) -> str:
+    return "# Coins\n\n| Id | Name |\n|---|---|\n" + "".join(f"| {stated} | {name} |\n" for stated, name in rows)
+
+
+def test_each_row_of_every_small_table_that_states_another_number_is_told_its_own(world):
+    # refs: AC-draft-bcc7b7-8
+    """Every table of the two rows, in either order, each stating 1, 2, 3 or no number: a File registry each, in one repository.
+    Its rows are adopted in the order of `NAMES`, so that the Ledger numbers them so, then take their places."""
+    head = 'schema = 15\n\n[project]\nname = "tables"\n'
+    prefixes = {f"docs/t{at}.md": f"T{at}X" for at in range(len(TABLES))}
+    held = {file: [(stated.format(prefix), name) for stated, name in rows] for rows, (file, prefix) in zip(TABLES, prefixes.items())}
+
+    def configured(rows: str) -> str:
+        return head + "".join(registry(Path(file).stem, prefix, rows) for file, prefix in prefixes.items())
+
+    def judged() -> tuple[dict[tuple[str, int], str], set[str]]:
+        """What each row is told to write, by its file and its place, and the files with any finding."""
+        found = world.tessr(repo, "check", "--json").json()["errors"]
+        told = {}
+        for error in found:
+            if error["next"].startswith("write ") and error["next"].endswith(" in this row"):
+                file, line, column = error["location"].split(":")
+                assert (error["code"], column) == ("E-ENTRY-UNBOUND", "3"), error
+                told[file, int(line) - 5] = error["next"].split()[1]
+        return told, {error["location"].partition(".md")[0] + ".md" for error in found}
+    repo = local_repo_with(world, {file: table([("", name) for name in NAMES]) for file in held}, configured(BY_WORDS), adopt=tuple(held))
+    write(repo, {file: table(rows) for file, rows in held.items()})
+    world.commit_all(repo, "the rows, with the ids of their author")
+    world.write_config(repo, configured(BY_ID), remote="")
+    own = {(file, place): f"{prefixes[file]}-{NAMES.index(name) + 1}" for file, rows in held.items() for place, (_, name) in enumerate(rows)}
+    wrong = {(file, place): own[file, place] for file, rows in held.items() for place, (stated, _) in enumerate(rows)
+             if stated not in ("", own[file, place]) and stated not in dict(rows[:place])}  # the second of two alike is E-FORM-ROWS
+    told, refused = judged()
+    assert told == wrong
+    assert refused == {file for (file, place), number in own.items() if held[file][place][0] != number}
+    while told:  # the second of two rows alike is told once the first is written
+        for (file, place), number in told.items():
+            assert number == own[file, place], (file, place)
+            held[file][place] = (number, held[file][place][1])
+        write(repo, {file: table(rows) for file, rows in held.items()})
+        told, refused = judged()
+    assert (told, refused) == ({}, {file for (file, place), number in own.items() if held[file][place][0] != number})
+
+
+COINS = "docs/coins.md"
+HEAD = 'schema = 15\n\n[project]\nname = "coins"\n\n[allocator]\nremote = "origin"\n'
+
+
+def rekeyed(world, *stated: int) -> Path:
+    """`coins`, its rows `Alpha`, `Beta` and any others numbered by the Ledger for the first two, each with an id that its author
+    wrote, landed; on the branch `work`, its key is the id, not committed."""
+    rows = [(f"COIN-{number}", name) for number, name in zip(stated, (*NAMES, "Gamma"))]
+    repo = landed(world, {COINS: table(rows[:2])}, HEAD + registry("coins", "COIN", BY_WORDS))
+    adopted = world.tessr(repo, "adopt", COINS)
+    assert adopted.code == 0, adopted.out + adopted.err
+    world.git(repo, "switch", "-q", "-c", "work")
+    write(repo, {COINS: table(rows), ".tessera/registries.toml": HEAD + registry("coins", "COIN", BY_ID)})
+    return repo
+
+
+@pytest.mark.parametrize("how", ["merge", "squash", "rebase"])
+def test_a_key_changed_to_the_ids_exchanges_no_numbers_and_its_way_out_lands(world, how):
+    # refs: AC-draft-bcc7b7-8
+    repo = rekeyed(world, 2, 1)
+    checked = world.tessr(repo, "check")
+    assert checked.code == 1 and "tessr relink" not in checked.err and "E-ENTRY-UNREGISTERED" not in checked.err, checked.err
+    found = world.tessr(repo, "check", "--json").json()["errors"]
+    words = "docs/coins.md:{}:3: this row is COIN-{}, as its Ledger records it (#{}), and states COIN-{} under the Row form this tree declares"
+    assert [(error["code"], f"{error['location']}: {error['message']}", error["next"]) for error in found] == [
+        ("E-ENTRY-UNBOUND", words.format(5, 1, "alpha", 2), "write COIN-1 in this row"),
+        ("E-ENTRY-UNBOUND", words.format(6, 2, "beta", 1), "write COIN-2 in this row")]
+    refused = commit(world, repo, "the key is the id")
+    assert refused.returncode == 1 and "E-ENTRY-UNBOUND" in refused.stdout, refused.stdout
+    write(repo, {COINS: table([("COIN-1", "Alpha"), ("COIN-2", "Beta")])})
+    assert errors(world, repo) == []
+    done = commit(world, repo, "the key is the id")
+    assert done.returncode == 0, done.stdout
+    land(world, repo, how)
+    world.git(repo, "push", "-q", "origin", "main")
+    synced = world.tessr(repo, "sync")
+    assert synced.code == 0 and errors(world, repo) == [], synced.out + synced.err
+    recorded = world.ledger_file(repo, "refs/tessera/fetched/origin/coins", "entries")
+    for number, name in enumerate(NAMES, 1):
+        told = world.tessr(repo, "brief", f"COIN-{number}")
+        assert told.code == 0 and name in told.out and f"\t#COIN-{number}" in recorded, told.out + recorded
+
+
+@pytest.mark.parametrize("stated", [(1, 2), (1, 2, 3)], ids=["the two rows", "a new row beside them"])
+def test_a_key_changed_to_ids_that_agree_asks_nothing_of_the_rows_it_numbered(world, stated):
+    # refs: AC-draft-bcc7b7-8
+    assert errors(world, rekeyed(world, *stated)) == []
+
+
+def test_a_brief_of_a_row_that_states_another_number_says_what_the_check_says(world):
+    # refs: AC-draft-bcc7b7-8
+    """It offers no relink: relinked to the key that the row states, the number would pass to the other row."""
+    repo = rekeyed(world, 2, 1)
+    for number in (1, 2):
+        answer = world.tessr(repo, "brief", f"COIN-{number}")
+        assert answer.code == 1, answer.out
+        assert f"write COIN-{number} in this row" in answer.err and "relink" not in answer.err, answer.err

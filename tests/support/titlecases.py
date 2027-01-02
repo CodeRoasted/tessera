@@ -5,7 +5,7 @@ unless `S.address` says another."""
 from __future__ import annotations
 
 from collections.abc import Iterator
-from itertools import combinations, permutations, product
+from itertools import combinations, count, permutations, product
 from typing import NamedTuple
 
 from support.meanings import OUT
@@ -14,7 +14,8 @@ from support.meanings import OUT
 class S(NamedTuple):
     title: str
     text: str
-    address: int
+    address: int | None
+    """None: the form gives the heading none."""
 
 
 class A(NamedTuple):
@@ -37,7 +38,7 @@ def pages(titles: tuple[str, ...], texts: tuple[str, ...], sections: int) -> lis
 
 
 LINES = tuple(A(*line) for line in product((1, 2), "AB", (1, 2), "AB"))
-LEAVING = tuple(A(at, title, to, "") for at, title, to in product((1, 2), "AB", OUT))
+LEAVING = tuple(A(at, title, *to) for at, title, to in product((1, 2), "AB", ((OUT[0], ""), (OUT[1], "A"), (OUT[1], "B"), (OUT[2], ""))))
 TINY = pages(("A", "B"), ("x",), 2)
 
 
@@ -59,9 +60,9 @@ def next_place(old: tuple[S, ...], new: tuple[S, ...], k: int) -> int | None:
     return None
 
 
-def shared(page: tuple[S, ...], k: int) -> bool:
-    """Whether another section has the Address of the section at place `k`."""
-    return sum(one.address == page[k].address for one in page) > 1
+def unread(page: tuple[S, ...], k: int) -> bool:
+    """Whether no Address leads to the section at place `k` alone: it has none, or another section has the same."""
+    return page[k].address is None or sum(one.address == page[k].address for one in page) > 1
 
 
 def said(versions: list[V], k: int | None, number: int = 1) -> tuple:
@@ -69,7 +70,7 @@ def said(versions: list[V], k: int | None, number: int = 1) -> tuple:
     Citation of `number`."""
     first = versions[0].page
     if len(versions) == 1:
-        return ("asks", 0, k) if k is None or shared(first, k) else ("stands", k)
+        return ("asks", 0, k) if k is None or unread(first, k) else ("stands", k)
 
     def rest(n: int, at: int) -> tuple:
         word, *more = said(versions[n:], at)
@@ -87,11 +88,11 @@ def said(versions: list[V], k: int | None, number: int = 1) -> tuple:
     def chained(node: tuple, lines: frozenset[A]) -> set[tuple]:
         return {end for line in lines if line[:2] == node for end in {line[2:]} | chained(line[2:], lines - {line})}
 
-    def place(n: int, end: tuple) -> int | str | None:
+    def place(n: int, end: tuple) -> int | tuple | None:
         """An Address and the title held there, as a place of version `n`; a target out of the page as it is."""
         to, title = end
         if to in OUT:
-            return to
+            return end
         held = [at for at, one in enumerate(versions[n].page) if one.title == title]
         return held[0] if len(held) == 1 and versions[n].page[held[0]].address == to else None
     for n in range(1, len(versions)):
@@ -102,7 +103,7 @@ def said(versions: list[V], k: int | None, number: int = 1) -> tuple:
         found -= {None}
         if len(found) == 1:
             [end] = found
-            return ("left", end) if end in OUT else rest(n, end)
+            return ("left", *end) if isinstance(end, tuple) else rest(n, end)
     return "asks", 0, k
 
 
@@ -133,7 +134,34 @@ def leaving() -> Iterator[tuple[list[V], int]]:
         for k in range(len(p)):
             for one in LEAVING:
                 yield [V(p), V(q, (one,))], k
-                yield from (([V(p), V(q, (one, other))], k) for other in (*LINES, *LEAVING) if other != one)
+                yield from (([V(p), V(q, (one, other))], k) for other in (*LINES, *LEAVING)
+                            if other != one and (other.at, other.title, other.to) != (one.at, one.title, one.to))
+
+
+def bare(titles: str, texts: str, headings: int) -> Iterator[tuple[S, ...]]:
+    """Each page of `headings` headings at most, each with an Address, its number among those that have one, or with none."""
+    for size in range(headings + 1):
+        for held in product(tuple(product(titles, texts, (True, False))), repeat=size):
+            numbers = count(1)
+            yield tuple(S(title, text, next(numbers) if labelled else None) for title, text, labelled in held)
+
+
+def unlabelled() -> Iterator[tuple[list[V], int]]:
+    """Two versions of three headings at most, from each heading that has an Address; two versions, the second with one answer;
+    then three versions, and four, of fewer headings."""
+    def whole(*pages: tuple[S, ...]) -> Iterator[tuple[list[V], int]]:
+        yield from (([V(page) for page in pages], k) for k, one in enumerate(pages[0]) if one.address is not None)
+    for pages in product(tuple(bare("AB", "xy", 2)), tuple(bare("AB", "xy", 3))):
+        yield from whole(*pages)
+        yield from whole(*pages[::-1]) if len(pages[1]) == 3 else ()
+    small = tuple(bare("AB", "x", 2))
+    for p, q in product(small, repeat=2):
+        for versions, k in whole(p, q):
+            yield from (([versions[0], V(q, (line,))], k) for line in (*LINES, *LEAVING))
+    for pages in product(small, repeat=3):
+        yield from whole(*pages)
+    for pages in product(tuple(bare("AB", "x", 1)), *[small] * 2, tuple(bare("AB", "x", 1))):
+        yield from whole(*pages)
 
 
 def sharing() -> Iterator[tuple[list[V], int]]:
