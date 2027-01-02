@@ -149,7 +149,7 @@ def test_the_line_works_from_a_linked_worktree(world):
     repo, linked = clone_of_git(world, remote, "partial", "--filter=tree:0"), world.root / "linked"
     world.git(repo, "worktree", "add", "-q", "-b", "beside", str(linked))
     world.clones.append(linked)
-    (linked / "own.txt").write_text("its own\n")
+    write_lf(linked / "own.txt", "its own\n")
     world.git(linked, "add", "own.txt")
     world.git(linked, "commit", "-q", "--no-verify", "-m", "of the worktree")
     moved_on(world, author)
@@ -173,7 +173,7 @@ def test_of_two_remotes_with_a_filter_each_is_named_in_its_turn(world, gone):
     hub = world.root / "hub.git"
     world.git(world.root, "clone", "-q", "--bare", str(remote), str(hub))
     world.git(hub, "config", "uploadpack.allowFilter", "true")
-    (author / "of-the-hub.txt").write_text("of the hub alone\n")
+    write_lf(author / "of-the-hub.txt", "of the hub alone\n")
     world.git(author, "checkout", "-q", "--detach")
     world.git(author, "add", "of-the-hub.txt")
     world.git(author, "commit", "-q", "--no-verify", "-m", "of the hub")

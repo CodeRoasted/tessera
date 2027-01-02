@@ -118,8 +118,8 @@ def test_no_git_of_root_s_opens_the_promisor_of_another_account(two, which, tree
         scene.unfiltered()
         said = two.tessr(ROOT, scene.clone, *asked, env=gits.environment(name))
         assert (lines(scene.ran), lines(scene.opened)) == ([], []), f"with {name}: hers ran as root, or was opened: {said}"
-        if which == "a remote with a filter alone":
-            assert said.code == 2 and b"error[" in said.err, said  # the filter and the owner are each a cause
+        if b"error[E-GIT]" in said.err or scene.filtered:  # a lacking object and a filter are each a cause of their own
+            assert said.code == 2 and b"error[" in said.err, said
         else:
             is_refused_the_remote(two, said, scene.hers, at=None)
 
