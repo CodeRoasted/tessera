@@ -24,3 +24,4 @@ confirm	RUL-169.1	**Debt is held per file.** The owner answers per folder; the a
 confirm	RUL-169.3	**A file's debt is counted from the commit that first made it debt**; nothing resets that count.	**A file's debt is what it holds now**; no count of its past is kept.	e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
 confirm	UGD-7.1.19	An absent Ledger judged as its initialisation	An absent Ledger judged as its initialisation	b2dff86c87d6f976d85eed56989f4bb649c5d6cc
 confirm	UGD-7.1.19	An absent Ledger judged as its initialisation	An absent Ledger judged as its initialisation	e94e0adb3f38e174c75e0341adf449f6e9c54ee2
+confirm	UGD-9.3.7	Two files that shift or exchange their names	A file name that an Entry has had	645599178eb2326fc0216301b556ba716d7d0975

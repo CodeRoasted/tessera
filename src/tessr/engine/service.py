@@ -3047,7 +3047,7 @@ class Service:
         for key in named:
             registry = state.registries[key]
             judgement = judge(self.git, registry, heads[key], tree, self.index)
-            notices += [{"kind": "name", **adoption.name_notice(registry, judgement, path, stated)}
+            notices += [{"kind": "name", **adoption.name_notice(registry, judgement, path, stated, state.text)}
                         for path, stated in adoption.numbered_off_template(registry, judgement)]
         return notices
 

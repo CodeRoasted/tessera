@@ -4588,7 +4588,7 @@ def run(git: Git, index: DerivedIndex, tree_label: str, changed_only: bool, cach
         errors += found
         errors += [off_template_error(registry, state.text, judgements[key], path, stated)
                    for path, stated in off_template(registry, judgements[key])]
-        named_numbers += [name_notice(registry, judgements[key], path, stated) for path, stated in numbered_off_template(
+        named_numbers += [name_notice(registry, judgements[key], path, stated, state.text) for path, stated in numbered_off_template(
             registry, judgements[key],
             None if changed is None else [path for path in judgements[key].tree.files(registry.path) if path in changed])]
         if not adopted or hooked is not None and not hooked.issuperset(judgements[key].unregistered):

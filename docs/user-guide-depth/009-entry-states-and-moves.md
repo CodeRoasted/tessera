@@ -68,7 +68,7 @@ The first state that applies, in this order, is the Entry's: `retired`, `release
 | removed | the Ledger says `removed`. Either a Temporary registry's Entry was deleted from the tree's history (UGD-13), or your folder's history held the number and no longer held it when the Registry's Ledger was created (UGD-2) | A Citation of it resolves from a place its Registry's Cite-from policy admits. Under a Temporary registry's default that place is another task. A Registry of any other kind that declares no policy admits no place (UG-14.4). In a record file (`citations.history`, UGD-15) the Citation is listed and is never a finding. From anywhere else it is refused `E-CITE-REMOVED`, naming the commit that removed the Entry. `tessr resolve` refuses it `E-RESOLVE-REMOVED`, and `tessr brief` prints its last text. |
 | bound | the file or row the Ledger records exists and holds the Entry's document, whatever its content (section 1.3) | It resolves. An edit in place keeps it bound. |
 | followed | the recorded file is gone, and git proves a move to a path in the tree (sections 3 and 4) | It resolves at the new path. |
-| relinked | the recorded file or row is not in the tree, or its name changed hands (section 3.7), and the tree's Moves file relinks the Entry to a file or row the tree holds (UG-9.2) | It resolves there. `tessr sync` records the new path once the line is on your Default branch. |
+| relinked | the recorded file or row is not in the tree, or `check` asked which file is its document (section 3.8), and the tree's Moves file relinks the Entry to a file or row the tree holds (UG-9.2) | It resolves there. `tessr sync` records the new path once the line is on your Default branch. |
 | bound, other kind | the Registry changed its storage kind, and exactly one file or row states the Entry's number under the new declaration (UGD-16.2) | It resolves there, and `tessr sync` records the new place. A shallow clone cannot judge it until then (section 3.6). |
 | pending | the recorded file never existed in the tree's history | It was minted or adopted on a branch that has not landed here, or on the Default branch after your branch forked from it. It is not red, but a Citation of it is refused `E-CITE-PENDING` until it lands. When the Default branch holds it, run `git merge origin/main`. If its branch was abandoned, relink the Entry to its file in this tree (UG-9.2). |
 | unbound | no other state applies: the file is gone, or it was moved and edited in one step | Red until you decide. Restore the file, retire the Entry (UG-9.4), or tie the new file to it with `tessr relink` (UG-9.2), on any branch. |
@@ -294,7 +294,7 @@ git add docs && git commit -q -m "Postgres 17 (#4)" && git push -q origin main
 $ git pull -q
 $ tessr check --tree default  # exits 1
 2 findings in 2 files
-tessr: error[E-ENTRY-UNREGISTERED]: docs/decisions/DEC-1-postgres.md: the file is a candidate of registry decisions and no ledger row resolves to it; expected every candidate an entry, found an unregistered file.
+tessr: error[E-ENTRY-UNREGISTERED]: docs/decisions/DEC-1-postgres.md: the file may be DEC-1's document: DEC-1 was "Use Postgres", and its file is gone; expected every candidate an entry, found an unregistered file.
   next: tessr relink DEC-1 docs/decisions/DEC-1-postgres.md
 tessr: error[E-ENTRY-UNBOUND]: docs/decisions/DEC-1-use-postgres.md: DEC-1 is unbound in the default tree: its file is gone, or was moved and edited in one step; expected the file docs/decisions/DEC-1-use-postgres.md, or an exact move of it, found no file git proves to be it.
   next: to restore it: put docs/decisions/DEC-1-use-postgres.md back; to bind it to another file: tessr relink DEC-1 docs/decisions/DEC-1-postgres.md; to end it, drafted, if it is superseded: tessr retire DEC-1 --by <its successor>; if it is withdrawn for good: tessr retire DEC-1 --force
@@ -350,82 +350,45 @@ In a shallow clone, under `policy.adopt_on_commit`, the commit hook withholds ea
 needs that history, with `(git cannot prove which entry it is: this clone is shallow)`. The check of that commit is
 refused anyway, `E-CHECK-SHALLOW` (UGD-7.3): commit from a full clone.
 
-### 3.7. Two files that shift or exchange their names
+### 3.7. A file name that an Entry has had
 
-`DEC-2`'s file takes a new name, and `DEC-1`'s file takes the one it left. Or two files, or more, exchange their names.
-`check` then refuses the entries whose documents moved, `E-ENTRY-UNBOUND`, and says where each document stands now.
+A file name that an Entry has had is never given to another Entry. A link to `other.md` means the same document for
+ever, or leads to nothing. An Entry may leave its name, and may come back to it. A retired Entry keeps its names.
 
-- **After a shift,** the `next:` of each is the `tessr relink` that ties its number to its own document. Run both lines,
-  and commit `.tessera/moves` with the files. The branch lands like any other, and a Citation of a section follows its
-  document.
-- **After an exchange,** the `next:` is a choice, because two files whose names changed and two files whose texts were
-  rewritten can look the same:
-  - if the files changed names, run its `tessr relink`, then the one that `check` prints for the other file;
-  - if each number is right where it stands, give each of the files it names a new title, in one commit. Past 20 files,
-    it says `the files that changed names`, and each finding names its own.
+Each Entry is judged at its own place: the file that its `relink` line names, else the file where main has it, else the
+one where git's exact moves have it. What another file holds changes nothing for an Entry whose own file is right.
+
+`check` refuses each file that breaks the rule, and its `next:` says what to do with it:
+
+- **`E-ENTRY-NAME`: the file holds the document of `DEC-1` at a name that `DEC-2` has had.** You gave one file the name
+  of another, or two files exchanged their names. If you renamed the file, give it a new name. If you wrote the text there,
+  give it a title of its own. Two files that exchanged their names each have the finding, and each takes a new name.
+- **`E-ENTRY-UNREGISTERED`, the message ending `; DEC-2 has had this name`.** A new page stands at a name that `DEC-2`
+  left. If it is a record, rename it, then adopt it. If it only says where the document went, list it in `exclude`, and
+  the old links still serve their reader.
+- **`E-ENTRY-UNREGISTERED`, `the file may be DEC-2's document`.** See section 3.8.
+- **`E-ENTRY-NAME` with `rename <path> to <name>`.** The name states another number than the Entry's, or the template
+  does not name it. Rename the file as the line says.
+
+`tessr mint`, `tessr adopt`, `tessr relink` and `tessr registry move` keep the same rule: each refuses to give such a name,
+and writes nothing.
 
 You may also meet one of these:
 
-- **You edited the files too.** That is fine if you kept their titles. `check` knows a document by a text that the
-  Ledger recorded, else by its title. Change both, and the number can name the other document. So exchange, run the
-  lines, and retitle in a later pull request.
-- **You ran one line, and `check` is still red.** Each Entry whose document moved needs its line.
-- **A new text stands at `DEC-1`'s old name.** `check` cannot tell a new document from `DEC-1` rewritten, and asks. If
-  it is a new document, give it another name, and the two lines hold. If it is `DEC-1` rewritten, its old text is what
-  stands at `DEC-2`'s name: give that file another name.
-- **The `next:` is a `git mv`, or several on one line.** No line of `.tessera/moves` can say this change, so the line
-  puts the names back, and the message says why. A file's name can state another number, one of the entries can be
-  retired, or the Registry can be temporary. Your edits stay in the files.
-- **One file was renamed over another,** as `git mv old.md other.md` does. If the text is `DEC-2`'s new version, run the
-  `tessr retire DEC-1 --by DEC-2` it prints. If it was a mistake, or if `DEC-1` replaces `DEC-2`, run its `git mv`.
-  `check` then refuses `DEC-2`, and its `next:` restores the file, or retires `DEC-2` by `DEC-1`. If the rename is
-  already on main, main has lost `DEC-2`'s text: find the rename with `git log -1 origin/main -- <DEC-2's path>`, and
-  take the text from the commit before it, `git checkout <the rename's commit>^ -- <DEC-2's path>`.
-- **The `next:` is `git merge origin/main`.** Main already holds the change of names, and your branch is behind. On a
-  release branch that never merges main, take the files alone: `git checkout origin/main -- <their paths on main>`, and
-  `git rm` the file that a shift left behind. That `git checkout` takes main's files whole: commit your own edits of
-  them first.
-- **Main is red, and the message says that main holds this change.** Two files exchanged or shifted their names in the
-  past, and no line said so, so each number may have passed to another document. An upgrade can show it for the first
-  time. You need not have made the change. Open the files that the message names, and see which document each Citation
-  means. On a branch, run the `tessr relink` lines to give each number back to the document it was given to. Or, after
-  an exchange, give each file a new title to keep the numbers where they stand. `check` can then ask you to confirm the
-  Citations of their sections. Land the branch, and main is green.
-- **You undo an exchange that landed with its lines.** Exchange the two files again and answer as for the first one. The
-  line you write can be one that an older branch still holds, and it counts all the same.
+- **The `next:` is `merge origin/main`.** Main changed, moved or deleted that file after your branch left it. Merge, then
+  check again. On a release branch that never merges main, take main's files alone, as the line says.
+- **The `next:` asks whether `DEC-1`'s file is its document, and the message ends `was not read`.** A reader fails on
+  main's version of the file, so its title is not known. Run the `tessr relink` that is true.
+- **Main is red after an upgrade.** An earlier version let two files exchange their names. Answer on a branch as above,
+  and land it. An exchange that `tessr sync` recorded stands: each number has its new name. `check` can then ask you to
+  confirm a Citation that was written before it.
 - **`check` prints `notice[moves]: .tessera/moves:<line> puts DEC-1 at <path>, where the Ledger had it before`.** The
-  line is an old one: `DEC-1`'s document is elsewhere now. It counts for nothing, and `tessr sync` deletes it. If you
-  wrote it because the document did go back there, `check` did not know it by its text or its title: run `git mv <path>
-  <a new name>`, then `tessr relink DEC-1 <the new name>`.
-- **`check` prints `notice[moves]: .tessera/moves:<line> and .tessera/moves:<line> take DEC-1 to <path> and DEC-2 to
-  <path>, where the Ledger had them before`.** The lines answer for this exchange, and they can be those of an earlier
-  one. If you wrote them now, there is nothing to do. If not, delete them: `check` then asks which of the two you mean.
-- **A file takes another Entry's title.** You copied `DEC-1`'s page over `DEC-2`'s, or you exchanged their two titles.
-  `check` passes, and prints `notice[title]: DEC-2 was "<its title>" on origin/main and is "<DEC-1's title>" here, the
-  title of DEC-1`. If you wanted another document, give it a number of its own. Once your branch has landed, nothing
-  tells it any more.
+  line is an old one: `DEC-1`'s document is elsewhere now. It counts for nothing, and `tessr sync` deletes it.
+- **A file takes another Entry's title.** `check` passes, and prints `notice[title]: DEC-2 was "<its title>" on
+  origin/main and is "<DEC-1's title>" here, the title of DEC-1`. If you wanted another document, give it a number of its
+  own. Once your branch has landed, nothing tells it any more.
 
-`check` cannot tell these cases, and each number can then name another document with no finding:
-
-- two files with the same text, two empty files for instance, or one document that a merge left at two paths: delete
-  one of the two before you exchange names;
-- two documents with one title, or with no title, that exchange names and are both edited;
-- a document with no title that you edited while two files shifted their names: `check` refuses its Entry, and can offer
-  it the wrong file. Open the file before you run the `tessr relink`;
-- an exchange that landed, after which one of the two files moved again and `tessr sync` recorded that move under
-  0.1.0.dev6 or earlier: the Ledger holds one text for two numbers, and main stays green. To look for one, run `git log
-  --name-status -- <the folder>`, find each commit that changed two files of the folder, and compare what they held
-  before it and after it;
-- a file renamed over another Entry's file, once it has landed. Or, on your branch too, a file with no title renamed
-  over another's while a new page with no title takes its old name: neither answer of the `next:` is right. Give the
-  renamed file a name of its own, and take the other one from main;
-- a new document written in the file of an Entry: it is an edit of that Entry;
-- a file that takes the name of a retired Entry, while a new text stands at its old name;
-- two files that exchange again while the lines of an earlier exchange are still there: `check` passes, and prints the
-  notice above;
-- files whose names change again while main is red for one of them: answer main's findings first;
-- a retired Entry's document that you adopted again, once it has exchanged names and landed with no check;
-- a document that main holds twice, as an archived copy, then renamed while a new text takes its name.
+A new document written in the file of an Entry is an edit of that Entry, and `check` does not ask about it.
 
 ### 3.8. A page rewritten, or a document renamed with a new text at its old name
 
@@ -433,7 +396,8 @@ Each leaves the same files: `DEC-2`'s file holds a new text, and an unregistered
 `DEC-2`. `DEC-2` stays with its file, and `check` asks at the other one:
 
 - it is `DEC-2`, moved: give the file at the old name another name, or delete it, then run the `tessr relink` it prints;
-- it is a new document, as the old text of a page you rewrote is: run its `tessr adopt`.
+- it is a new document, as the old text of a page you rewrote is: give it a title of its own, then run its `tessr adopt`;
+- it is no record: list it in `exclude`.
 
 You may have edited the renamed document too. `check` still asks if you kept its title and the new page has another. It
 also asks when the document has no title, or a new one, and stands at a name it had before: `the file may be DEC-2's

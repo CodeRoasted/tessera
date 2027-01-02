@@ -857,20 +857,21 @@ def numbered_off_template(registry: Registry, judgement: Judgement,
     return out
 
 
-def name_notice(registry: Registry, judgement: Judgement, path: str, stated: OffTemplate) -> dict[str, Any]:
+def name_notice(registry: Registry, judgement: Judgement, path: str, stated: OffTemplate, config: str) -> dict[str, Any]:
     """One name notice (ADR-5.2): `{"path", "registry", "template", "target", "holder", "next"}`. Where the number
     `stated` is free, `holder` is null and the `next:` is the rename to `target`, then the adoption's plan there, since
     the file may be no record; where it is held, `holder` names its holder (`holder`), `target` is null, and the
-    `next:` is the rename to a path the owner chooses, `<new path>`, then the adoption's plan there."""
+    `next:` is the rename to a path the owner chooses, `<new path>`, then the adoption's plan there. Each ends with the
+    exclusion, as the configuration `config` writes it."""
     held = holder(registry, judgement, path, stated.number)
     target = _rendering(registry, judgement, path, stated)
-    tracked = in_index(judgement.tree, path)
-    return {"path": path, "registry": registry.key, "template": registry.template.source, "target": target,
-            "holder": held,
-            "next": f"rename it as {template_in_next(registry)} names a record, then adopt it under its new name"
-                    if not is_utf8(path) else _renamed_to(tracked, path, target) if target is not None else
-                    f"rename it as {template_in_next(registry)} names a record, then adopt it: {renaming(tracked, [path, NEW_PATH])} && "
-                    "tessr adopt <new path> --plan"}
+    if not is_utf8(path):
+        line = f"if it is a record of {key_in_next(registry.key)}: rename it as {template_in_next(registry)} names a record, then adopt it under its new name"
+    else:
+        to = f"{file_in_next(target)}, then: {adoption(target)}" if target is not None else \
+            f"{NEW_PATH}, as {template_in_next(registry)} names a record, then: tessr adopt {NEW_PATH} --plan"
+        line = f"if it is a record of {key_in_next(registry.key)}: rename it to {to}; if it is not: {exclusion.words_alone(config, registry, path)}"
+    return {"path": path, "registry": registry.key, "template": registry.template.source, "target": target, "holder": held, "next": line}
 
 
 def holder(registry: Registry, judgement: Judgement, path: str, number: int) -> dict[str, str | None] | None:

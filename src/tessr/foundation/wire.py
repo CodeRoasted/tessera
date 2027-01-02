@@ -559,7 +559,7 @@ ABOVE_VIEW_PLAN_AFTER = "still above after the fetch, tessr adopt claims it"
 `next:`, the fetch alone: a number still above after the fetch is claimed by `tessr adopt`."""
 
 
-NAME_NOTICE = "{path} starts with a number but {template} does not name it{held}; if it is a record"
+NAME_NOTICE = "{path} starts with a number but {template} does not name it{held}"
 """The name notice's head after `notice[name]: ` (ADR-5.2): a file of a `"named"` storage whose name starts with a
 number its template does not name, printed by `check`, the commit hook and `tessr status`, never a finding; `held` is
 empty where the number is free, else `name_holder`'s words."""

@@ -2230,7 +2230,7 @@ Six more groups are withheld:
 - Every candidate of a Registry whose `storage` table the staged configuration changes, as the Desired state or the
   staged configuration places it. An adoption grants for good, and `tessr adopt` waits for that change to land
   (`tessr help adopt`).
-- The moved document of an Entry, when two files shift or exchange their names.
+- A file whose name another Entry has had (UGD-9.3.7).
 - A file that can be the document of an Entry whose own file holds another text (UGD-9.3.8).
 - A file your branch did not create, that the Default branch changed since: merge that branch first (UGD-9.3.7).
 
@@ -2243,8 +2243,9 @@ the merge of the Default branch, or, for a name that holds a number, the choice 
 |---|---|---|
 | the Registry holds unbound entries | `withheld<TAB><path><TAB>(spec holds unbound SPEC-2, SPEC-3)` | `{"registry", "path", "unbound"}` |
 | the file of a retired Entry, moved | `withheld<TAB><path><TAB>(the file of SPEC-3, retired, moved from docs/spec/four.md)` | `{"registry", "path", "retired", "from"}` |
-| the file of an active Entry, moved in a shift or an exchange, or to another Registry's folder | `withheld<TAB><path><TAB>(the file of SPEC-3, moved from docs/spec/four.md)` | `{"registry", "path", "moved", "from"}` |
+| the file of an active Entry, moved to another Registry's folder | `withheld<TAB><path><TAB>(the file of SPEC-3, moved from docs/spec/four.md)` | `{"registry", "path", "moved", "from"}` |
 | the file can be the document of an Entry whose own file holds another text | `withheld<TAB><path><TAB>(it may be SPEC-3, whose file docs/spec/four.md holds another text)` | `{"registry", "path", "text", "file"}` |
+| another Entry has had the file's name | `withheld<TAB><path><TAB>(SPEC-3 has had this name)` | `{"registry", "path", "name"}` |
 | a file the branch did not create | `withheld<TAB><path><TAB>(main changed it since this branch forked)` | `{"registry", "path", "behind"}` |
 | another document stands at an Entry's place (UGD-9.1) | `withheld<TAB><path><TAB>(another document at the place of COIN-3)` | `{"registry", "path", "place"}` |
 | a shallow clone | `withheld<TAB><path><TAB>(git cannot prove which entry it is: this clone is shallow)` | `{"registry", "path", "unproven"}` |

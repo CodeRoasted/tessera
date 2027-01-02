@@ -18,12 +18,13 @@ from ..foundation.gitio import Git
 from ..foundation.landing import after_fetch
 from ..registries.adoption import served, storage_changes, unread_next
 from ..registries.entries import Judgement
+from ..registries.file_names import SAME_COMMIT
 from ..registries.index import DerivedIndex
 from ..registries.trees import CommitTree, Tree
 
 NAMED_AT_MOST = 3
 """The most files that one adoption names: more are named by their folder."""
-SAME_COMMIT = ", in the same commit"
+
 BESIDE_UNBOUND = ("if it is that entry: ", "if it is one of the unbound entries ")
 """How the choice of a file beside the unbound Entries of its Registry begins (ADR-26.2.24.7)."""
 

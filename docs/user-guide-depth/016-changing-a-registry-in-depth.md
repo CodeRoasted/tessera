@@ -129,8 +129,8 @@ Under `candidates = "named"` the file is no candidate. Two kinds of name still g
   ```
   $ tessr check
   ✓ 0 findings
-  tessr: notice[name]: docs/decisions/0019-use-redis.md starts with a number but dec-{n:03}-{title}.md does not name it; if it is a record
-    next: git mv docs/decisions/0019-use-redis.md docs/decisions/dec-019-use-redis.md && tessr adopt docs/decisions/dec-019-use-redis.md --plan
+  tessr: notice[name]: docs/decisions/0019-use-redis.md starts with a number but dec-{n:03}-{title}.md does not name it
+    next: if it is a record of decisions: rename it to docs/decisions/dec-019-use-redis.md, then: tessr adopt docs/decisions/dec-019-use-redis.md --plan; if it is not: add exclude = ["0019-use-redis.md"] under [registries.decisions.storage] in .tessera/registries.toml
   stamp: worktree fb1fe9f74efe, 1 path differs (34a2db9b7edd) · default branch fb1fe9f74efe · ledgers a94386881e9d
   ```
 
@@ -148,13 +148,14 @@ git add docs
 ```
 $ tessr check
 ✓ 0 findings
-tessr: notice[name]: docs/decisions/01-intro.md starts with a number but dec-{n:03}-{title}.md does not name it, and DEC-1 is docs/decisions/dec-001-use-postgres.md, so adopting it takes another number; if it is a record
-  next: rename it as dec-{n:03}-{title}.md names a record, then adopt it: git mv docs/decisions/01-intro.md <new path> && tessr adopt <new path> --plan
+tessr: notice[name]: docs/decisions/01-intro.md starts with a number but dec-{n:03}-{title}.md does not name it, and DEC-1 is docs/decisions/dec-001-use-postgres.md, so adopting it takes another number
+  next: if it is a record of decisions: rename it to <new path>, as dec-{n:03}-{title}.md names a record, then: tessr adopt <new path> --plan; if it is not: add exclude = ["01-intro.md"] under [registries.decisions.storage] in .tessera/registries.toml
 stamp: worktree fb1fe9f74efe, 1 path differs (6ba8fad06674) · default branch fb1fe9f74efe · ledgers a94386881e9d
 ```
 
 A page that is no record, such as `01-intro.md` here, stops the notice once `storage.exclude` names it. A year,
-`2024-notes.md`, gets none. `tessr adopt docs/decisions/0019-use-redis.md` is refused `E-ADOPT-OUTSIDE` with the same rename.
+`2024-notes.md`, gets none. `tessr adopt docs/decisions/0019-use-redis.md` is refused
+`E-ADOPT-OUTSIDE` with the same rename.
 
 #### 1.2.4. Step 4: a match
 

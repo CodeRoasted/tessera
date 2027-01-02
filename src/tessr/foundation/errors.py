@@ -510,14 +510,14 @@ CATALOG: dict[str, Code] = {
     "E-RELINK-STATE": Code(
         EXIT_REFUSED,
         (
-         "The Entry is neither unbound nor pending, and its number did not land in the file named, so there is "
+         "The Entry has a file, or has ended, and no finding asks whether the file named is its document, so there is "
          "nothing to relink."),
         "docs/user-guide/009-moving-replacing-ending.md#2-renaming-or-moving-a-file"),
     "E-RELINK-TARGET": Code(
         EXIT_REFUSED,
         (
-         "The relink's target is held by another Entry, excluded, in another Registry, or numbered by the "
-         "template with another number."),
+         "The relink's target is the document of another Entry, or has a name that another one has had, or is excluded, in "
+         "another Registry, or numbered by the template with another number."),
         "docs/user-guide/009-moving-replacing-ending.md#2-renaming-or-moving-a-file"),
     "E-RETIRE-STATE": Code(
         EXIT_REFUSED,
@@ -774,7 +774,8 @@ CATALOG: dict[str, Code] = {
     "E-ENTRY-NAME": Code(
         EXIT_REFUSED,
         (
-         "A bound file's name states another number than its Entry's id."),
+         "A file's name is one that another Entry has had, or states another number than its Entry's id. A name that an "
+         "Entry had is given to no other one, so each link keeps its meaning. Rename the file."),
         "docs/user-guide-depth/020-errors-by-code.md"),
     "E-ENTRY-UNREGISTERED": Code(
         EXIT_REFUSED,
