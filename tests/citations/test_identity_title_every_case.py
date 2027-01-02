@@ -66,13 +66,13 @@ def test_every_small_history_with_answers_ends_where_the_rule_says(first):
 
 
 def test_every_small_history_that_leaves_the_page_ends_where_the_rule_says():
-    # refs: AC-680, AC-draft-bcc7b7-7
+    # refs: AC-680, AC-690
     """What a line gives holds the title that it gives there: who reads the target can tell it from a section put there since."""
     assert agreed(small.leaving()) == 35_280
 
 
 def test_every_small_page_with_headings_of_no_address_leads_where_the_rule_says():
-    # refs: AC-draft-bcc7b7-4, AC-680
+    # refs: AC-688, AC-680
     """A title is counted over every heading. A section that ends at one with no Address is asked about, and one that has its
     Address back at a later version is not."""
     assert agreed(small.unlabelled()) == 120_288

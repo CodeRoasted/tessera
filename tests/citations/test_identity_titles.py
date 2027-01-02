@@ -575,7 +575,7 @@ def test_line_endings_are_no_change_of_a_text(world, ending):
     assert codes(world, repo) == {"DEC-1.1": "E-CITE-IDENTITY"}
 
 
-# -- a heading that its form gives no Address (AC-draft-bcc7b7-4) ---------------------------------------------------------------------
+# -- a heading that its form gives no Address (AC-688) ---------------------------------------------------------------------
 
 LABELLED = NUMBERED.replace("required = true\n", "")
 SCOPE, ROLLBACK = "## 1. Scope\n\nWhat it holds.\n", "## 2. Rollback\n\nWe go back in a day.\n"
@@ -602,7 +602,7 @@ def judged(world, before: str, after: str, *landing: str, registries: str = LABE
                                    ("## 2. Plan\n\nA plan.\n", BARE, "## 3. Rollback\n\nNever.\n")], ids=["its address", "another"])
 @pytest.mark.parametrize("landing", [(), ("merge",), ("squash",), ("rebase",)], ids=lambda held: held[0] if held else "not committed")
 def test_a_section_that_lost_its_label_leaves_its_citations_to_no_new_section_of_its_title(world, after, landing):
-    # refs: AC-draft-bcc7b7-4
+    # refs: AC-688
     repo, found = judged(world, decision(SCOPE, ROLLBACK), decision(SCOPE, *after), *landing)
     assert {address: error["code"] for address, error in found.items()} == {"DEC-1.2": "E-CITE-IDENTITY"}
     said = found["DEC-1.2"]["next"]
@@ -616,7 +616,7 @@ def test_a_section_that_lost_its_label_leaves_its_citations_to_no_new_section_of
 
 @pytest.mark.parametrize("landing", [(), ("merge",)], ids=["not committed", "landed"])
 def test_a_label_taken_out_is_refused_until_it_is_put_back(world, landing):
-    # refs: AC-draft-bcc7b7-4
+    # refs: AC-688
     repo, found = judged(world, decision(SCOPE, ROLLBACK), decision(SCOPE, BARE), *landing)
     assert list(found) == ["DEC-1.2"] and "label" in found["DEC-1.2"]["next"], found
     write_lf(repo / FIRST, decision(SCOPE, ROLLBACK))
@@ -625,7 +625,7 @@ def test_a_label_taken_out_is_refused_until_it_is_put_back(world, landing):
 
 @pytest.mark.parametrize(("text", "expected"), [("We go back in a day.", {}), ("Never.", {"DEC-1.2": "E-CITE-IDENTITY"})], ids=["kept", "new"])
 def test_a_namesake_with_no_label_taken_out_leaves_the_section_where_its_address_and_its_text_are_kept(world, text, expected):
-    # refs: AC-draft-bcc7b7-4
+    # refs: AC-688
     _, found = judged(world, decision(SCOPE, "## Rollback\n\nAnother one.\n", ROLLBACK), decision(SCOPE, f"## 2. Rollback\n\n{text}\n"))
     assert {address: error["code"] for address, error in found.items()} == expected
 
@@ -633,27 +633,27 @@ def test_a_namesake_with_no_label_taken_out_leaves_the_section_where_its_address
 @pytest.mark.parametrize("beside", [{"sections": ("```\n## Rollback\n```\n",)}, {"sections": ("Rollback\n",)}, {"title": "Rollback"}],
                          ids=["in a code block", "a paragraph", "the title of the document"])
 def test_a_title_written_elsewhere_than_in_a_heading_of_the_page_counts_for_none(world, beside):
-    # refs: AC-draft-bcc7b7-4
+    # refs: AC-688
     """The text of the section changes, which asks nothing of a title that stands once."""
     after = decision(SCOPE, ROLLBACK.replace("in a day", "in a week"), *beside.get("sections", ()), title=beside.get("title", "First"))
     assert judged(world, decision(SCOPE, ROLLBACK), after)[1] == {}
 
 
 def test_a_heading_with_no_address_whose_title_holds_a_link_is_read_beside_the_cited_section(world):
-    # refs: AC-draft-bcc7b7-4
+    # refs: AC-688
     beside = "## See [the site](https://example.org)\n\nElsewhere.\n"
     assert judged(world, decision(SCOPE, ROLLBACK, beside), decision(SCOPE, beside, ROLLBACK))[1] == {}
 
 
 def test_where_every_heading_has_an_address_a_lost_label_reads_as_it_did(world):
-    # refs: AC-draft-bcc7b7-4
+    # refs: AC-688
     default = LABELLED.replace('kind = "markdown"\n', 'kind = "markdown"\nunlabelled = "default"\n')
     _, found = judged(world, decision(SCOPE, ROLLBACK), decision(SCOPE, BARE), registries=default)
     assert (found["DEC-1.2"]["code"], found["DEC-1.2"]["expected"]) == ("E-CITE-STALE", "DEC-1.rollback")
 
 
 def test_a_section_retitled_after_its_label_was_lost_is_one_question_that_its_address_answers(world):
-    # refs: AC-draft-bcc7b7-4, AC-57
+    # refs: AC-688, AC-57
     """Both commands take the Address where the section last stood, which the heading with no label has not."""
     repo, _ = judged(world, decision(SCOPE, ROLLBACK), decision(SCOPE, BARE), "merge")
     write_lf(repo / FIRST, decision(SCOPE, ROLLBACK.replace("Rollback", "Undo")))

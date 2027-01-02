@@ -19789,7 +19789,7 @@ about both files, `E-CITE-IDENTITY`: `old.md` from the first commit, `new.md` fr
   it did not mean. So it is with texts that differ, and with none at five acts. With the refusal taken out it does, and with a
   question known by its title, by its title and text, or by its change alone.
 
-## AC-draft-bcc7b7-4 — A title is counted over every heading of its page, one with no Address included
+## AC-688 — A title is counted over every heading of its page, one with no Address included
 
 `dec` declares one label rule, `"{n}. "`, and leaves other headings with no Address. `DEC-1` holds `## 1. Scope` and `## 2.
 Rollback`, and `plan.md` cites `DEC-1.2`.
@@ -19804,7 +19804,7 @@ Rollback`, and `plan.md` cites `DEC-1.2`.
 - **What does not count.** A heading inside a code block, and a title in a paragraph, are not counted.
 - Under `unlabelled = "default"`, where every heading has an Address, the verdicts are those of today.
 
-## AC-draft-bcc7b7-5 — The Horizon does not move past a refused citation of a section
+## AC-689 — The Horizon does not move past a refused citation of a section
 
 `plan.md` cites `DEC-1.2`, written for `We delete backups`. The section then reads `We keep backups for ever`, and `plan.md`
 is in `citations.debt`. All has landed at the commit C.
@@ -19818,7 +19818,7 @@ is in `citations.debt`. All has landed at the commit C.
   refused in a later commit than the one named.
 - **More than five** are counted: the message names the first five places and how many are left.
 
-## AC-draft-bcc7b7-7 — A citation whose section is gone or whose recorded move names another section is asked about
+## AC-690 — A citation whose section is gone or whose recorded move names another section is asked about
 
 `DEC-1` holds `## 1. Alpha` and `## 2. Beta`, `DEC-2` holds `## 1. Gamma`, and `plan.md` holds the line `We follow
 DEC-1.2 here.`, written for `Beta`. All is committed and green.

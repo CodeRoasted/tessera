@@ -1,4 +1,4 @@
-"""Every small history of a cited section, all in one repository (ADR-6.2; AC-draft-bcc7b7-7): each history has two documents and a
+"""Every small history of a cited section, all in one repository (ADR-6.2; AC-690): each history has two documents and a
 citing line of its own, so one command serves them all. What each line was written for is kept here, never read from the product:
 a line is right where its Address holds that title, and each title is given to one section alone."""
 
