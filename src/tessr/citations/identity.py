@@ -2782,18 +2782,16 @@ class CitationJudge:
 
     def _page_at(self, entry: _Entry, commit: str) -> tuple[tuple[str, str], Registry]:
         """The entry's (path, document id) at `commit` of the chain, and its declaration: below the oldest change that the
-        timeline knows, by the Ledger's record (`meaning.page`)."""
+        timeline knows, by the search of the page (`_stood`)."""
         state, owner = entry.timeline.owned_at(commit)
         if state is not None:
             return state, owner
-        return (_NOT_TOLD, entry.registry) if self._declared_by(entry, commit) is None else self._stood(entry, commit, named=False)
+        return (_NOT_TOLD, entry.registry) if self._declared_by(entry, commit) is None else self._stood(entry, commit)
 
-    def _stood(self, entry: _Entry, commit: str, entered: tuple[str, str] | None = None, named: bool = True
-               ) -> tuple[tuple[str, str], Registry]:
+    def _stood(self, entry: _Entry, commit: str, entered: tuple[str, str] | None = None) -> tuple[tuple[str, str], Registry]:
         """The entry's (path, document id) in the tree of `commit`, which its timeline does not hold, and the declaration it is read
         under, that commit's (`meaning.page`). The Ledger's record of the texts tells whose a file is, then the number that its name
-        states, unless `named` is false, a draft's once granted, then the record of the titles. `entered`: its state where a merge
-        brought `commit` in."""
+        states, a draft's once granted, then the record of the titles. `entered`: its state where a merge brought `commit` in."""
         declared, number, documents = self._declared_by(entry, commit), entry.recorded.number, entry.recorded.documents
         registry = entry.registry if declared is None else declared.get(entry.registry.key, entry.registry)
         held = self.history.listing(commit, registry.path)
@@ -2810,7 +2808,7 @@ class CitationJudge:
 
         def whose(path: str) -> str:
             known = documents.of_text(held[path]) if documents is not None else None
-            if known is None and named and registry.is_candidate(path):
+            if known is None and registry.is_candidate(path):
                 known = registry.bears(registry.locator(path))
             if known is not None or (draft := registry.draft_of(path)) is not None:
                 return meaning.OURS if known == number or known is None and grants(draft) else meaning.ANOTHERS
@@ -3786,7 +3784,7 @@ class _Sections:
             recorded = RecordedEntry(number, self.judgements[registry.key].recorded)
             state, owner = self.judge._state_then(registry, number, self.beneath(commit))
             if judged is not None and (state is None or not recorded.owned(commit, state[0], state[1])):
-                page, reader = self.judge._stood(judged, commit, named=False)
+                page, reader = self.judge._stood(judged, commit)
                 state, owner = (page, reader) if page not in (_NO_PAGE, _NOT_TOLD) else (state, owner)
             steps = [] if state is None else list(zip(*self.judge._timeline(commit, owner, state, registry, recorded)))
         while state is not None and not self._reads(state, entry_id, owner):  # a version not read is not there

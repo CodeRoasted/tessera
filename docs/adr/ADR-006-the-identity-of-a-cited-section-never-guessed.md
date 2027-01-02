@@ -744,8 +744,9 @@ stopped for editing a section nobody cites.
   - At a step of an earlier build where names changed hands, the chain ends (ADR-5.2).
   - **The page of an old commit is found, absent by a proof, or not told** (AC-679). The meaning of a Citation
     is read at its introducing commit, in the configuration that commit declares. Where the chain does not hold that
-    commit, the Ledger's record comes first: its texts, its titles and its grants of drafts
-    say of each file of the storage whether it is this Entry's, another's or nobody's. Where it does not name one file, and
+    commit, the first of these that knows a file of the storage says whether it is this Entry's, another's or nobody's: the
+    texts that the Ledger records, the number that the file's name states, the drafts granted, the titles recorded. It is
+    one rule, for a page that `--was` reads too. Where they do not name one file, and
     the commit is one of a merged branch, the page is the file that the merge brought in: the one of the same name, or the
     one that came whole under another name, never a file recorded for another Entry. Else it is absent or not told.
     - **Found**: one file, and one only, is this Entry's. Its page and the oldest one of the chain are compared as one step.
