@@ -177,9 +177,7 @@ def test_a_row_that_either_form_keys_alike_stays_bound_once_it_is_edited(world):
     assert errors(world, repo) == []
 
 
-@pytest.mark.parametrize("edited", [False, pytest.param(True, marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason=(
-    "a row recorded under the new key is called unbound once it is edited, and the relink that the message prints changes nothing")))],
-                         ids=["as recorded", "edited since"])
+@pytest.mark.parametrize("edited", [False, True], ids=["as recorded", "edited since"])
 def test_a_row_added_under_the_new_key_keeps_it_where_the_old_key_read_it_in_another_row(world, edited):
     # refs: AC-draft-bcc7b7-8
     rows = [("one", "Alpha"), ("two", "Beta")]

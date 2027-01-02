@@ -46,7 +46,7 @@ from . import moves as moving
 from .drafts import row_draft
 from . import moved_storage
 from .kept_places import MOST_NAMED, Retitled, SecondDocument, keep, landed_rows, says_number_alone
-from .recorded_documents import RecordedDocuments, recorded, recorded_documents
+from .recorded_documents import RecordedDocuments, recorded_documents
 from .shown import History, drafted_places
 from .states import BOUND, FOLLOWED, OTHER_KIND, PENDING, RELINKED, RESOLVING, SHALLOW, UNBOUND
 from .states import DRAFT as DRAFT  # re-exported, as RELEASED is
@@ -1355,26 +1355,37 @@ def version_keys(git: Git, registry: Registry) -> VersionKeys:
 def _places(git: Git, registry: Registry, judgement: Judgement, index: DerivedIndex, rows: dict[str, Row]
             ) -> dict[str, FileRow | None]:
     """The row that each recorded key of `rows` names under an earlier Row form of the registry, as the tree's own form reads
-    it, None where that reads none there (ADR-8.2). Left out: a key recorded under the tree's own form, which gives it to that
-    row too, to one whose text the Ledger recorded with it, or to one that an earlier record of the Entry leads to."""
+    it, None where that reads none there (ADR-8.2). Left out: a key that the tree's form gives to that row too, to one that states
+    the number or has the recorded text, or under which it was recorded."""
     if judgement.data is None:
         return {}
     by_key = {row.key: row for row in judgement.rows.rows}
-    formers = [] if all(key in by_key and by_key[key].number == row.number for key, row in rows.items()) \
-        else reformed_declarations(git, registry, judgement.tree)
     by_start = {row.start: row for row in judgement.rows.rows}
+    unsettled = {key: row for key, row in rows.items() if (held := by_key.get(key)) is None
+                 or held.number != row.number and _blob(git, judgement.data, held) != row.blob}
     places: dict[str, FileRow | None] = {}
-    for former in formers:
+    for former in reformed_declarations(git, registry, judgement.tree) if unsettled else ():
         for row in index.rows(judgement.data, former).rows:
-            places.setdefault(row.key, by_start.get(row.start))
+            if row.key in unsettled:
+                places.setdefault(row.key, by_start.get(row.start))
+    return {key: place for key, place in places.items() if key not in by_key
+            or by_key[key] is not place and not _recorded_as_declared(git, registry, judgement.tree, index, key, unsettled[key])}
 
-    def own(key: str, row: Row) -> bool:
-        held = by_key.get(key)
-        return held is not None and (
-            held is places[key] or git.object_oid("blob", judgement.data[held.start:held.end]) == row.blob
-            or any(places.get(locator[len(LOCATOR_MARK):]) is held for locator, _ in recorded(git, index, judgement.head)[row.number]
-                   if locator != row.locator))
-    return {key: places[key] for key, row in rows.items() if key in places and not own(key, row)}
+
+def _blob(git: Git, data: bytes, row: FileRow) -> str:
+    return git.object_oid("blob", data[row.start:row.end])
+
+
+def _recorded_as_declared(git: Git, registry: Registry, tree: Tree, index: DerivedIndex, key: str, row: Row) -> bool:
+    """Whether the newest commit whose own Row form gives `key` to the text that the Ledger recorded declares the tree's."""
+    commits = git.first_parent_changes(tree.commit, registry.path, REGISTRIES_FILE)
+    held = git.read_paths([f"{commit}:{registry.path}" for commit in commits])
+    for commit, declared in registries_at_many(git, commits).items():
+        data, form = held[f"{commit}:{registry.path}"], (declared or {}).get(registry.key)
+        if data is not None and form is not None and form.is_file and any(
+                found.key == key and _blob(git, data, found) == row.blob for found in index.rows(data, form).rows):
+            return form.rows == registry.rows
+    return False
 
 
 def _row_keys_seen(git: Git, registry: Registry, tree: Tree, index: DerivedIndex) -> set[str]:

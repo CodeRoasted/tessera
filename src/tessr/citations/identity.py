@@ -2912,10 +2912,10 @@ class CitationJudge:
             return state, owner
         return (_NOT_TOLD, entry.registry) if self._declared_by(entry, commit) is None else self._stood(entry, commit)
 
-    def _stood(self, entry: _Entry, commit: str, entered: tuple[str, str] | None = None) -> tuple[tuple[str, str], Registry]:
+    def _stood(self, entry: _Entry, commit: str) -> tuple[tuple[str, str], Registry]:
         """The entry's (path, document id) in the tree of `commit`, which its timeline does not hold, and the declaration it is read
         under, that commit's (`meaning.page`). The Ledger's record of the texts tells whose a file is, then the number that its name
-        states, a draft's once granted, then the record of the titles. `entered`: its state where a merge brought `commit` in."""
+        states, a draft's once granted, then the record of the titles."""
         declared, number, documents = self._declared_by(entry, commit), entry.relinked.number, entry.relinked.documents
         registry = entry.registry if declared is None else declared.get(entry.registry.key, entry.registry)
         held = self.history.listing(commit, registry.path)
@@ -2940,8 +2940,7 @@ class CitationJudge:
                 return meaning.OURS
             return meaning.ANOTHERS if documents is not None and documents.of_another(number, held[path]) else "nobody's"
         files = {path: whose(path) for path in held if registry.follows(path) or registry.draft_of(path) is not None}
-        came = () if entered is None else [entered[0]] if entered[0] in files else [path for path in files if held[path] == entered[1]]
-        match meaning.page(files, came):
+        match meaning.page(files, ()):
             case meaning.Found(path):
                 return (path, held[path]), registry
             case meaning.Absent():
@@ -3243,7 +3242,7 @@ class CitationJudge:
         if state is not None:
             reader = self._reader(owner, self._declared_by(entry, introduced))
             return self._chained(entry, introduced, (introduced, state[1], owner, reader), after, verified=verified)
-        page, owner = self._stood(entry, introduced, origin.state)
+        page, owner = self._stood(entry, introduced)
         if page == _NO_PAGE or not origin.steps:
             return meaning.Absent(f"{introduced[:12]} holds no page of {entry.entry_id}")
         written = _Step(introduced, None if page == _NOT_TOLD else page[1], self._reader(owner, self._declared_by(entry, introduced)))
@@ -3808,11 +3807,18 @@ class _Sections:
         return None if title is None or self.judge._compared(title) == left.title else title
 
     def lost(self, address: str, credit: str, now: str) -> bool:
-        """Whether the section that `address` named at `credit` stood in `HEAD` and is gone, and `now` is of its Entry, or is where
-        a line of the moves file says that it went."""
-        led = self.led(address, credit, self.uncommitted)
-        return isinstance(led, _Gone) and (led.astray == now or pending.entry_of(address) == pending.entry_of(now)
-                                           and isinstance(self.led(address, credit, self.tree.commit), str))
+        """Whether the section that `address` named at `credit` stood in `HEAD` and its title stands at no Address now, and `now` is
+        of its Entry, or is where a line of the moves file says that it went."""
+        led, stood = self.led(address, credit, self.uncommitted), self.led(address, credit, self.tree.commit)
+        if not isinstance(led, _Gone) or led.astray == now:
+            return isinstance(led, _Gone)
+        return isinstance(stood, str) and pending.entry_of(address) == pending.entry_of(now) and not self._titled(
+            self.title(stood, self.tree.commit), self.entry(pending.entry_of(now), self.uncommitted))
+
+    def _titled(self, title: str | None, entry: _Entry | None) -> bool:
+        """Whether a section of `entry` that has an Address has the title `title`."""
+        return bool(title) and entry is not None and self.judge._compared(title) in {
+            self.judge._compared(section.title) for section in entry.nodes.values()}
 
     # -- neighbours
 
