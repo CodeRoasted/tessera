@@ -79,7 +79,9 @@ class Code:
         found, names = model.pages(self.bounds, self.commits, self.state.record, tree, tip), meanings.core()
         first = self.page(found.docs[0])
         if found.whose is not None:
-            word, path = meanings.page(dict(found.whose), found.came)
+            word, path = meanings.page(dict(found.whose))
+            if word == UNTOLD and len(found.came) == 1:  # the code reads the one that a merge brought in off the merge itself
+                word, [path] = FOUND, found.came
             files = dict(self.commits[tree.line.by - 1].tree.files)
             first = {FOUND: lambda: self.page(files[path]), ABSENT: lambda: names.Absent("every file is another Entry's"),
                      UNTOLD: lambda: names.Untold(tuple(files))}[word]()
@@ -189,7 +191,7 @@ KNOWN_BY = {"nothing": lambda asked: 0, "its title": lambda asked: asked.title, 
 @pytest.mark.parametrize(("kinds", "text", "acts", "states", "fail"), [
     pytest.param(("note",), 0, 4, 43_759, {"nothing", "its title", "its title and text"}, id="no text, 4 acts"),
     pytest.param(("note",), 0, 5, 573_327, {*KNOWN_BY}, id="no text, 5 acts", marks=NIGHT),
-    pytest.param(("note",), 1, 5, 573_399, {"nothing", "its title"}, id="texts that differ, 5 acts", marks=NIGHT),
+    pytest.param(("note",), 1, 5, 573_399, {"nothing", "its title", "its change alone"}, id="texts that differ, 5 acts", marks=NIGHT),
     pytest.param(("note", "insert"), 1, 4, 223_346, {"nothing", "its title"}, id="a section put above, 4 acts", marks=NIGHT)])
 def test_one_answer_never_silences_the_other_of_two_citations_on_a_section_it_did_not_mean(kinds, text, acts, states, fail):
     # refs: AC-687, ADR-6.2

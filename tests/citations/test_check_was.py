@@ -164,13 +164,13 @@ HAD = {"nowhere": (page(REST), page(REST)), "at the fork and with the line": (pa
        "at the fork alone": (page(X, REST), page(REST)), "a namesake with the line alone": (page(REST), page(REST, Y))}
 
 
-@pytest.mark.parametrize("told", [True, False], ids=["known to the record", "not told"])
+@pytest.mark.parametrize("told", [True, False], ids=["known to the record", "known by its file name"])
 @pytest.mark.parametrize("fork, entered", HAD.values(), ids=HAD)
 def test_a_document_moved_edited_and_tied_back_is_not_absent_where_it_had_its_other_name(world, fork, entered, told):
     # refs: AC-640, ADR-6.2
     """The document has its first name at the fork and at the line. One commit then moves it, edits it and ties it back, and a later
-    one brings the section. Only a page that the record tells, and that lacks the title, is passed over: a document retitled, its
-    title never recorded, is not told."""
+    one brings the section. A page that lacks the title is passed over, known by the record or, for a document retitled since, by the number
+    that its file name states."""
     here, line = desk(world), {NOTES: "It is DEC-1.x.\n"}
 
     def titled(text: str) -> str:
@@ -184,7 +184,7 @@ def test_a_document_moved_edited_and_tied_back_is_not_absent_where_it_had_its_ot
     assert done.code == 0, done.out + done.err
     here.commit({})
     here.commit({MOVED: titled(page(X, REST))})
-    passed = told and (fork, entered) == HAD["nowhere"]
+    passed = (fork, entered) == HAD["nowhere"]
     assert [code for code, *_ in here.told(old)] == ([] if passed else ["E-CITE-IDENTITY"])
     here.tessr("fix", "--was", old)
     assert here.read() == line[NOTES]
