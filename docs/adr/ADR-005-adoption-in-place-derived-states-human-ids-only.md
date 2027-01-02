@@ -559,7 +559,7 @@ guessing which file a vanished one became.
     the Ledger recorded before and that held a file on the default branch, and each that git's exact moves join to one
     of these along that branch's first-parent history. They are the same whenever `sync` runs. Take `a.md` moved to
     `b.md`, landed, then to `c.md`, landed, then recorded: `b.md` is a name of the Entry, by the history alone. A name
-    that only a branch given up had is free again (waiting for the owner). A retired Entry keeps its names.
+    that only a branch given up had is free again. A retired Entry keeps its names.
     Where an earlier build let a name pass from one Entry to another, it is the last one's, and what the Ledger records
     stands. A row's key in a File registry is its identity (UGD-9.5), and is outside this rule.
   - **An Entry is judged at its own place, and no other file answers for it.** Its place is the file that a `relink`
@@ -577,7 +577,7 @@ guessing which file a vanished one became.
   - **An Entry is settled** when its place holds its newest text, under any title, or its newest title. An older
     title does not settle it, since a copy of an old version has one. Where an Entry is settled, any other file with its
     text or title is a copy, a document like another. Where it is not, and no file may be its document, the number stays
-    on the file at its place.
+    on the file at its place, and `notice[title]` tells its new title (below).
   - **What `check` says of a file**, by the first row that applies. ADR-5 is an Entry that is not settled: its file holds
     another text, or is gone.
 
@@ -637,6 +637,9 @@ guessing which file a vanished one became.
     first action, so the `next:` is `if ADR-5's document is in another file: tessr relink ADR-5 <its file>; if it is in
     none: put docs/adr/old.md back as <commit12> holds it`. A file of the judged tree itself that does not read is
     ADR-40.2.5's.
+  - **The default branch is read as it stands now**, for where documents stand and for the names that they have had, and
+    not as it was when the branch left it. So another author's landing can give an open branch a finding that it did not
+    have. The configuration that judges a tree and the meaning of a Citation are never read there so.
   - **A branch that is behind merges first.** The commit that the branch forked from holds a file at that path, and the
     default branch has changed, moved or deleted it since. The `next:` of each finding above is then `merge <default
     branch>`, whatever the text, and `relink` refuses the file with it. A relink accepted there would land, and git's
@@ -683,8 +686,7 @@ guessing which file a vanished one became.
       the file has ADR-5's text or title and ADR-5's place, settled by its title, holds another text;
     - a line that its author wrote, then left while the files changed under it, or took back;
     - an older version that its author takes for the document, beside a newer one: the number stays at the newer;
-    - a new document written in an Entry's file. `notice[title]` tells it only where the file's name says the number
-      alone, or where the new title is another Entry's;
+    - a new document written in an Entry's file: `notice[title]` alone tells it (below);
     - two histories of a Ledger that gave one number to two documents at one path: once a reset has joined them, both
       titles are the Entry's by the record. The plan of the reset names it (ADR-13.2), and nothing else does;
     - a name that an Entry had on a branch alone, in no commit of the default branch and in no line that landed, or in
@@ -763,30 +765,22 @@ guessing which file a vanished one became.
     line. The line counts only while the default branch holds no document at the place. With `--now` it is refused
     `E-RELINK-BOUND` in every case, writes nothing, and its `next:` is the same command without `--now`: a Ledger
     written at once would give the number to a text that no review has seen, and every check would then pass.
-  - **A changed title is told, never refused.** `check` prints `notice[title]` where rule (1) or (2) keeps a document
-    whose title the branch changed, to one that is none of the recorded ones. A title that the branch left as it had it
-    from the default branch gets no notice, even where the default branch has changed its own since. The notice names
-    the title a reader can find: the one that the default branch holds at the place, else the last one it held there,
-    each `was "<title>" on <default branch>`. Only where that branch never held the document does it name the first
-    title recorded, `was given to "<title>"`. Where the default branch holds the document, the notice is one
-    line. Elsewhere it has two, the second a choice between the relink line and a number of its own (UGD-9.1.3 shows
-    both).
+  - **A changed title is told, never refused.** `check` prints one `notice[title]` for each Entry whose document has on
+    the branch a title that is none of the recorded ones, whatever the name of its file. An honest act leaves each of
+    these trees: a document retitled, another one written over it, two titles exchanged. A title that the branch left as
+    it had it from the default branch gets no notice, even where the default branch has changed its own since.
 
-    The author may run the first action at once or wait for the question. A squash by the host asks nothing: the default
-    branch then holds the document. The line answers the question and hides no title: in a tree that holds it, a title
-    that is none of the recorded ones is told in one line, with no `next:`.
+    The notice is one line, with no `next:`. It names the title a reader can find: the one that the default branch holds
+    for the Entry, else the last one it held, each `was "<title>" on <default branch>`. Only where that branch never held
+    the document does it name the first title recorded, `was given to "<title>"`.
 
-    A retired Entry's notice is always one line, with no `next:`: `relink` is refused for a retired Entry.
+    Until the default branch holds the document, a squash or an amend by the author can erase the first title. At a
+    place of this rule, `check` then asks whose document it is, and the relink line answers. In a tree that holds that
+    line the title is told all the same. A squash by the host asks nothing: the default branch then holds the document.
 
     The default branch's own commit gets no notice, nor does an Entry that an `E-ENTRY` finding names. The hook prints
     the notice when it passes, and `--changed` keeps those of the files it judges. `--json` lists them under `retitled`,
-    `{"id", "path", "was", "title"}`, with `"on"`, the default branch, where `was` is a title that branch holds or held,
-    and `"next"` where the notice has one.
-  - **A title that is another Entry's is told whatever the names.** A branch can put one Entry's document over another
-    Entry's file: a retired page over an active one, a page copied as the start of another, two titles exchanged. An
-    honest act leaves each of these trees, so none is refused. The file of an active Entry, under any `file_name`, that
-    has on the branch the title of another Entry's document, and had another title on the default branch, gets the one
-    line. It names that Entry, and its `--json` item holds `"of": <id>`.
+    `{"id", "path", "was", "title"}`, with `"on"`, the default branch, where `was` is a title that branch holds or held.
   - **What an adoption records.** `tessr adopt`, the hook's adoption and a validated drafted one write, for each number,
     the title of its document in the Ledger commit, as a mint does: one `op` line `title <n> <title>`. A document with
     no title has no line. The creation of a Ledger writes none: the default branch holds its documents.
