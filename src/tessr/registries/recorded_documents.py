@@ -99,10 +99,14 @@ class RecordedDocuments:
 
     @cached_property
     def _recorded_titles(self) -> dict[str, str]:
-        """The title of each recorded text that this clone holds, an id of the registry before it left out."""
+        """The title of each recorded text that this clone holds, an id of the registry before it left out. The first text of a
+        number is not asked for where the Ledger says the title that it was given under, which is that text's."""
         key = {"registry": self.registry.key}
         kept = dict(self.index.get(RECORDED_TITLES, key) or {})
-        unread = [blob for blob in self._by_text if blob not in kept]
+        given = self._whole._given
+        unread = [blob for blob in dict.fromkeys(
+            blob for number, records in self._whole._records.items() for _, blob in records[1 if given.get(number) else 0:])
+                  if blob not in kept]
         kept.update((blob, read["title"]) for blob in unread if (read := self.index.get(TITLES, {"blob": blob})) is not None)
         left = [blob for blob in unread if blob not in kept]
         for start in range(0, len(left), TEXTS_READ):

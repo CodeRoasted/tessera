@@ -6679,13 +6679,14 @@ class Service:
         return refuse
 
     def _names(self, state: DesiredState, registry: Registry) -> FileNames | None:
-        """The file names of `registry` in the working tree; None in a clone that lacks the Ledger's history, which tells none:
-        the full clone that checks the branch refuses a name that is another's."""
+        """The file names of `registry` on the Default branch, which tells each name that an Entry has had; None in a
+        clone that lacks the Ledger's history, which tells none: the full clone that checks the branch refuses a name that is
+        another's."""
         try:
             allocator = self.allocator(state)
-            judgement = self._judge_one(state, registry, allocator.head(registry.key, allocator.local_view()),
-                                        WorktreeTree(self.git, "worktree", head_commit(self.git)))
-            return file_names(self.git, judgement, state.coordinate)
+            commit = state.coordinate or head_commit(self.git)
+            return None if commit is None else file_names(self.git, self._judge_one(
+                state, registry, allocator.head(registry.key, allocator.local_view()), CommitTree(self.git, DEFAULT, commit)), commit)
         except TesseraError as refused:
             if refused.diagnostics[0].code != "E-RESOLVE-SHALLOW":
                 raise
